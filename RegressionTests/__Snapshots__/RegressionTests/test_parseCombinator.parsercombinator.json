@@ -241,7 +241,7 @@
             "before" : "            if result.count < min {",
             "line" : 92
           },
-          "testSuiteOutcome" : "failed"
+          "testSuiteOutcome" : "runtimeError"
         },
         {
           "key" : "Sources\/FFCParserCombinator\/FFCParserCombinator.swift:109:20 ReplaceNilCoalescing",
