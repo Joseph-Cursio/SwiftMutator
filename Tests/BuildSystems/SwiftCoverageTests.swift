@@ -90,6 +90,28 @@ final class SwiftCoverageTests: MuterTestCase {
         XCTAssertEqual(process.commandsRun, [["/path/to/swift", "package", "describe", "--type", "json"]])
     }
 
+    // Without the test command's `--package-path`, describe fails for a package in a folder of the project. It gets
+    // the options discovery's describe gets too, such as the manifest's flags.
+    func test_testTargetSources_describesThePackageTheTestCommandNames_withItsOptions() async {
+        let configuration = MuterConfiguration(
+            executable: "/path/to/swift",
+            arguments: ["test", "--package-path", "Packages/Core", "-Xmanifest", "-DCI", "--disable-sandbox"]
+        )
+        process.commandResult = { _ in
+            self.result(output: #"{"targets": [{"name": "CoreTests", "type": "test", "sources": ["A.swift"]}]}"#)
+        }
+
+        let sources = await sut.testTargetSources(configuration)
+
+        XCTAssertEqual(sources, ["CoreTests": ["A.swift"]])
+        XCTAssertEqual(process.commandsRun, [
+            [
+                "/path/to/swift", "package", "--package-path", "Packages/Core", "-Xmanifest", "-DCI",
+                "--disable-sandbox", "describe", "--type", "json",
+            ],
+        ])
+    }
+
     // The native build system makes one bundle for the whole package.
     func test_aSingleTestBundle_isExportedAlone() async {
         answerWithACoverageRun(bundles: ["ProjectPackageTests.xctest"])

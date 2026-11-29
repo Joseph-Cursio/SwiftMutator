@@ -258,7 +258,7 @@ enum SwiftPackageSources {
 
     /// The value of the last `--package-path` among `arguments`, given as `--package-path <path>` or
     /// `--package-path=<path>`.
-    private static func packagePath(in arguments: [String]) -> String? {
+    static func packagePath(in arguments: [String]) -> String? {
         var path: String?
         for (index, argument) in arguments.enumerated() {
             if argument == "--package-path", index + 1 < arguments.count {
