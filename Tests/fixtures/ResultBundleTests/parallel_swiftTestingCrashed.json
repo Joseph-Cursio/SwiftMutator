@@ -1,0 +1,129 @@
+{
+  "devices": [],
+  "testNodes": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "children": [
+                {
+                  "name": "Crash: xctest",
+                  "nodeType": "Failure Message"
+                }
+              ],
+              "name": "sWorks()",
+              "nodeIdentifier": "sWorks()",
+              "nodeIdentifierURL": "test://com.apple.xcode/ParProbe/LibTests/sWorks()",
+              "nodeType": "Test Case",
+              "result": "Failed"
+            },
+            {
+              "children": [
+                {
+                  "duration": "0.00055s",
+                  "durationInSeconds": 0.0005480051040649414,
+                  "name": "test_a()",
+                  "nodeIdentifier": "ATests/test_a()",
+                  "nodeIdentifierURL": "test://com.apple.xcode/ParProbe/LibTests/ATests/test_a",
+                  "nodeType": "Test Case",
+                  "result": "Passed"
+                },
+                {
+                  "children": [
+                    {
+                      "name": "XCTAssertEqual failed: (\"2\") is not equal to (\"3\")",
+                      "nodeType": "Failure Message",
+                      "sourceLocation": {
+                        "filePath": "/project/Tests/LibTests/ATests.swift",
+                        "lineNumber": 5
+                      }
+                    }
+                  ],
+                  "duration": "0.32s",
+                  "durationInSeconds": 0.32140398025512695,
+                  "name": "test_fails()",
+                  "nodeIdentifier": "ATests/test_fails()",
+                  "nodeIdentifierURL": "test://com.apple.xcode/ParProbe/LibTests/ATests/test_fails",
+                  "nodeType": "Test Case",
+                  "result": "Failed"
+                }
+              ],
+              "name": "ATests",
+              "nodeIdentifierURL": "test://com.apple.xcode/ParProbe/LibTests/ATests",
+              "nodeType": "Test Suite",
+              "result": "Failed"
+            },
+            {
+              "children": [
+                {
+                  "duration": "0.00059s",
+                  "durationInSeconds": 0.0005890130996704102,
+                  "name": "test_c()",
+                  "nodeIdentifier": "CTests/test_c()",
+                  "nodeIdentifierURL": "test://com.apple.xcode/ParProbe/LibTests/CTests/test_c",
+                  "nodeType": "Test Case",
+                  "result": "Passed"
+                },
+                {
+                  "duration": "0.00043s",
+                  "durationInSeconds": 0.0004349946975708008,
+                  "name": "test_m_crash()",
+                  "nodeIdentifier": "CTests/test_m_crash()",
+                  "nodeIdentifierURL": "test://com.apple.xcode/ParProbe/LibTests/CTests/test_m_crash",
+                  "nodeType": "Test Case",
+                  "result": "Passed"
+                },
+                {
+                  "duration": "0.00048s",
+                  "durationInSeconds": 0.00047600269317626953,
+                  "name": "test_z_after()",
+                  "nodeIdentifier": "CTests/test_z_after()",
+                  "nodeIdentifierURL": "test://com.apple.xcode/ParProbe/LibTests/CTests/test_z_after",
+                  "nodeType": "Test Case",
+                  "result": "Passed"
+                }
+              ],
+              "name": "CTests",
+              "nodeIdentifierURL": "test://com.apple.xcode/ParProbe/LibTests/CTests",
+              "nodeType": "Test Suite",
+              "result": "Passed"
+            },
+            {
+              "children": [
+                {
+                  "children": [
+                    {
+                      "name": "Crash: xctest",
+                      "nodeType": "Failure Message"
+                    }
+                  ],
+                  "name": "xctest (52159) encountered an error",
+                  "nodeIdentifier": "xctest (52159) encountered an error",
+                  "nodeType": "Test Case",
+                  "result": "Failed"
+                }
+              ],
+              "name": "System Failures",
+              "nodeType": "Test Suite",
+              "result": "Failed"
+            }
+          ],
+          "name": "LibTests",
+          "nodeIdentifierURL": "test://com.apple.xcode/ParProbe/LibTests",
+          "nodeType": "Unit test bundle",
+          "result": "Failed"
+        }
+      ],
+      "name": "ParProbe-Package",
+      "nodeType": "Test Plan",
+      "result": "Failed"
+    }
+  ],
+  "testPlanConfigurations": [
+    {
+      "configurationId": "1",
+      "configurationName": "Test Scheme Action"
+    }
+  ]
+}

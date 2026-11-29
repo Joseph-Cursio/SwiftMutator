@@ -60,17 +60,26 @@ extension XcodeBuildCoverageTests {
     }
 
     // With parallel testing, xcodebuild prints `Test case '…' failed on '…'` for a crashed test as for a failed one, as
-    // in this real run, where an XCTest test crashed. With no failed test named, a crash can't be ruled out. Its
-    // standard error, on a Mac whose simulators are out of date, logs a method named `…:error:`, which is no error. A
-    // build that fails names no failed test either, and its first error says why.
+    // in this real run, where an XCTest test crashed. Only the result bundle tells them apart, and without it, as from
+    // an Xcode older than 16, whose xcresulttool has no `test-results`, a crash can't be ruled out. Its standard error,
+    // on a Mac whose simulators are out of date, logs a method named `…:error:`, which is no error. A build that fails
+    // names no failed test either, and its first error says why.
     func test_aFailedRun_thatNamesNoFailedTest_givesNoCoverage() async {
         answerTheCoverageRun(
             printing: loadFixture("TestLogsForParsing/coverageRun_xcodebuild_parallel_testCrashed.log"),
             errors: simulatorsOutOfDate + "Failing tests:\n\tCTests.test_z_crash()\n\n** TEST FAILED **\n",
             status: 65
         )
+        process.stdoutToBeReturned = "error: Unknown subcommand 'test-results'\n"
         let crashed = await sut.run(with: muterConfiguration)
         XCTAssertEqual(crashed, .failure(.runFailed(status: 65, error: nil)))
+        XCTAssertEqual(process.processesRun, [
+            [
+                "/usr/bin/xcrun", "xcresulttool", "get", "test-results", "tests",
+                "--path", "/DerivedData/Logs/Test/Test-XProbe-2026.10.23_08-28-49--0500.xcresult",
+            ],
+        ])
+        process.executableURL = nil
 
         answerTheCoverageRun(
             printing: "/project/App/Model.swift:3:9: error: cannot find 'x' in scope\n\n** TEST FAILED **\n",
@@ -108,6 +117,103 @@ extension XcodeBuildCoverageTests {
             ))
         )
         XCTAssertNil(process.executableURL, "xccov ran")
+    }
+
+    // With parallel testing, xcodebuild names a failed test only by `Test case '…' failed on '…'`, which reads the same
+    // for a crash, so the result bundle says which it was. In this real run, an XCTest test and a Swift Testing test
+    // failed, and none crashed, so the coverage is kept.
+    func test_failedTestsInParallel_withoutACrash_keepTheCoverage_andAreNamed() async throws {
+        answerTheCoverageRun(
+            printing: loadFixture("TestLogsForParsing/coverageRun_xcodebuild_parallel_testsFailed.log"),
+            status: 65
+        )
+        process.stdoutToBeReturned = loadFixture("ResultBundleTests/parallel_testsFailed.json")
+        process.stdoutToBeReturned = "/path/to/xcrun"
+        process.stdoutToBeReturned = coverageData
+        fileManager.currentDirectoryPathToReturn = "/project"
+
+        let coverage = try await sut.run(with: muterConfiguration).get()
+
+        XCTAssertEqual(process.processesRun.first, [
+            "/usr/bin/xcrun", "xcresulttool", "get", "test-results", "tests",
+            "--path", "/DerivedData/Logs/Test/Test-ParProbe-Package.xcresult",
+        ])
+        XCTAssertEqual(coverage.percent, 10)
+        XCTAssertEqual(coverage.testsFailedWithCoverageOn, FailedTestLine.FailedTests(
+            tests: [.init(name: "ATests.test_fails()", location: nil), .init(name: "sFails()", location: nil)],
+            total: 2,
+            firstLine: "Test case 'ATests.test_fails()' failed on 'My Mac - xctest (75468)' (0.330 seconds)"
+        ))
+    }
+
+    // With parallel testing, Xcode relaunches a test process that crashed, or was stopped past its time allowance, to
+    // finish its XCTest tests, but the test it stopped never finishes, nor do the Swift Testing tests in its process.
+    // In these real runs, an XCTest test crashed, a Swift Testing test crashed, which xcodebuild blamed on another test
+    // and whose process's other Swift Testing tests it never named, and an XCTest test was stopped past its allowance.
+    func test_aTestStoppedInParallel_givesNoCoverage_andIsNamed() async {
+        let runs = [
+            (
+                run: "xctestCrashed",
+                stopped: "CTests.test_m_crash(): Crash: xctest at static xctest.main()",
+                failed: ["sFails()", "ATests.test_fails()", "CTests.test_m_crash()"]
+            ),
+            (
+                run: "swiftTestingCrashed",
+                stopped: "xctest (52159) encountered an error: Crash: xctest",
+                failed: ["ATests.test_fails()", "sWorks()"]
+            ),
+            (
+                run: "testTimedOut",
+                stopped: "CTests.test_m_crash(): Test exceeded execution time allowance of 1 minute",
+                failed: ["ATests.test_fails()", "sFails()", "CTests.test_m_crash()"]
+            ),
+        ]
+
+        for run in runs {
+            answerTheCoverageRun(
+                printing: loadFixture("TestLogsForParsing/coverageRun_xcodebuild_parallel_\(run.run).log"),
+                status: 65
+            )
+            process.stdoutToBeReturned = loadFixture("ResultBundleTests/parallel_\(run.run).json")
+
+            let result = await sut.run(with: muterConfiguration)
+            guard case let .failure(.testStoppedInParallel(stopped, failedTests)) = result else {
+                XCTFail("no test stopped in parallel: \(run.run), \(result)")
+                continue
+            }
+            XCTAssertEqual(stopped, run.stopped, run.run)
+            XCTAssertEqual(failedTests.tests.map(\.name), run.failed, run.run)
+            XCTAssertEqual(process.arguments?.prefix(4), ["xcresulttool", "get", "test-results", "tests"], "xccov ran")
+        }
+    }
+
+    // A result bundle that shows no failed test isn't the run's, whose lines show one.
+    func test_aResultBundleWithoutAFailedTest_givesNoCoverage() async {
+        answerTheCoverageRun(
+            printing: loadFixture("TestLogsForParsing/coverageRun_xcodebuild_parallel_testsFailed.log"),
+            status: 65
+        )
+        process.stdoutToBeReturned = #"{"devices": [], "testNodes": [{"name": "Plan", "nodeType": "Test Plan", "#
+            + #""result": "Passed", "children": [{"name": "t()", "nodeType": "Test Case", "result": "Passed"}]}]}"#
+
+        let result = await sut.run(with: muterConfiguration)
+        XCTAssertEqual(result, .failure(.runFailed(status: 65, error: nil)))
+    }
+
+    // Follows "Gathering coverage failed: ".
+    func test_aTestStoppedInParallel_saysWhy() {
+        let failed = FailedTestLine.FailedTests(
+            tests: [.init(name: "ATests.test_fails()", location: nil)],
+            total: 1,
+            firstLine: nil
+        )
+
+        XCTAssertEqual(
+            CoverageError.testStoppedInParallel("CTests.test_m(): Crash: xctest", failedTests: failed).reason,
+            "a test crashed or was stopped with coverage on and parallel testing (CTests.test_m(): Crash: xctest), "
+                + "so the code it and the Swift Testing tests beside it would have run would read as never run; "
+                + "tests that failed: ATests.test_fails()"
+        )
     }
 
     // xcodebuild itself was stopped, which says nothing of the tests.

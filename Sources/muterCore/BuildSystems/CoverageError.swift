@@ -21,6 +21,10 @@ enum CoverageError: Error, Equatable {
     /// process counted, but the tests it was running never finished, so the code they would have run would read as
     /// never run.
     case testProcessRelaunched(String, failedTests: FailedTestLine.FailedTests)
+    /// With parallel testing, a test of xcodebuild's coverage run crashed, or was stopped past its time allowance, as
+    /// its result bundle names it, and `failedTests` failed, as xcodebuild's lines name them. The code that test, and
+    /// the Swift Testing tests running in its process, would have run would read as never run.
+    case testStoppedInParallel(String, failedTests: FailedTestLine.FailedTests)
     /// The coverage run failed with this exit status but named no failed test, as when the build fails, with the first
     /// line of its output that says `error:`.
     case runFailed(status: Int32, error: String?)
@@ -75,6 +79,13 @@ enum CoverageError: Error, Equatable {
                 after: "a test process crashed or was stopped with coverage on (\(process)), "
                     + "and Xcode relaunched it without finishing the tests it was running, "
                     + "so the code they would have run would read as never run"
+            )
+
+        case let .testStoppedInParallel(test, failedTests):
+            return Self.naming(
+                failedTests,
+                after: "a test crashed or was stopped with coverage on and parallel testing (\(test)), "
+                    + "so the code it and the Swift Testing tests beside it would have run would read as never run"
             )
 
         case let .runFailed(status, error?):

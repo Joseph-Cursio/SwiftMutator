@@ -37,7 +37,7 @@ final class XcodeBuildCoverage: BuildSystemCoverage {
             return .failure(.timedOut(after: timeLimit))
         }
         guard testRun.succeeded else {
-            switch Self.failedTestsToKeep(in: testRun, log: log) {
+            switch await failedTestsToKeep(in: testRun, log: log) {
             case let .success(failedTests):
                 return await coverage(configuration, printedBy: testRun, failedTests: failedTests)
 
@@ -51,9 +51,11 @@ final class XcodeBuildCoverage: BuildSystemCoverage {
     /// The coverage in the result bundle whose path `testRun` printed, of a run in which `failedTests` failed: xccov's
     /// lines, and llvm-cov's regions. The files in coverage are those either names: xccov's report can leave out the
     /// local packages whose code an app links, which llvm-cov's export of the app's binary names, and the export leaves
-    /// out a target whose binary isn't where xccov says. xccov's report of a Swift package tested through xcodebuild
-    /// names only the tests' files: their bundle holds the library's code, which xccov counts for no target. So then
-    /// the lines and files come from llvm-cov's export too, as SwiftPM's do.
+    /// out a target whose binary isn't where xccov says. The lines of a project file that xccov names in no target,
+    /// as a local package's, are llvm-cov's, so that it counts toward the percent, and is left out if no test ran it.
+    /// xccov's report of a Swift package tested through xcodebuild names only the tests' files: their bundle holds the
+    /// library's code, which xccov counts for no target. So then the lines and files come from llvm-cov's export too,
+    /// as SwiftPM's do.
     private func coverage(
         _ configuration: MuterConfiguration,
         printedBy testRun: CommandResult,
@@ -74,19 +76,25 @@ final class XcodeBuildCoverage: BuildSystemCoverage {
             buildFolders: derivedData,
             coverageThreshold: configuration.coverageThreshold
         ) {
-        case let .success(lines):
+        case let .success(xccovLines):
             let projectFiles = ProjectSourceFiles(
                 root: projectRoot,
                 buildFolders: derivedData,
                 testFiles: report.testFiles
             )
-            let regions = Self.regions(of: await export(), projectFiles: projectFiles)
+            let llvmCoverage = Self.decoded(await export())
+            let lines = llvmCoverage.map { coverage in
+                xccovLines.adding(
+                    Self.lines(of: coverage, notNamedIn: xccovLines, projectFiles: projectFiles),
+                    coverageThreshold: configuration.coverageThreshold
+                )
+            } ?? xccovLines
             return .success(
                 Coverage(
                     percent: lines.percent,
                     filesWithoutCoverage: lines.filesWithoutCoverage,
-                    functionsCoverage: regions.functionsCoverage,
-                    filesInCoverage: regions.files.map { Set($0 + lines.files).sorted() },
+                    functionsCoverage: llvmCoverage.map(FunctionsCoverage.init(from:)) ?? .null,
+                    filesInCoverage: llvmCoverage.map { _ in lines.files },
                     testsFailedWithCoverageOn: failedTests
                 )
             )
@@ -108,44 +116,28 @@ final class XcodeBuildCoverage: BuildSystemCoverage {
         }
     }
 
-    /// The tests that failed in a coverage run that failed, when the coverage in its result bundle can still be used:
-    /// Xcode keeps what every test process counted, a failed test's too. Not when a test process crashed, or was
-    /// stopped past its time allowance: Xcode keeps what it counted, but relaunches it without finishing the tests it
-    /// was running, which for Swift Testing's parallel tests can be many, so the code they would have run would read as
-    /// never run. And only when a failed test is named: a run that fails to build names none, and nor does one with
-    /// parallel testing, whose lines, `Test case '…' failed on '…'`, read the same for a crash.
-    private static func failedTestsToKeep(
-        in testRun: CommandResult,
-        log: String
-    ) -> Result<FailedTestLine.FailedTests, CoverageError> {
-        guard !testRun.endedBySignal else {
-            return .failure(.endedBySignal(testRun.status))
+    /// llvm-cov's export, which says which code no test ran, which xccov's report can't say, having no regions, and
+    /// which of the project's files have code in the binaries. nil if it couldn't be had: the report's lines still say
+    /// which files no test ran.
+    private static func decoded(_ export: Result<Data, CoverageError>) -> LLVMCoverage? {
+        guard case let .success(export) = export else {
+            return nil
         }
-        let failedTests = FailedTestLine.failedTests(inLog: log)
-        if let relaunched = unfinishedTestProcess(inLog: log) {
-            return .failure(.testProcessRelaunched(relaunched, failedTests: failedTests))
-        }
-        guard failedTests.total > 0 else {
-            return .failure(.runFailed(status: testRun.status, error: firstError(in: log)))
-        }
-
-        return .success(failedTests)
+        return try? JSONDecoder().decode(LLVMCoverage.self, from: export)
     }
 
-    /// Which code no test ran, which xccov's report can't say, having no regions, and the project's files that have
-    /// code in the binaries, as `projectFiles` takes them: from `export`, llvm-cov's. `.null` and nil if that couldn't
-    /// be had, and the report's lines still say which files no test ran.
-    private static func regions(
-        of export: Result<Data, CoverageError>,
+    /// The lines of each of the project's own files in `export`, llvm-cov's, as `projectFiles` takes them, that
+    /// `xccovLines` doesn't name, by their path in the project.
+    private static func lines(
+        of export: LLVMCoverage,
+        notNamedIn xccovLines: LineCoverage,
         projectFiles: ProjectSourceFiles
-    ) -> (functionsCoverage: FunctionsCoverage, files: [FilePath]?) {
-        guard case let .success(export) = export,
-              let coverage = try? JSONDecoder().decode(LLVMCoverage.self, from: export)
-        else {
-            return (.null, nil)
+    ) -> [(path: FilePath, lines: LLVMCoverage.Lines)] {
+        let named = Set(xccovLines.files)
+        return (export.data.first?.files ?? []).compactMap { file in
+            projectFiles.pathInProject(file.filename)
+                .flatMap { named.contains($0) ? nil : ($0, file.summary.lines) }
         }
-
-        return (FunctionsCoverage(from: coverage), filesInCoverage(of: coverage, projectFiles: projectFiles))
     }
 
     /// One `llvm-cov export` of `builtProducts`, the binary of each product the coverage run built that exists, with
@@ -240,7 +232,7 @@ final class XcodeBuildCoverage: BuildSystemCoverage {
     }
 
     /// The `.xcresult` bundle whose path the coverage run printed, whatever its exit status.
-    private func resultBundle(printedBy testRun: CommandResult) -> String? {
+    func resultBundle(printedBy testRun: CommandResult) -> String? {
         testRun.output.firstMatchOf("^.*.xcresult$", options: .anchorsMatchLines)
             .map(\.trimmed)
             .flatMap(\.nilIfEmpty)
@@ -251,14 +243,6 @@ final class XcodeBuildCoverage: BuildSystemCoverage {
             url: process().which("xcrun") ?? "",
             arguments: ["xccov", "view", "--report", "--json", result]
         )
-    }
-
-    /// The share of the project's lines the tests ran, the files without coverage, and every file the report names, by
-    /// their path in the project.
-    struct LineCoverage {
-        let percent: Int
-        let filesWithoutCoverage: [FilePath]
-        let files: [FilePath]
     }
 
     /// The coverage of the project's own source files in `report`, xccov's JSON: the share of their lines the tests
@@ -317,9 +301,9 @@ final class XcodeBuildCoverage: BuildSystemCoverage {
             }
             .map(\.key)
 
-        let percent = lines > 0 ? coveredLines * 100 / lines : 0
         return .success(LineCoverage(
-            percent: percent,
+            lines: lines,
+            coveredLines: coveredLines,
             filesWithoutCoverage: filesWithoutCoverage,
             files: files.map(\.key)
         ))
