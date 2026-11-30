@@ -18,7 +18,8 @@ import Foundation
 /// A run that tests a test plan resumes with the same plan, which `ResumeCheck` compares by its SHA-256. Its project's
 /// files aren't fingerprinted here: its last session recorded the plan's copy as it was tested, which
 /// `FingerprintProjectTree` compares once the copy is locked, and `CheckTestPlanSources` has already checked the
-/// project's own files against the plan, as it does in every session.
+/// project's own files against the plan, as it does in every session. It reuses a run of any plan, as one made again
+/// since, whose copy `FingerprintProjectTree` compares with this plan's.
 struct LoadResumeState: MutationStep {
     @Dependency(\.events)
     private var events: RunEvents
@@ -36,13 +37,14 @@ struct LoadResumeState: MutationStep {
         if state.runOptions.isReuse, state.runOptions.reuseURLs.count > 1 {
             let paths = try state.runOptions.reuseURLs.map { try ResultsFile.find(at: $0.path, using: fileManager) }
             let reuse = try await reuse(paths, against: state)
-            events.send(.reuseAccepted([reuse.path] + (reuse.alsoReusedFrom ?? [])))
+            let reused = [reuse.path] + (reuse.alsoReusedFrom ?? [])
+            events.send(.reuseAccepted(reused, ofTestPlan: state.runOptions.isUsingTestPlan))
             return [.resumeStateLoaded(reuse)]
         }
         let path = try ResultsFile.find(at: continuedURL.path, using: fileManager)
         if state.runOptions.isReuse {
             let reuse = try await check(nil, at: path, against: state)
-            events.send(.reuseAccepted([path]))
+            events.send(.reuseAccepted([path], ofTestPlan: state.runOptions.isUsingTestPlan))
             return [.resumeStateLoaded(reuse)]
         }
         let file: ResultsRecording

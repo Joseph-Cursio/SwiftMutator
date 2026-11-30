@@ -89,8 +89,7 @@ extension RunCommandTests {
         XCTAssertFalse(options.forceResume)
     }
 
-    // A run of a test plan resumes as a run does, with the same options, and only resumes: an earlier run's results
-    // aren't reused for a plan.
+    // A run of a test plan resumes as a run does, with the same options.
     func test_resumeOptions_reachTheRunOptions_ofRunWithoutMutating() throws {
         let command = try MuterCommand.parseAsRoot([
             "run-without-mutating", "muter-mappings.json",
@@ -114,8 +113,36 @@ extension RunCommandTests {
         XCTAssertNil(unresumed.resumeURL)
         XCTAssertEqual(unresumed.resumeIgnoring, [])
         XCTAssertFalse(unresumed.forceResume)
-        XCTAssertThrowsError(
-            try MuterCommand.parseAsRoot(["run-without-mutating", "muter-mappings.json", "--reuse", "/logs/r.jsonl"])
+    }
+
+    // A run of a test plan reuses an earlier run of a plan as a run reuses a run, with the same options.
+    func test_reuseOptions_reachTheRunOptions_ofRunWithoutMutating() throws {
+        let command = try MuterCommand.parseAsRoot([
+            "run-without-mutating", "muter-mappings.json",
+            "--reuse", "/logs/shard-1.jsonl", "--reuse", "/logs/shard-2.jsonl",
+            "--reuse-ignoring", "Sources/Sum.swift",
+            "--force-reuse",
+        ])
+
+        let options = try XCTUnwrap(command as? RunWithoutMutating).runOptions
+        XCTAssertEqual(options.reuseURLs.map(\.path), ["/logs/shard-1.jsonl", "/logs/shard-2.jsonl"])
+        XCTAssertTrue(options.isReuse)
+        XCTAssertNil(options.resumeURL)
+        XCTAssertEqual(options.resumeIgnoring, ["Sources/Sum.swift"])
+        XCTAssertTrue(options.forceResume)
+    }
+
+    func test_reuseOptions_thatCantGoTogether_areUsageErrors_ofRunWithoutMutating() {
+        let plan = ["run-without-mutating", "muter-mappings.json"]
+        assertUsageError(plan + ["--reuse-ignoring", "Sources/*"], "--reuse-ignoring only applies with --reuse.")
+        assertUsageError(plan + ["--force-reuse"], "--force-reuse only applies with --reuse.")
+        assertUsageError(
+            plan + ["--reuse", "/logs/a.jsonl", "--resume", "/logs/b.jsonl"],
+            "--resume and --reuse can't be given together."
+        )
+        assertUsageError(
+            plan + ["--reuse", "/logs/a.jsonl", "--mutant", "Bar.swift:12"],
+            "--mutant can't be given with --reuse."
         )
     }
 
@@ -130,14 +157,17 @@ extension RunCommandTests {
         )
     }
 
-    func test_runWithoutMutatingHelp_namesTheResumeOptions_beforePlanIgnoring() {
+    func test_runWithoutMutatingHelp_namesTheResumeAndReuseOptions_beforePlanIgnoring() {
         let help = RunWithoutMutating.helpMessage(columns: 200)
 
-        let options = ["--resume <results>", "--resume-ignoring <glob>", "--force-resume", "--plan-ignoring <glob>"]
+        let options = [
+            "--resume <results>", "--resume-ignoring <glob>", "--force-resume",
+            "--reuse <results>", "--reuse-ignoring <glob>", "--force-reuse",
+            "--plan-ignoring <glob>",
+        ]
         let places = options.compactMap { help.range(of: "\n  \($0)")?.lowerBound }
         XCTAssertEqual(places.count, options.count, help)
         XCTAssertEqual(places, places.sorted(), help)
-        XCTAssertFalse(help.contains("--reuse"), help)
     }
 
     // The help snapshot's test only runs once the acceptance tests' samples are made; this one always runs.

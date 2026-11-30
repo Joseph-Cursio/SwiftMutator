@@ -19,7 +19,9 @@ import Foundation
 /// copy, so this only finds what changed while it was copied, and hands on the changes `--resume-ignoring` let through.
 /// A run that reuses an earlier run's results instead hands on every change since each of that run's sessions, split by
 /// what it can make wrong (`ReuseChanges`), which decides which of the session's results it keeps: a session that
-/// resumed the run may have let changes through that its earlier results weren't tested with.
+/// resumed the run may have let changes through that its earlier results weren't tested with. A run of a test plan
+/// reuses a run of a plan, perhaps one made again since, whose sessions recorded its copy: the two copies are compared,
+/// listed as for a resume, and a `Package.resolved` its build wrote is only said.
 ///
 /// It also says what the build uses from outside the project, which gets no mutants (`OutsideProjectCode`). Every run
 /// fingerprints once, so the notice comes once, from the listing the fingerprint made. The local packages among it are
@@ -62,7 +64,11 @@ struct FingerprintProjectTree: MutationStep {
             return [.projectTreeFingerprinted(tree)]
         }
         if resume.isReuse {
-            var changes = Self.reuseChanges(to: tree, since: resume, state: state)
+            let reuse = Self.reuseChanges(to: tree, since: resume, state: state)
+            if !reuse.resolutionsWritten.isEmpty {
+                events.send(.testPlanCopyResolutionChanged(reuse.resolutionsWritten, reusing: true))
+            }
+            var changes = reuse.bySession
             if changes.values.contains(where: { !$0.otherFiles.isEmpty || !$0.testFiles.isEmpty }) {
                 let targets = await targetGraph(of: state)
                 try Task.checkCancellation()
@@ -124,10 +130,11 @@ struct FingerprintProjectTree: MutationStep {
     }
 
     /// The targets of the SwiftPM package in the copy, which narrow what a reuse's changes can change (`TargetGraph`),
-    /// as `swift package describe` gives them, run in the copy as discovery runs it; nil for another build system, or
-    /// when describe fails, as every change then counts for every result.
+    /// as `swift package describe` gives them, run in the copy as discovery runs it, or in a test plan's copy, whose
+    /// manifests are the plan's; nil for another build system, or when describe fails, as every change then counts for
+    /// every result.
     private func targetGraph(of state: AnyMutationTestState) async -> TargetGraph? {
-        guard state.muterConfiguration.buildSystem == .swift, !state.runOptions.isUsingTestPlan else { return nil }
+        guard state.muterConfiguration.buildSystem == .swift else { return nil }
         let root = state.mutatedProjectDirectoryURL.path
         let currentDirectoryPath = fileManager.currentDirectoryPath
         // A relative `executable` or `--package-path` is relative to the copy, where the tests run.
@@ -144,12 +151,14 @@ struct FingerprintProjectTree: MutationStep {
     }
 
     /// For a reuse of `resume`'s results, every change from each of its sessions' files to `tree`, the copy's, split by
-    /// what it can make wrong (`ReuseChanges`), with those `--resume-ignoring` lets through, by session.
+    /// what it can make wrong (`ReuseChanges`), with those `--resume-ignoring` lets through, by session. For a run of a
+    /// test plan, a dependency resolution file that its copy's build wrote (`resolutionsWritten`) changes no result,
+    /// as for a resume: such changes are handed back, each file's once, to be said.
     private static func reuseChanges(
         to tree: ProjectTree,
         since resume: ResumeState,
         state: AnyMutationTestState
-    ) -> [Int: ReuseChanges] {
+    ) -> (bySession: [Int: ReuseChanges], resolutionsWritten: [ProjectTree.FileChange]) {
         var sources: [String: String?] = [:]
         let readSource = { (path: String) -> String? in
             if let read = sources[path] {
@@ -162,16 +171,28 @@ struct FingerprintProjectTree: MutationStep {
             return read
         }
         var changes: [Int: ReuseChanges] = [:]
+        var resolved: [ProjectTree.FileChange] = []
         for header in resume.recorded.headers {
             guard let sessionTree = header.project else { continue }
+            var compared = tree
+            if let planSources = state.testPlan?.sources {
+                let written = resolutionsWritten(in: tree.changes(since: sessionTree), since: planSources)
+                resolved += written.filter { change in !resolved.contains { $0.path == change.path } }
+                compared = ProjectTree(
+                    listedBy: tree.listedBy,
+                    files: tree.files,
+                    excluded: tree.excluded + written.map(\.path),
+                    treeSHA256: tree.treeSHA256
+                )
+            }
             changes[header.session] = ReuseChanges(
                 from: sessionTree,
-                to: tree,
+                to: compared,
                 waiving: state.runOptions.resumeIgnoring,
                 readSource: readSource
             )
         }
-        return changes
+        return (changes, resolved)
     }
 
     /// For a resume of `resume`, the changes from `recorded`, its last session's files, to `tree`, the copy's, that
@@ -200,7 +221,7 @@ struct FingerprintProjectTree: MutationStep {
             )
         }
         if !resolved.isEmpty {
-            events.send(.testPlanCopyResolutionChanged(resolved))
+            events.send(.testPlanCopyResolutionChanged(resolved, reusing: false))
         }
         return [.projectTreeFingerprinted(tree), .projectChangesWaived(split.waived.map(\.path))]
     }

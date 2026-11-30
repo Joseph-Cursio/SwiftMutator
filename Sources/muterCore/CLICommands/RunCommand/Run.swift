@@ -26,36 +26,11 @@ struct Run: RunCommand {
     @OptionGroup var reruns: RerunArguments
     @OptionGroup var reportOptions: ReportArguments
 
-    // After the option groups, so these and the ones below come last in the help. Not in `RunArguments`, which
-    // `mutate-without-running` shares.
+    // After the option groups, so these come last in the help. Not in `RunArguments`, which `mutate-without-running`
+    // shares.
     @OptionGroup var resuming: ResumeArguments
 
-    @Option(
-        name: .customLong("reuse"),
-        help: ArgumentHelp(
-            "Start a new run from an earlier run's results file, or the log folder of any of its sessions, "
-                + "finished or not. Only mutants without a result that still holds are tested, and the new run "
-                + "writes a results file of its own. Repeat it to start from several shards' files of one split.",
-            valueName: "results"
-        )
-    )
-    var reuse: [URL] = []
-
-    @Option(
-        name: .customLong("reuse-ignoring"),
-        help: ArgumentHelp(
-            "With --reuse, reuse results although project files matching this glob changed; * also matches /. "
-                + "Test files are never waived. Repeatable.",
-            valueName: "glob"
-        )
-    )
-    var reuseIgnoring: [String] = []
-
-    @Flag(
-        name: .customLong("force-reuse"),
-        help: "With --reuse, reuse results although SwiftMutator, the toolchain or the SDK changed."
-    )
-    var forceReuse = false
+    @OptionGroup var reusing: ReuseArguments
 
     init() {
         // ArgumentParser sets the properties from the command line.
@@ -99,10 +74,10 @@ struct Run: RunCommand {
             propertyTests: reportOptions.propertyTestGlobs,
             keyFlags: KeyFlags(from: [selection, options, copying, testing, reruns]),
             resumeURL: resuming.resume,
-            reuseURLs: reuse,
+            reuseURLs: reusing.reuse,
             // Only one of each pair can be given: `validate()` ties each to its own option.
-            resumeIgnoring: resuming.resume == nil ? reuseIgnoring : resuming.resumeIgnoring,
-            forceResume: resuming.resume == nil ? forceReuse : resuming.forceResume,
+            resumeIgnoring: resuming.resume == nil ? reusing.reuseIgnoring : resuming.resumeIgnoring,
+            forceResume: resuming.resume == nil ? reusing.forceReuse : resuming.forceResume,
             mutant: lone.mutant
         )
     }
@@ -112,30 +87,22 @@ struct Run: RunCommand {
     }
 
     /// `--resume` continues a run's own results file and `--reuse` starts a new one, so only one can be given.
-    /// `--reuse-ignoring` and `--force-reuse` only say what a reuse may reuse, as `--resume-ignoring` and
-    /// `--force-resume` say what a resume may (`ResumeArguments`). `--since` chooses the files itself, and
-    /// `--changed-lines` narrows its choice. `--seed` only says which sample `--sample` takes, and the shards of a
-    /// sampled split, and a resume of a sample, need it to take the same one: a seed SwiftMutator chose would differ.
-    /// `--mutant` names its mutant alone, so no other option that chooses mutants, nor one that continues a run, can
-    /// be given with it. A stopped run writes each report's partial report beside it, which no other report may take.
-    /// A baseline file holds a whole run's survivors, so `--write-baseline` can't be given with an option that tests
-    /// only some of the project's mutants.
+    /// `--reuse-ignoring` and `--force-reuse` only say what a reuse may reuse (`ReuseArguments`), as
+    /// `--resume-ignoring` and `--force-resume` say what a resume may (`ResumeArguments`). `--since` chooses the files
+    /// itself, and `--changed-lines` narrows its choice. `--seed` only says which sample `--sample` takes, and the
+    /// shards of a sampled split, and a resume of a sample, need it to take the same one: a seed SwiftMutator chose
+    /// would differ. `--mutant` names its mutant alone, so no other option that chooses mutants, nor one that continues
+    /// a run, can be given with it. A stopped run writes each report's partial report beside it, which no other report
+    /// may take. A baseline file holds a whole run's survivors, so `--write-baseline` can't be given with an option
+    /// that tests only some of the project's mutants.
     func validate() throws {
         try reportOptions.validateForARun()
         try validateWriteBaseline()
         try changed.validate(filesToMutate: selection.filesToMutate)
         try validateSample()
         try validateMutant()
-        if resuming.resume != nil, !reuse.isEmpty {
+        if resuming.resume != nil, !reusing.reuse.isEmpty {
             throw ValidationError("--resume and --reuse can't be given together.")
-        }
-        if reuse.isEmpty {
-            if !reuseIgnoring.isEmpty {
-                throw ValidationError("--reuse-ignoring only applies with --reuse.")
-            }
-            if forceReuse {
-                throw ValidationError("--force-reuse only applies with --reuse.")
-            }
         }
     }
 
@@ -166,7 +133,7 @@ struct Run: RunCommand {
             ("--shard", sharding.splits),
             ("--sample", sampling.sample != nil),
             ("--resume", resuming.resume != nil),
-            ("--reuse", !reuse.isEmpty),
+            ("--reuse", !reusing.reuse.isEmpty),
         ]
         if let other = others.first(where: \.isGiven) {
             throw ValidationError("--mutant can't be given with \(other.option).")

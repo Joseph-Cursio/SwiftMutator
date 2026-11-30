@@ -13,12 +13,13 @@ extension Logger {
     }
 
     /// "♻️ The results in … can be reused: …": said once a reuse passed its checks, before the project is copied, so
-    /// that a long copy isn't taken for a run that ignored `--reuse`. `resumePlanned` says what it keeps.
-    func reuseAccepted(_ paths: [String]) {
+    /// that a long copy isn't taken for a run that ignored `--reuse`, or, for a run of a test plan (`ofTestPlan`),
+    /// before its copy is locked and fingerprinted. `resumePlanned` says what it keeps.
+    func reuseAccepted(_ paths: [String], ofTestPlan: Bool = false) {
         let files = paths.count == 1 ? "The results in" : "The results files"
         progress(
-            "♻️ \(files) \(Self.listed(paths.map(\.bold))) can be reused: which still hold is known once the project "
-                + "is copied."
+            "♻️ \(files) \(Self.listed(paths.map(\.bold))) can be reused: which still hold is known once "
+                + (ofTestPlan ? "the test plan's copy is checked." : "the project is copied.")
         )
     }
 
@@ -140,8 +141,11 @@ extension Logger {
         let flags = named.map { "--reuse-ignoring " + shellQuoted(ResumeRefusal.glob(matching: $0.path)) }
             .joined(separator: " ")
             + (others > 0 ? ", plus globs for the other \(others)" : "")
-        let changed = "\(changes.count) project file\(one ? "" : "s") other than tests changed since that run's "
-            + "results were tested"
+        // As `ResumeRefusal.copyChanged` names them.
+        let subject = summary.testPlanCopy.map { copy in
+            "\(changes.count) file\(one ? "" : "s") of the test plan's copy, \(copy), other than tests,"
+        } ?? "\(changes.count) project file\(one ? "" : "s") other than tests"
+        let changed = subject + " changed since that run's results were tested"
         guard summary.narrowedByTargets else {
             return changed + ", so they are tested again: \(files). If \(one ? "it" : "they") can't change any test's "
                 + "result: " + flags

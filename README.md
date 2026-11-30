@@ -3778,6 +3778,11 @@ changes that can reach its mutant's target (see **The package's targets** below)
   needs `--force-reuse`. The logs are copied from the log folders the file's header names, or else
   from folders of the same names beside the results file's own, where a copy of the whole
   `_muter_logs` folder puts them.
+- **A run of a test plan** reuses an earlier run of a plan with `run-without-mutating --reuse`, even
+  after the plan was made again of changed sources. It compares the plan's copy with the copy that
+  run tested, not your project (see
+  [Reusing a run of the plan](Docs/test-plan.md#reusing-a-run-of-the-plan)). `run --reuse` of a
+  plan's run, and `run-without-mutating --reuse` of a run without a plan, are refused with status 5.
 
 ## Running in CI
 
@@ -4269,9 +4274,11 @@ It takes `run`'s `--shard`, `--mutant`, `-c`, `--project-folder`, `--skip-covera
 `--keep-all-logs`, each with its `--no-` form, `--suspect-test-file-percent`,
 `--suspect-test-minimum-files`, `--control-run-every`, `--suspect-kill-reruns`,
 `--property-test-filter`, `--property-survivor-reruns`, `--property-survivor-rerun-limit`, every
-report and check flag from `-f` to `--property-tests`, and `--resume`, `--resume-ignoring` and
-`--force-resume`, with the same limits. `--mutant` can't be given with `--shard`, `--resume` or
-`--write-baseline`, nor `--shard` with `--write-baseline`. It builds the copy, so it also takes `--workspace`, `--project`, `--scheme` and
+report and check flag from `-f` to `--property-tests`, `--resume`, `--resume-ignoring` and
+`--force-resume`, and `--reuse`, `--reuse-ignoring` and `--force-reuse`, with the same limits. `--reuse`
+starts from an earlier run of a plan, perhaps one made again since
+([Reusing a run of the plan](Docs/test-plan.md#reusing-a-run-of-the-plan)). `--mutant` can't be given
+with `--shard`, `--resume`, `--reuse` or `--write-baseline`, nor `--shard` with `--write-baseline`. It builds the copy, so it also takes `--workspace`, `--project`, `--scheme` and
 `--destination`; nothing checks that they match those `mutate-without-running` had.
 
 | Flag | Meaning | Default |

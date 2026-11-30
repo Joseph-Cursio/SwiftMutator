@@ -23,8 +23,9 @@ enum RunEvent {
     case logFoldersPruned(LogFolderPruning)
 
     /// The results files `--reuse` starts from, the lowest shard's first, once this run passed their checks and before
-    /// the project is copied, which can take a while: which of their results still hold is only known after it.
-    case reuseAccepted([String])
+    /// the project is copied, which can take a while: which of their results still hold is only known after it. A run
+    /// of a test plan (`ofTestPlan`) copies nothing, and knows it once the plan's copy is locked and checked.
+    case reuseAccepted([String], ofTestPlan: Bool)
 
     case projectCopyStarted
     /// The paths that vanished while the project was being copied, as a build tool's temporary files do.
@@ -198,7 +199,8 @@ enum RunEvent {
     case testPlanCopyEdited([String])
     /// Dependency resolution files of the plan's copy, which the project the plan was made from didn't have, that
     /// changed since a resumed run's last session, as the copy's own build writes them: they don't refuse the resume.
-    case testPlanCopyResolutionChanged([ProjectTree.FileChange])
+    /// For a reuse (`reusing`), since the sessions of the run it reuses: they don't make it test any result again.
+    case testPlanCopyResolutionChanged([ProjectTree.FileChange], reusing: Bool)
 }
 
 /// Delivers each of a run's events to whatever observes them, in the order they were added, at once and on the thread

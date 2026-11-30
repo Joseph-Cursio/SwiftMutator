@@ -138,15 +138,17 @@ extension Logger {
     }
 
     /// "1 dependency resolution file of the plan's copy changed since the run's last session: Package.resolved
-    /// (added). …", up to `ResumeRefusal.changedFilesNamed` of them by name.
-    func testPlanCopyResolutionChanged(_ changes: [ProjectTree.FileChange]) {
+    /// (added). …", up to `ResumeRefusal.changedFilesNamed` of them by name; for a reuse (`reusing`), since the results
+    /// it reuses were tested.
+    func testPlanCopyResolutionChanged(_ changes: [ProjectTree.FileChange], reusing: Bool = false) {
         let one = changes.count == 1
         print(
             "⚠️ \(changes.count) dependency resolution file\(one ? "" : "s") of the plan's copy changed since the "
-                + "run's last session: \(Self.named(changes)). The project the plan was made from had "
+                + (reusing ? "results it reuses were tested" : "run's last session")
+                + ": \(Self.named(changes)). The project the plan was made from had "
                 + "\(one ? "no such file" : "none of them"), so the copy's own build wrote \(one ? "it" : "them"), "
                 + "and the results are reused. To test every mutant with the dependencies as they are resolved now, "
-                + "start the run again without --resume."
+                + "start the run again without \(reusing ? "--reuse" : "--resume")."
         )
     }
 }
