@@ -66,6 +66,24 @@ extension LoadResumeStateTests {
         XCTAssertNotNil(loaded.reusedFolders)
     }
 
+    // The notice before the copy names every shard's file, the lowest shard's first.
+    func test_aReuseOfTwoShards_saysItWillReuseBothFiles_lowestShardFirst() async throws {
+        let said = Locked<[[String]]>([])
+        let subscription = runEvents.observe(.reuseAccepted) { event in
+            said.change { $0.append(event.object as? [String] ?? []) }
+        }
+        defer { subscription.cancel() }
+        let first = await shardHeader(1, logDirectory: logs)
+        let second = await shardHeader(2, logDirectory: secondShardPath.deletingLastPathComponent)
+        try writeResults(first, MutantResult.make(path: "Sources/Sum.swift", line: 3), ResultsEnd.make())
+        try writeResults(at: secondShardPath, second, MutantResult.make(path: "Sources/Sum.swift", line: 9))
+        reuse([secondShardPath, resultsPath])
+
+        state.apply(try await sut.run(with: state))
+
+        XCTAssertEqual(said.value, [[resultsPath, secondShardPath]])
+    }
+
     // Files that a merge would refuse are refused together, before anything is copied, naming every file.
     func test_aReuseOfAFileThatIsntAShard_withAShardsFile_isRefused() async throws {
         try await writeResults(ResultsHeader.make(project: projectTree()), ResultsEnd.make())

@@ -3666,7 +3666,9 @@ swift-mutator run --skip-coverage -o report.txt --reuse '/…/Oct 31, 2026 at 7:
 
 It checks the earlier run as a resume does (see [When a resume is refused](#when-a-resume-is-refused)),
 with `--force-reuse` for `--force-resume`, and a refused `--reuse` exits with status 5 as a refused
-resume does. Changed project files never refuse it. Instead they decide which results it keeps, for
+resume does. Once the run passes, before the project is copied, it says so, as the copy can take a
+while: `♻️ The results in /…/results.jsonl can be reused: which still hold is known once the project
+is copied.` Changed project files never refuse it. Instead they decide which results it keeps, for
 each result by what changed since the session that tested it:
 
 - **What it keeps.** A result that a resume would keep: same file, place, operator and change, and

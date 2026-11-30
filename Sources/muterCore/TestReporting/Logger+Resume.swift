@@ -12,6 +12,16 @@ extension Logger {
         printChangesLetThrough(summary)
     }
 
+    /// "♻️ The results in … can be reused: …": said once a reuse passed its checks, before the project is copied, so
+    /// that a long copy isn't taken for a run that ignored `--reuse`. `resumePlanned` says what it keeps.
+    func reuseAccepted(_ paths: [String]) {
+        let files = paths.count == 1 ? "The results in" : "The results files"
+        progress(
+            "♻️ \(files) \(Self.listed(paths.map(\.bold))) can be reused: which still hold is known once the project "
+                + "is copied."
+        )
+    }
+
     /// "♻️ Resuming the run in …": how many results still hold, and how many mutants are left to test and why.
     private func printResumedResults(_ summary: ResumeSummary) {
         let resuming = summary.isReuse

@@ -22,6 +22,10 @@ enum RunEvent {
     /// keeps, before anything is copied.
     case logFoldersPruned(LogFolderPruning)
 
+    /// The results files `--reuse` starts from, the lowest shard's first, once this run passed their checks and before
+    /// the project is copied, which can take a while: which of their results still hold is only known after it.
+    case reuseAccepted([String])
+
     case projectCopyStarted
     /// The paths that vanished while the project was being copied, as a build tool's temporary files do.
     case projectCopySkippedVanishedFiles([String])

@@ -13,6 +13,19 @@ extension LoggerTests {
         ])
     }
 
+    // Before the copy, which can take minutes: the reuse was accepted, and what it keeps comes later (#285).
+    func test_reuseAccepted_namesTheFiles_andSaysWhatHoldsComesAfterTheCopy() {
+        sut.reuseAccepted(["/logs/results.jsonl"])
+        sut.reuseAccepted(["/a/results.jsonl", "/b/results.jsonl"])
+
+        XCTAssertEqual(printer.linesPassed, [
+            "♻️ The results in \("/logs/results.jsonl".bold) can be reused: which still hold is known once the "
+                + "project is copied.",
+            "♻️ The results files \("/a/results.jsonl".bold) and \("/b/results.jsonl".bold) can be reused: which "
+                + "still hold is known once the project is copied.",
+        ])
+    }
+
     // The progress bar counts the mutants left to test, not every one discovery found. Each reason a mutant is tested
     // again is counted, in the plan's order, and only when it has any.
     func test_resumePlanned_saysWhatIsReusedAndRetested_andSetsTheProgressTotal() throws {
