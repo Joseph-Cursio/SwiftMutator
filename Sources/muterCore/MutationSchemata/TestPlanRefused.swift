@@ -33,8 +33,7 @@ enum TestPlanRefusal: Equatable, CustomStringConvertible {
 
         case let .copyMissing(path):
             return "its copy of the project isn't at \(path). If the copy was moved, or the project without it, move "
-                + "the copy there. A later `swift-mutator run` or `swift-mutator mutate-without-running` of the "
-                + "project removes the copy: then make the plan again with `swift-mutator mutate-without-running`."
+                + "the copy there. Otherwise make the plan again with `swift-mutator mutate-without-running`."
         }
     }
 

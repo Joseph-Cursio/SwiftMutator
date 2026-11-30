@@ -63,7 +63,7 @@ final class TestPlanHarness {
     private var markers: URL { root.appendingPathComponent("markers", isDirectory: true) }
     var hangMarker: URL { markers.appendingPathComponent("hang") }
     var plan: URL { project.appendingPathComponent("muter-mappings.json") }
-    var copy: URL { root.appendingPathComponent("project_mutated.noindex", isDirectory: true) }
+    var copy: URL { root.appendingPathComponent("project_plan.noindex", isDirectory: true) }
     let makePlan = ["mutate-without-running", "--skip-update-check", "--skip-coverage"]
     let testPlan = ["run-without-mutating", "--skip-update-check", "muter-mappings.json"]
 

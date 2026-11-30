@@ -9,7 +9,7 @@ extension TestPlanAcceptanceTests {
         let made = try harness.waitForEnd(of: harness.launch(harness.makePlan + ["--sample", "2", "--seed", "1"]))
         XCTAssertEqual(made.status, 0, made.output)
         let plan = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: harness.plan)) as? [String: Any])
-        XCTAssertEqual(plan["formatVersion"] as? Int, TestPlanCoding.selectionFormatVersion)
+        XCTAssertEqual(plan["formatVersion"] as? Int, TestPlanCoding.formatVersion)
         let sample = try XCTUnwrap(plan["sample"] as? [String: Any], "\(plan)")
         XCTAssertEqual(sample["seed"] as? Int, 1)
         XCTAssertEqual(sample["mutantsSampledFrom"] as? Int, 4)

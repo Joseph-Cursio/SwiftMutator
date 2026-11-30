@@ -37,6 +37,7 @@ extension RunCommand {
     static func message(showing error: Error) -> String {
         switch error {
         case is ProjectFolderRefused, is ResumeRefused, MutatedProjectLockError.inUse, is TestPlanRefused,
+             is PlanCopyFixedByHand,
              is BaselineRefused, is MutantRefused, is ChangeSelectionError, is NothingToMutate, is EmptyShard,
              is OnlyUncoveredMutants:
             return "\(error)"

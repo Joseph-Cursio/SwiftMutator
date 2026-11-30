@@ -205,7 +205,8 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   inside a larger git repository, ignore `*_mutated*` there, which covers the copy, the worker
   clones, the derived data folders and the files beside them, under their `.noindex` names too. If
   you use `run --mutant`, ignore `*_mutant*` as well: its folders, such as its copy,
-  `Foo_mutant.noindex`, don't match `*_mutated*`. A pattern that ends at `_mutated`, such as `*_mutated` or
+  `Foo_mutant.noindex`, don't match `*_mutated*`. If you use test plans, ignore `*_plan*` too, for a
+  plan's copy, `Foo_plan.noindex`, and its folders. A pattern that ends at `_mutated`, such as `*_mutated` or
   `Foo_mutated/`, no longer covers the copy, `Foo_mutated.noindex`: change it to `*_mutated*`.
   SwiftPM keys its cache of compiled package manifests on the whole environment, so runs no longer
   recompile every `Package.swift`, which saves about 6 s per mutant with 4 workers. A wrapper
@@ -293,7 +294,7 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   it on, the runs collect diagnostics as before.
 - **Spotlight skips the copies:** every folder SwiftMutator makes beside the project has a name
   that ends in `.noindex`: the copy, `<project>_mutated.noindex` (`<project>_mutant.noindex` for
-  `--mutant`), the worker clones, `<project>_mutated_worker<n>.noindex`, and the xcodebuild derived
+  `--mutant`, `<project>_plan.noindex` for a test plan), the worker clones, `<project>_mutated_worker<n>.noindex`, and the xcodebuild derived
   data folders, `<project>_mutated.DerivedData.noindex` and
   `<project>_mutated_worker<n>.DerivedData.noindex`. Spotlight skips such a folder, `.build` and
   all, while it would otherwise index each copy as the run builds and writes into it. It goes only
@@ -490,14 +491,18 @@ folder, name the project's with `--project-folder`, as `swift-mutator run --proj
 [Commands and flags](#commands-and-flags) for which paths are then whose.
 
 A run tests in a copy of the project beside it, `<project>_mutated.noindex`, so a project has one
-run at a time. `run`, `mutate-without-running` and `run-without-mutating` lock
-`<project>_mutated.lock` before they read, remove, copy or test anything there. One started while
+run at a time. `run` locks `<project>_mutated.lock`, and `mutate-without-running` and
+`run-without-mutating` their plan's copy's lock (below), before they read, remove, copy or test
+anything there. One started while
 another holds the lock is refused, naming the process that holds it and the folder it runs in
 when the lock file shows them, and leaves everything as it was. The lock has the name it had
 before the copy's name ended in `.noindex`, so an older SwiftMutator, running in
 `<project>_mutated`, and this one exclude each other too. This one names the older run's folder,
 `<project>_mutated`, but an older one it refuses names its own, not `<project>_mutated.noindex`.
-It exits with status 6: run the same command again once that run has ended. The lock goes when SwiftMutator exits, however it exits, so it never needs clearing; the
+It exits with status 6: run the same command again once that run has ended. A test plan has a copy
+of its own, `<project>_plan.noindex`, locked by `<project>_plan.lock`, as `run --mutant` has
+`<project>_mutant.noindex`, so a run of the project and a run of its plan don't exclude each other,
+and neither removes the other's copy. The lock goes when SwiftMutator exits, however it exits, so it never needs clearing; the
 file stays, made with the permissions your umask gives new files, so anyone who can remove the copy
 can lock it.
 
@@ -684,7 +689,8 @@ wrong either way: an argument for a check the build doesn't make changes nothing
   can't be tested as it is: one in a newer format, run in another folder than its project's that
   has a configuration, one whose mutated files changed in the project since it was made, or whose
   copy of the project isn't there (see [The test plan](Docs/test-plan.md#when-a-plan-is-refused)).
-  Nothing was tested. The message says what would let it through, such as `--plan-ignoring`. A
+  Nothing was tested. `mutate-without-running` exits with 7 too when it won't make the plan again
+  over a copy fixed by hand (see [Making the plan again](Docs/test-plan.md#making-the-plan-again)). The message says what would let it through, such as `--plan-ignoring`. A
   folder without `muter.conf.yml`, and no `--configuration`, stops on that first, with 255.
 - **8** when the baseline file, `--baseline`'s or `baseline`'s, is refused: there is none at the
   path, it can't be read, it holds a key SwiftMutator doesn't know or is of a newer format, or it
@@ -1321,9 +1327,12 @@ muter-mappings.json` then tests it. See [The test plan](Docs/test-plan.md).
 - **One mutant.** `run-without-mutating muter-mappings.json --mutant <mutant>` tests only that
   mutant of the plan, in the plan's copy as it is, and leaves the copy unchanged (see
   [Testing one mutant](#testing-one-mutant)).
-- **A later run removes the copy.** A later `swift-mutator run` or `mutate-without-running` of the
-  project removes `<project>_mutated.noindex`, with any fix in it. `run --mutant` doesn't: it has a
-  copy of its own.
+- **A run leaves the copy alone.** The plan's copy is `<project>_plan.noindex`, and `swift-mutator
+  run` tests in a copy of its own, so it never removes a fix in the plan's. Making the plan again
+  replaces the copy, but refuses, with exit status 7, when a file with mutants in it differs from
+  what the plan recorded, as after a fix by hand; `--discard-fixes` lets it remove the fix (see
+  [Making the plan again](Docs/test-plan.md#making-the-plan-again)). A plan made by an earlier
+  SwiftMutator keeps its `<project>_mutated.noindex` copy, which a later `run` still removes.
 
 ## Testing one mutant
 
@@ -1374,7 +1383,7 @@ To run its tests with it on:
   to paste. An absolute path may be spelled through a link, as `/tmp` is `/private/tmp`.
 - **`run --mutant`** skips coverage, finds every mutant, and puts only that mutant's switch into a
   copy of its own, `<project>_mutant.noindex`, which it keeps for a look afterwards. A test plan's
-  `<project>_mutated.noindex`, and any fix in it, is left alone. `<project>_mutant.noindex` stays
+  copy, and any fix in it, is left alone. `<project>_mutant.noindex` stays
   until the next `run --mutant`.
 - **`run-without-mutating --mutant`** tests the plan's copy as it is, without rewriting it. The
   project is checked against the plan as for a whole run, but only a change to that mutant's file
@@ -4211,8 +4220,12 @@ Makes the copy and writes a test plan, `muter-mappings.json`, without testing an
 `--sample`, `--seed`, `-c`, `--project-folder`, `--skip-coverage`, `--skip-update-check`,
 `--verbose`, `--quiet`, `--build-timeout`, `--build-system`, `--workspace`, `--project`, `--scheme`,
 `--destination`, `--keep-log-folders`, `--keep-swiftlint-phases` and `--no-keep-swiftlint-phases`,
-and no other flag. As on `run`, `--since` can't be given with `--files-to-mutate`,
+and no other of `run`'s flags. As on `run`, `--since` can't be given with `--files-to-mutate`,
 `--changed-lines` needs `--since`, and `--seed` needs `--sample`.
+
+| Flag | Meaning | Default |
+|---|---|---|
+| `--discard-fixes` | Make the plan again although the last plan's copy holds a fix by hand, which goes with the copy ([Making the plan again](Docs/test-plan.md#making-the-plan-again)) | Refuse, with exit status 7 |
 
 ### run-without-mutating
 

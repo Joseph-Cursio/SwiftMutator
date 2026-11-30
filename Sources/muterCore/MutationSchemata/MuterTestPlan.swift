@@ -24,12 +24,6 @@ struct TestPlanScope: Equatable, Sendable {
         self.since = since
         self.sample = sample
     }
-
-    /// Whether `--since` or `--sample` chose the mutants, which a plan in format 2 can't record
-    /// (`TestPlanCoding.selectionFormatVersion`).
-    var isSelected: Bool {
-        since != nil || sample != nil
-    }
 }
 
 /// The test plan a run tests: where it was read from, the SHA-256 of its bytes, which format and SwiftMutator it was

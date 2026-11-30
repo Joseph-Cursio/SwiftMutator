@@ -25,7 +25,7 @@ extension LoadMuterTestPlanTests {
 
         XCTAssertEqual(state.changeSelection, since)
         XCTAssertEqual(state.sampleSelection, sample)
-        XCTAssertEqual(state.testPlan?.formatVersion, TestPlanCoding.selectionFormatVersion)
+        XCTAssertEqual(state.testPlan?.formatVersion, TestPlanCoding.formatVersion)
 
         let lone = MutationTestState()
         lone.runOptions = .make(
