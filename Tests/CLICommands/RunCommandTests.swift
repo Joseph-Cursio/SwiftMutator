@@ -241,6 +241,44 @@ final class RunCommandTests: XCTestCase {
         }
     }
 
+    // The plan holds only the mutants they choose, with the same limits as on `run`. A plan has no shards.
+    func test_mutateWithoutRunning_takesSinceAndSample_withRunsLimits() throws {
+        let plan = try XCTUnwrap(
+            MuterCommand.parseAsRoot(
+                ["mutate-without-running", "--since", "origin/main", "--changed-lines", "--sample", "40", "--seed", "7"]
+            ) as? MutateWithoutRunning
+        ).runOptions
+        XCTAssertEqual(plan.since, "origin/main")
+        XCTAssertTrue(plan.changedLinesOnly)
+        XCTAssertEqual(plan.sample, Sample(size: 40, seed: 7, seedIsChosen: false))
+        XCTAssertTrue(plan.createTestPlan)
+        let chosen = try XCTUnwrap(
+            XCTUnwrap(MuterCommand.parseAsRoot(["mutate-without-running", "--sample", "40"]) as? MutateWithoutRunning)
+                .runOptions.sample
+        )
+        XCTAssertTrue(chosen.seedIsChosen)
+        let plain = try XCTUnwrap(MuterCommand.parseAsRoot(["mutate-without-running"]) as? MutateWithoutRunning)
+        XCTAssertNil(plain.runOptions.since)
+        XCTAssertNil(plain.runOptions.sample)
+
+        assertUsageError(["mutate-without-running", "--changed-lines"], "--changed-lines only applies with --since.")
+        assertUsageError(
+            ["mutate-without-running", "--since", "main", "--files-to-mutate", "A.swift"],
+            "--since and --files-to-mutate can't be given together."
+        )
+        assertUsageError(
+            ["mutate-without-running", "--since=--all"],
+            "--since takes a git ref, such as main or origin/main, not an option."
+        )
+        assertUsageError(["mutate-without-running", "--seed", "7"], "--seed only applies with --sample.")
+        XCTAssertThrowsError(try MuterCommand.parseAsRoot(["mutate-without-running", "--shard", "1/2"]))
+
+        let help = MutateWithoutRunning.helpMessage(columns: 200)
+        for flag in ["--since <ref>", "--changed-lines", "--sample <N>", "--seed <S>"] {
+            XCTAssertTrue(help.contains("\n  \(flag)"), help)
+        }
+    }
+
     func test_aShardThatIsntKOfN_isAUsageError() {
         for value in ["0/2", "3/2", "half", "1/2/3", "1/1001"] {
             assertUsageError(

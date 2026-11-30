@@ -1,13 +1,13 @@
 import Foundation
 
 /// Writes the test plan, `muter-mappings.json`, into the project folder, with its paths relative to it
-/// (`TestPlanFile`), so the project and its copy can move together. The plan records the operators and files its
-/// mutants were chosen by, the project's files as `FingerprintProjectTree` found them before anything was rewritten,
-/// which a run of the plan checks the project against, and the SHA-256 of each file with mutants as the copy now holds
-/// it. For a file with mutants that is a symbolic link in the project, whose file the project's files record only by
-/// where it points, it also records the SHA-256 of what the link's file holds, and it records the mutants of code no
-/// test ran, which a run of the plan compares with `--baseline`'s file. It runs once the copy is locked and its
-/// switches checked.
+/// (`TestPlanFile`), so the project and its copy can move together. The plan records the operators, files, change and
+/// sample its mutants were chosen by, the project's files as `FingerprintProjectTree` found them before anything was
+/// rewritten, which a run of the plan checks the project against, and the SHA-256 of each file with mutants as the
+/// copy now holds it. For a file with mutants that is a symbolic link in the project, whose file the project's files
+/// record only by where it points, it also records the SHA-256 of what the link's file holds, and it records the
+/// mutants of code no test ran, which a run of the plan compares with `--baseline`'s file. It runs once the copy is
+/// locked and its switches checked.
 struct CreateMuterTestPlan: MutationStep {
     @Dependency(\.events)
     private var events: RunEvents
@@ -20,7 +20,12 @@ struct CreateMuterTestPlan: MutationStep {
         let testPlan = MuterTestPlan(
             mutatedProjectURL: state.mutatedProjectDirectoryURL,
             projectCoverage: state.projectCoverage,
-            scope: TestPlanScope(operators: state.mutationOperatorList, filesToMutate: state.filesToMutate),
+            scope: TestPlanScope(
+                operators: state.mutationOperatorList,
+                filesToMutate: state.filesToMutate,
+                since: state.changeSelection,
+                sample: state.sampleSelection
+            ),
             mappings: state.mutationMapping,
             sources: state.projectTree,
             mutatedFiles: mutatedFiles(in: state),

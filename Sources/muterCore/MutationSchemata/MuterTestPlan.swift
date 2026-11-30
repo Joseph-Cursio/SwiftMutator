@@ -1,17 +1,34 @@
 import Foundation
 
-/// What a test plan's mutants were chosen by: the operators and `--files-to-mutate`, as `mutate-without-running` was
-/// given them. A run that tests the plan records them in its results file, as a run that discovers its own mutants
-/// records its options.
+/// What a test plan's mutants were chosen by: the operators, `--files-to-mutate`, `--since` and `--sample`, as
+/// `mutate-without-running` was given them. A run that tests the plan records them in its results file, as a run that
+/// discovers its own mutants records its options.
 struct TestPlanScope: Equatable, Sendable {
     /// Sorted by name, as the plan writes them, so the same choice is the same scope whatever order named it.
     let operators: MutationOperatorList
     /// Empty when the mutants were chosen from every file.
     let filesToMutate: [String]
+    /// What `--since` chose, with `--changed-lines`; nil without it.
+    let since: ChangeSelection?
+    /// What `--sample` took; nil without it.
+    let sample: SampleSelection?
 
-    init(operators: MutationOperatorList, filesToMutate: [String]) {
+    init(
+        operators: MutationOperatorList,
+        filesToMutate: [String],
+        since: ChangeSelection? = nil,
+        sample: SampleSelection? = nil
+    ) {
         self.operators = operators.sorted { $0.rawValue < $1.rawValue }
         self.filesToMutate = filesToMutate
+        self.since = since
+        self.sample = sample
+    }
+
+    /// Whether `--since` or `--sample` chose the mutants, which a plan in format 2 can't record
+    /// (`TestPlanCoding.selectionFormatVersion`).
+    var isSelected: Bool {
+        since != nil || sample != nil
     }
 }
 

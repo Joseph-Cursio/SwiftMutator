@@ -73,6 +73,45 @@ extension PerformMutationTestingTests {
         XCTAssertEqual(early.uncoveredMutants, [uncovered])
     }
 
+    // A plan doesn't record the mutants its sample or --changed-lines left out, so its run leaves them unknown, as
+    // `report` does: a baseline file's entries are then compared only at their own keys. A plan without either
+    // leaves none out.
+    func test_aPlanChosenByASampleOrChangedLines_leavesTheMutantsItLeftOutUnknown() {
+        let file = BaselineFile(
+            path: "muter.baseline.yml",
+            swiftMutator: "0.1.0",
+            score: .init(killed: 1, scored: 2),
+            scope: BaselineScope(operators: ["RelationalBoundary"], skipCoverage: false, configuration: .init()),
+            survivors: []
+        )
+        let plan = LoadedTestPlan(
+            path: "/project/muter-mappings.json",
+            sha256: "91a",
+            formatVersion: TestPlanCoding.selectionFormatVersion,
+            swiftMutatorVersion: "16",
+            scope: nil,
+            sources: nil,
+            mutatedFiles: nil,
+            linkedFiles: nil,
+            mutatedPaths: []
+        )
+        let since = ChangeSelection(ref: "main", commit: "c", mergeBase: "m", changedLines: true, files: [])
+        let selections: [(changes: [MutationTestState.Change], known: Bool)] = [
+            ([.sampleSelected(SampleSelection(size: 1, seed: 7, mutantsSampledFrom: 9, mutantsSampled: 1))], false),
+            ([.changesSelected(since)], false),
+            ([], true),
+        ]
+        for selection in selections {
+            let planState = MutationTestState()
+            planState.apply([.baselineFileLoaded(file), .testPlanLoaded(plan)] + selection.changes)
+            var outcome = MutationTestOutcome()
+
+            PerformMutationTesting.addBaseline(of: planState, to: &outcome)
+
+            XCTAssertEqual(outcome.unselectedMutants, selection.known ? [] : nil, "\(selection.changes)")
+        }
+    }
+
     // Without `--baseline`, nothing is compared, and the mutants left out aren't carried.
     func test_withoutABaselineFile_theOutcomeCarriesNone() async throws {
         ioDelegate.testSuiteOutcomes = [.passed, .failed, .failed]

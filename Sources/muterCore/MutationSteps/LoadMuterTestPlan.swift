@@ -23,9 +23,16 @@ struct LoadMuterTestPlan: MutationStep {
 
         events.send(.muterMutationTestPlanLoaded)
 
-        // A run of one mutant compares no survivors, as when it discovers its own.
-        let uncovered = state.runOptions.mutant == nil ? testPlan.mutantsNotCovered : nil
-        return (uncovered.map { [.mutantsNotCovered($0)] } ?? []) + [
+        // A run of one mutant compares no survivors, and is chosen by no change or sample, as when it discovers its
+        // own. Any other run of the plan records what chose the plan's mutants, as a run that chose them records it.
+        let wholePlan = state.runOptions.mutant == nil
+        let uncovered = wholePlan ? testPlan.mutantsNotCovered : nil
+        let since = wholePlan ? testPlan.scope?.since : nil
+        let sample = wholePlan ? testPlan.scope?.sample : nil
+        let selections: [MutationTestState.Change] = (uncovered.map { [.mutantsNotCovered($0)] } ?? [])
+            + (since.map { [.changesSelected($0)] } ?? [])
+            + (sample.map { [.sampleSelected($0)] } ?? [])
+        return selections + [
             .tempDirectoryUrlCreated(testPlan.mutatedProjectURL),
             .projectCoverage(testPlan.projectCoverage),
             .mutationMappingsDiscovered(testPlan.mappings),
