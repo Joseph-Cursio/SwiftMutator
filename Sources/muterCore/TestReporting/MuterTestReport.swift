@@ -12,6 +12,9 @@ struct MuterTestReport: Equatable, Codable {
     /// read back from one written before reports had it.
     let mutantsByOutcome: OutcomeCounts?
     let projectCodeCoverage: Int?
+    /// Why `projectCodeCoverage` is nil: `skipped` or `failed`. nil, and left out of the JSON, when there is coverage,
+    /// and in a report read back from one written before reports had it.
+    let coverageNotGathered: CoverageNotGathered?
     let fileReports: [FileReport]
     let timeElapsed: String
     /// The tests that failed for the most killed mutants, and which are suspect. nil when no mutant a failed test
@@ -58,6 +61,7 @@ struct MuterTestReport: Equatable, Codable {
             .count { $0.testSuiteOutcome == .failed || $0.testSuiteOutcome == .runtimeError }
         mutantsByOutcome = OutcomeCounts(outcome.mutations.map(\.testSuiteOutcome))
         projectCodeCoverage = outcome.coverage == .null ? nil : outcome.coverage.percent
+        coverageNotGathered = outcome.coverageNotGathered
         var sources = ReportSources(read: readSource, digests: outcome.sourceDigests)
         let triaged = Self.triaged(
             Self.fileReports(
@@ -153,7 +157,6 @@ struct MuterTestReport: Equatable, Codable {
         sources: inout ReportSources
     ) -> [FileReport] {
         let outcomes = outcome.mutations
-        let scores = mutationScoresOfFiles(from: outcomes)
         let byFile = Dictionary(grouping: outcomes, by: \.point.filePath)
 
         let scoreOfFiles = byFile.keys.sorted().map { filePath in
@@ -169,13 +172,16 @@ struct MuterTestReport: Equatable, Codable {
                     sourceChange: sources.change(of: mutation),
                     path: mutation.relativePath,
                     key: mutation.key?.description,
-                    durationSeconds: mutation.durationSeconds
+                    durationSeconds: mutation.durationSeconds,
+                    propertyRerun: mutation.propertyRerun,
+                    propertySurvivorRerun: mutation.propertySurvivorRerun,
+                    exampleRerun: mutation.exampleRerun
                 )
             }
             return FileReport(
                 fileName: URL(fileURLWithPath: filePath).lastPathComponent,
                 path: filePath,
-                mutationScore: scores[filePath] ?? 0,
+                mutationScore: exactMutationScore(from: mutations.map(\.testSuiteOutcome)).map { Int($0) },
                 appliedOperators: appliedOperators,
                 relativePath: mutations.first?.relativePath
             )
@@ -206,6 +212,7 @@ struct MuterTestReport: Equatable, Codable {
         case numberOfKilledMutants
         case mutantsByOutcome
         case projectCodeCoverage
+        case coverageNotGathered
         case fileReports
         case timeElapsed
         case killingTestSummary

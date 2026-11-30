@@ -150,6 +150,27 @@ On each applied operator whose line was found in its original file, while that f
 | `before` | The line as the original file holds it |
 | `after` | The line as the mutant changes it. Left out for a removed statement that leaves nothing but spaces on its line. |
 
+### `coverageNotGathered`
+
+At the top level when there is no `projectCodeCoverage`: why. `"skipped"` when `--skip-coverage` skipped it, as a run of one mutant (`--mutant`) does; `"failed"` when SwiftMutator couldn't gather it. Left out when there is coverage. `summary.json` gives the same as `codeCoverageNotGathered`.
+
+### A file's `mutationScore`
+
+Each file report's `mutationScore` is the score of its mutants. It is left out when none was scored, as every one was a build error: the plain, HTML and Markdown reports' file tables then show "none", not 0.
+
+### `sample`
+
+At the top level for a `--sample` run whose sample left some mutants out (see [Testing a sample of the mutants](../README.md#testing-a-sample-of-the-mutants)).
+
+| Key | Meaning |
+|---|---|
+| `mutantsSampled` | How many mutants the sample holds |
+| `mutantsSampledFrom` | How many were discovered, which it was drawn from |
+| `mutantsTested` | How many of the sample have a result here: fewer for a stopped run, or for some shards of a sampled split |
+| `seed` | The seed that chose it |
+| `scoreInterval` | `{"low": 72.4, "high": 79.3}`: the range, in percent, that a whole run's score is in at 95% confidence, each end rounded outward to one decimal. It is the exact interval for a sample drawn without replacement, so it holds a whole run's score at least 95% of the time and never runs below 0 or past 100. Left out when the results are cut short, as a stopped run's are, and when nothing was scored. It replaced `marginOfError`, a symmetric margin. |
+| `noneScored` | `true` when every mutant with a result was a build error, so there is no score; left out otherwise |
+
 ## Killing tests in the JSON report
 
 Three keys name the tests that failed for each killed mutant, summarise them and mark suspect tests, as [Killing tests and suspect tests](../README.md#killing-tests-and-suspect-tests) describes. They appear only when some mutant's tests were recorded, and a survivor never has them. Keys can come in any order.
@@ -369,7 +390,7 @@ With made-up counts:
 
 ### `propertySurvivorReruns`
 
-At the top level, when `propertySurvivorReruns` tested survivors again with the property tests: what those runs came to (see [Testing survivors again with the property tests](../README.md#testing-survivors-again-with-the-property-tests)). It changes no score: every survivor stays one. The plain and HTML reports also list the survivors a property told apart; the JSON report holds the counts alone.
+At the top level, when `propertySurvivorReruns` tested survivors again with the property tests: what those runs came to (see [Testing survivors again with the property tests](../README.md#testing-survivors-again-with-the-property-tests)). It changes no score: every survivor stays one. The plain and HTML reports also list the survivors a property told apart; the JSON report holds the counts, and each survivor's entry its own runs as `propertySurvivorRerun` (see [Reruns in each mutant's entry](#reruns-in-each-mutants-entry)).
 
 | Key | Meaning |
 |---|---|
@@ -388,5 +409,22 @@ With made-up counts:
   "passedEveryRun": 9,
   "unsettled": 0,
   "runs": 10
+}
+```
+
+### Reruns in each mutant's entry
+
+An applied operator that was tested again with one kind of test alone has what that came to, beside the counts `propertyKillSummary` and `propertySurvivorReruns` give. Each is left out of a mutant that wasn't tested again so.
+
+| Key | Meaning |
+|---|---|
+| `propertyRerun` | For a kill whose recorded tests include no property test, how the property tests alone came out with it on (`propertyTestFilter`): `outcome`, such as `failed`, which makes it a kill by both, or `passed`; and `killingTests`, as a mutant's, when it recorded any |
+| `propertySurvivorRerun` | For a survivor tested again with the property tests (`propertySurvivorReruns`): the last run's `outcome` and `killingTests`, `run`, its number from 1, and `runs`, how many it was to be given. `failed` on run 3 means a property told it apart on its third run; `passed` with `run` equal to `runs` means every run passed. |
+| `exampleRerun` | For a kill whose recorded tests are all property tests, in a list cut short, how every test but the property tests came out with it on: `outcome` and `killingTests` |
+
+```json
+"propertyRerun": {
+  "outcome": "failed",
+  "killingTests": { "tests": [{ "name": "sortedIsAscending()", "location": "SortProperties.swift:9:5" }], "count": 1, "isComplete": true }
 }
 ```

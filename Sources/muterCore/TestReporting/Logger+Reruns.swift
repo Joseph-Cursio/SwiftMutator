@@ -41,8 +41,8 @@ extension Logger {
         progress("🔁 Running \(timeouts) again\(atATime)\(limit).")
     }
 
-    /// "🔁 1 of 3 killed at Rules.swift:42:17 (changed == to !=), in 41.2 s": what a timeout tested again came to. Not
-    /// a progress line: the progress counted its first run.
+    /// "🔁 1 of 3 killed at Sources/Rules.swift:42:17 (changed == to !=), in 41.2 s": what a timeout tested again
+    /// came to. Not a progress line: the progress counted its first run.
     func timeoutRerunFinished(_ rerun: TimeoutRerun) {
         let mutant = rerun.rerun
         let verdict = switch mutant.testSuiteOutcome {
@@ -52,10 +52,10 @@ extension Logger {
         case .buildError: "failed to build"
         case .noCoverage: "not covered"
         }
-        let place = "\(mutant.point.fileName):\(mutant.point.position.line):\(mutant.point.position.column)"
         let change = mutant.snapshot.description.isEmpty ? "" : " (\(mutant.snapshot.description))"
         progress(
-            "🔁 \(rerun.number) of \(rerun.count) \(verdict) at \(place)\(change), in \(Self.seconds(rerun.seconds))"
+            "🔁 \(rerun.number) of \(rerun.count) \(verdict) at \(mutant.place)\(change), "
+                + "in \(Self.seconds(rerun.seconds))"
         )
     }
 
@@ -171,15 +171,15 @@ extension Logger {
         progress("🔁 Tested them again: \(came.joined(separator: ", ")).")
     }
 
-    /// "🔁 The simulator didn't launch the tests for Rules.swift:42:17 (changed == to !=), so they ran again: …": a
-    /// mutant's run that ran again in place of one the simulator failed to launch, with the line that showed it, while
-    /// the progress bar is still to be redrawn. Not a progress line: the progress counts the second run.
+    /// "🔁 The simulator didn't launch the tests for Sources/Rules.swift:42:17 (changed == to !=), so they ran
+    /// again: …": a mutant's run that ran again in place of one the simulator failed to launch, with the line that
+    /// showed it, while the progress bar is still to be redrawn. Not a progress line: the progress counts the second
+    /// run.
     func runRepeatedAfterLaunchFailure(_ repeated: RepeatedRun) {
         let mutant = repeated.mutant
-        let place = "\(mutant.point.fileName):\(mutant.point.position.line):\(mutant.point.position.column)"
         let change = mutant.snapshot.description.isEmpty ? "" : " (\(mutant.snapshot.description))"
         progress(
-            "🔁 The simulator didn't launch the tests for \(place)\(change), so they ran again. "
+            "🔁 The simulator didn't launch the tests for \(mutant.place)\(change), so they ran again. "
                 + "The first run's log, \(repeated.log.keptFileName), says: \(repeated.line)"
         )
         leaveRoomForTheProgressBar()

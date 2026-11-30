@@ -30,6 +30,8 @@ struct RunSummary: Codable, Equatable {
     let durationSeconds: Double
     /// The project's code coverage, percent; nil when it wasn't gathered.
     let codeCoverage: Int?
+    /// Why `codeCoverage` is nil: `skipped` or `failed`; nil, and left out, when there is coverage.
+    let codeCoverageNotGathered: CoverageNotGathered?
     /// The one mutant `--mutant` tested, by its key's description, whose score isn't the project's; nil otherwise.
     let mutant: String?
     /// The shards of a `--shard` split the summary covers, when it covers only some, so its score isn't the whole
@@ -258,6 +260,7 @@ struct RunSummary: Codable, Equatable {
         mutantsByOutcome = OutcomeCounts(outcomes)
         durationSeconds = (outcome.testDuration * 1_000).rounded() / 1_000
         codeCoverage = outcome.coverage == .null ? nil : outcome.coverage.percent
+        codeCoverageNotGathered = outcome.coverageNotGathered
         mutant = outcome.mutant
         shards = outcome.shards
         self.report = report

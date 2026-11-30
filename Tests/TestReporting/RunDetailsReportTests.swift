@@ -200,8 +200,8 @@ final class RunDetailsReportTests: MuterTestCase {
         XCTAssertTrue(text.contains(#""report" : "/out/report.html""#), text)
         let keys = try XCTUnwrap(JSONSerialization.hashableObject(with: summary.json) as? [String: Any]).keys.sorted()
         XCTAssertEqual(keys, [
-            "durationSeconds", "ended", "formatVersion", "mutants", "mutantsByOutcome", "mutationScore", "report",
-            "run",
+            "codeCoverageNotGathered", "durationSeconds", "ended", "formatVersion", "mutants", "mutantsByOutcome",
+            "mutationScore", "report", "run",
         ])
         XCTAssertEqual(try JSONDecoder().decode(RunSummary.self, from: summary.json), summary)
     }

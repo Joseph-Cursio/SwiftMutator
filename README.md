@@ -1237,7 +1237,9 @@ mutant can be blamed, or 20 builds have failed:
 
 - **What it records.** Each one is a build error, in the results file and in every report, with a log
   of its own that gives the compiler's error. Its tests never ran, so it counts for neither the score
-  nor the 5 build errors in a row that stop a run. The run ends by saying how many there were.
+  nor the 5 build errors in a row that stop a run. The run ends by saying how many there were. A
+  file whose every mutant was a build error has no score in the reports' file tables, which show
+  "none", and the JSON report leaves out its `mutationScore`.
 - **Which mutants it blames.** An error in a mutant's own code takes out that mutant. An error on a
   list of mutants as a whole takes out the list. An error elsewhere, such as a missing `return`, takes
   out the mutants around it that remove a statement, and if it stays, the other mutants of the
@@ -1384,8 +1386,12 @@ the log with cursor movements. So SwiftMutator prints a line once the baseline p
 each mutant finishes instead, and flushes each line as it prints it:
 
 ```
-[13:13:25] 1103 of 2497 (44%) | 838 killed, 262 survived, 3 timed out | 47 min left | survived at Rules.swift:42:17 (changed < to !=)
+[13:13:25] 1103 of 2497 (44%) | 838 killed, 262 survived, 3 timed out | 47 min left | survived at Sources/Lint/Rules.swift:42:17 (changed < to !=)
 ```
+
+Each line names the mutant by its file's path relative to the project, as the reports do, so two
+files of the same name in different modules differ. So does the line printed each minute that no
+mutant finishes, which names the mutants still running.
 
 So `tail -f run.log` follows the run, and `grep 'survived at' run.log` lists the survivors so far,
 and `grep 'not covered at' run.log` the mutants [no test reached](#whether-a-mutants-code-ran).
@@ -1814,6 +1820,7 @@ status and its log say why it stopped.
 | `mutantsByOutcome` | As the JSON report's |
 | `durationSeconds` | How long mutation testing took, over every session |
 | `codeCoverage` | The project's coverage, percent. Left out when it wasn't gathered. |
+| `codeCoverageNotGathered` | Why there is no `codeCoverage`: `skipped`, by `--skip-coverage` or a run of one mutant, or `failed`, when SwiftMutator couldn't gather it. Left out when there is coverage. |
 | `mutant` | For a run of one mutant (`--mutant`), its key. |
 | `shards` | When it covers only some shards of a `--shard` split, so its score isn't the whole run's: `indices`, `count` and `mutantsInAllShards`, as the JSON report's. |
 | `report` | The report `-o` saved, or a stopped run's partial report beside it. Left out when none was saved. |
@@ -2915,8 +2922,8 @@ swift-mutator run --sample 200
 ```
 
 On SwiftProjectLint, a sample of 200 of its 871 mutants took 16 minutes, stopped and resumed once,
-where the whole run takes 46. It scored 78%, and the whole run 77%; the report gave the margin as
-5.0 points. Every one of the 200 verdicts was the whole run's.
+where the whole run takes 46. It scored 78%, and the whole run 77%; the report, which then gave a
+symmetric margin, gave 5.0 points. Every one of the 200 verdicts was the whole run's.
 
 - **Which mutants** follows from the seed and where each mutant is, by a hash of the seed and the
   mutant's path, operator, line and column. The same seed takes the same sample on any machine, and
@@ -2925,12 +2932,18 @@ where the whole run takes 46. It scored 78%, and the whole run 77%; the report g
 - **About N:** a place's repeats are in the sample or out of it together, so it can hold a few more
   than N. With no more than N mutants, it holds them all, and is the whole run.
 - **The reports say how close the score is.** The plain and HTML reports say the score is from a
-  sample of N of M mutants, and give its 95% margin; the JSON report gives them as `sample`. The
-  margin narrows with the finite-population correction. A run that stopped before every mutant had
-  a result gets none: its results are the first files', not a random part of the sample. A shard's
-  hash doesn't depend on the seed, so a shard's mutants are a random part of the sample: its own
-  report, and a merge of some of the shards, give a margin from their results, unless a shard given
-  has some of its results but not all.
+  sample of N of M mutants, and give the range a whole run's score is in at 95% confidence: "a
+  whole run's score is from 72.4% to 79.3%". The JSON report gives them as `sample`, the range as
+  `scoreInterval`, `{"low": 72.4, "high": 79.3}`. It is the exact interval for a sample drawn
+  without replacement (Clopper–Pearson's, with the hypergeometric distribution), so it holds the
+  whole run's score at least 95% of the time, narrows as the sample takes more of the mutants, and
+  never runs below 0% or past 100%: near 100% it reaches further down than up. Each end is rounded
+  outward to one decimal. Build errors aren't scored, so the whole run's scored mutants are taken to
+  be the same share as the sample's. A run that stopped before every mutant had a result gets none:
+  its results are the first files', not a random part of the sample. A shard's hash doesn't depend
+  on the seed, so a shard's mutants are a random part of the sample: its own report, and a merge of
+  some of the shards, give an interval from their results, unless a shard given has some of its
+  results but not all.
 - **It combines** with `--since`, `--changed-lines`, `--files-to-mutate`, `--operators` and
   `--skip-operators`, which
   choose the mutants it is taken from, and with `--shard`, which splits the sample. A sampled split

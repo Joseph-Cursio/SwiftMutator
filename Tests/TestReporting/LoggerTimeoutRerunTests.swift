@@ -21,12 +21,18 @@ final class LoggerTimeoutRerunTests: MuterTestCase {
     }
 
     func test_eachRerun_saysWhatItCameTo() {
-        let point = MutationPoint.make(filePath: "/tmp/project/Module.swift", position: 3)
+        let point = MutationPoint.make(filePath: "/tmp/project/Core/Module.swift", position: 3)
+        let copy = URL(fileURLWithPath: "/tmp/project", isDirectory: true)
         let snapshot = MutationOperator.Snapshot.make(before: "==", after: "!=", description: "changed == to !=")
         for (number, outcome) in [TestSuiteOutcome.failed, .passed, .timeout].enumerated() {
             sut.timeoutRerunFinished(
                 TimeoutRerun(
-                    rerun: .make(testSuiteOutcome: outcome, point: point, snapshot: snapshot),
+                    rerun: .make(
+                        testSuiteOutcome: outcome,
+                        point: point,
+                        snapshot: snapshot,
+                        mutatedProjectDirectoryURL: copy
+                    ),
                     log: .make(mutationPoint: point),
                     seconds: 41.23,
                     number: number + 1,
@@ -36,26 +42,33 @@ final class LoggerTimeoutRerunTests: MuterTestCase {
         }
 
         XCTAssertEqual(printer.linesPassed, [
-            "🔁 1 of 3 killed at Module.swift:3:3 (changed == to !=), in 41.2 s",
-            "🔁 2 of 3 survived at Module.swift:3:3 (changed == to !=), in 41.2 s",
-            "🔁 3 of 3 timed out again at Module.swift:3:3 (changed == to !=), in 41.2 s",
+            "🔁 1 of 3 killed at Core/Module.swift:3:3 (changed == to !=), in 41.2 s",
+            "🔁 2 of 3 survived at Core/Module.swift:3:3 (changed == to !=), in 41.2 s",
+            "🔁 3 of 3 timed out again at Core/Module.swift:3:3 (changed == to !=), in 41.2 s",
         ])
     }
 
     // A mutant's run that ran again because the simulator didn't launch the first, which isn't a timeout's rerun.
     func test_aRunRepeatedAfterALaunchFailure_saysWhereWhyAndWhichLog() {
-        let point = MutationPoint.make(filePath: "/tmp/project/Module.swift", position: 3)
+        let point = MutationPoint.make(filePath: "/tmp/project/Core/Module.swift", position: 3)
+        let copy = URL(fileURLWithPath: "/tmp/project", isDirectory: true)
         let snapshot = MutationOperator.Snapshot.make(before: "==", after: "!=", description: "changed == to !=")
 
         sut.runRepeatedAfterLaunchFailure(RepeatedRun(
-            mutant: .make(testSuiteOutcome: .failed, point: point, snapshot: snapshot),
+            mutant: .make(
+                testSuiteOutcome: .failed,
+                point: point,
+                snapshot: snapshot,
+                mutatedProjectDirectoryURL: copy
+            ),
             worker: 0,
             line: "Simulator device failed to launch com.example.App.",
             log: .make(mutationPoint: point, keptFileName: "ROR @ Module.swift-3-3 1234 (launch failed).log")
         ))
 
         XCTAssertEqual(printer.linesPassed, [
-            "🔁 The simulator didn't launch the tests for Module.swift:3:3 (changed == to !=), so they ran again. "
+            "🔁 The simulator didn't launch the tests for Core/Module.swift:3:3 (changed == to !=), so they ran "
+                + "again. "
                 + "The first run's log, ROR @ Module.swift-3-3 1234 (launch failed).log, says: "
                 + "Simulator device failed to launch com.example.App.",
         ])

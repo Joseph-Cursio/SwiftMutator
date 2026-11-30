@@ -14,7 +14,7 @@ struct PlainTextReporter: Reporter {
             + propertyKillsMessage(from: report)
             + propertySurvivorsMessage(from: report, toldApart: PropertySurvivorRerunSummary.toldApart(in: outcome))
             + triageMessage(from: report)
-            + mutationScoresMessage(from: report, coverageSkipped: outcome.coverageSkipped)
+            + mutationScoresMessage(from: report)
             + runMessage(from: report)
     }
 
@@ -39,12 +39,12 @@ struct PlainTextReporter: Reporter {
     }
 
     /// The Mutation Test Scores section: the score, its counts and what it covers, and each file's score.
-    private func mutationScoresMessage(from report: MuterTestReport, coverageSkipped: Bool) -> String {
+    private func mutationScoresMessage(from report: MuterTestReport) -> String {
         let coloredGlobalScore = CLITable.coloredMutationScore(
             for: report.globalMutationScore,
             appliedTo: "\(report.globalMutationScore)%"
         )
-        let projectCoverageMessage = Self.coverageMessage(from: report, skipped: coverageSkipped)
+        let projectCoverageMessage = Self.coverageMessage(from: report)
         let mutationScoreMessage = "Mutation Score of Test Suite: ".bold + "\(coloredGlobalScore)"
         return """
         --------------------
@@ -223,11 +223,11 @@ struct PlainTextReporter: Reporter {
 
     /// The project's coverage; without it, whether `--skip-coverage` skipped it or SwiftMutator failed to gather it.
     /// The Markdown report words it so too.
-    static func coverageMessage(from report: MuterTestReport, skipped: Bool) -> String {
+    static func coverageMessage(from report: MuterTestReport) -> String {
         if let coverage = report.projectCodeCoverage {
             return "Code Coverage of your project: \(coverage)%"
         }
-        return skipped
+        return report.coverageNotGathered == .skipped
             ? "Coverage skipped (--skip-coverage)"
             : "SwiftMutator could not gather coverage data from your project"
     }

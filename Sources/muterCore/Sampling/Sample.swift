@@ -34,7 +34,7 @@ struct SampledMappings {
     let leftOut: Set<MutantKey>
 }
 
-/// A sample's report: how many mutants it tested of how many, and how far its score may be from a whole run's.
+/// A sample's report: how many mutants it tested of how many, and where a whole run's score may be.
 struct SampleScope: Codable, Equatable {
     let mutantsSampled: Int
     let mutantsSampledFrom: Int
@@ -42,13 +42,13 @@ struct SampleScope: Codable, Equatable {
     /// early, or for some shards of a sampled split.
     let mutantsTested: Int
     let seed: UInt64
-    /// Half the width, in points, of the score's 95% confidence interval. nil, and left out of the JSON, when the
+    /// The 95% confidence interval of a whole run's score (`ScoreInterval`). nil, and left out of the JSON, when the
     /// results are cut short: a run stopped early has the first files' results, which are no random part of the sample.
     /// A shard's results are a random part of it, as its hash doesn't depend on the seed, so a shard's report, and a
-    /// merge of some of the shards, have one.
-    let marginOfError: Double?
-    /// True when no mutant of the sample was scored, as when none compiled, so there is no score to give a margin of.
-    /// The JSON has it only when it is true.
+    /// merge of some of the shards, have one. nil too in a report read back from one written when it gave a margin.
+    let scoreInterval: ScoreInterval?
+    /// True when no mutant of the sample was scored, as when none compiled, so there is no score to give an interval
+    /// of. The JSON has it only when it is true.
     var noneScored = false
 
     private enum CodingKeys: String, CodingKey {
@@ -56,7 +56,7 @@ struct SampleScope: Codable, Equatable {
         case mutantsSampledFrom
         case mutantsTested
         case seed
-        case marginOfError
+        case scoreInterval
         case noneScored
     }
 
@@ -70,7 +70,7 @@ struct SampleScope: Codable, Equatable {
         mutantsTested = tested
         seed = selection.seed
         noneScored = scored == 0 && tested > 0
-        marginOfError = cutShort || noneScored ? nil : Self.marginOfError(
+        scoreInterval = cutShort ? nil : ScoreInterval.of(
             killed: killed,
             scored: scored,
             sampled: tested,
@@ -78,12 +78,18 @@ struct SampleScope: Codable, Equatable {
         )
     }
 
-    init(mutantsSampled: Int, mutantsSampledFrom: Int, mutantsTested: Int, seed: UInt64, marginOfError: Double?) {
+    init(
+        mutantsSampled: Int,
+        mutantsSampledFrom: Int,
+        mutantsTested: Int,
+        seed: UInt64,
+        scoreInterval: ScoreInterval?
+    ) {
         self.mutantsSampled = mutantsSampled
         self.mutantsSampledFrom = mutantsSampledFrom
         self.mutantsTested = mutantsTested
         self.seed = seed
-        self.marginOfError = marginOfError
+        self.scoreInterval = scoreInterval
     }
 
     init(from decoder: Decoder) throws {
@@ -92,7 +98,7 @@ struct SampleScope: Codable, Equatable {
         mutantsSampledFrom = try container.decode(Int.self, forKey: .mutantsSampledFrom)
         mutantsTested = try container.decode(Int.self, forKey: .mutantsTested)
         seed = try container.decode(UInt64.self, forKey: .seed)
-        marginOfError = try container.decodeIfPresent(Double.self, forKey: .marginOfError)
+        scoreInterval = try container.decodeIfPresent(ScoreInterval.self, forKey: .scoreInterval)
         noneScored = try container.decodeIfPresent(Bool.self, forKey: .noneScored) ?? false
     }
 
@@ -102,44 +108,34 @@ struct SampleScope: Codable, Equatable {
         try container.encode(mutantsSampledFrom, forKey: .mutantsSampledFrom)
         try container.encode(mutantsTested, forKey: .mutantsTested)
         try container.encode(seed, forKey: .seed)
-        try container.encodeIfPresent(marginOfError, forKey: .marginOfError)
+        try container.encodeIfPresent(scoreInterval, forKey: .scoreInterval)
         if noneScored {
             try container.encode(true, forKey: .noneScored)
         }
     }
 
-    /// The 95% margin, in points, of a score of `killed` in `scored`, for a sample of `sampled` mutants drawn from
-    /// `from`: the Agresti–Coull interval, which adds 2 kills and 2 survivors so a sample that killed all or none still
-    /// has a margin, narrowed by the finite-population correction, as the sample is drawn without replacement.
-    static func marginOfError(killed: Int, scored: Int, sampled: Int, from population: Int) -> Double {
-        guard population > 1, sampled < population else { return 0 }
-        let trials = Double(scored) + 4
-        let proportion = (Double(killed) + 2) / trials
-        let correction = Double(population - sampled) / Double(population - 1)
-        return 1.96 * (proportion * (1 - proportion) / trials * correction).squareRoot() * 100
-    }
-
-    /// "3.4": the margin, to one decimal. nil when there is none.
-    var margin: String? {
-        marginOfError.map { String(format: "%.1f", $0) }
-    }
-
-    /// "Only a sample of 500 of the 2463 mutants discovered was tested (seed 1234): a whole run's score is within 3.4
-    /// points of this one, at 95% confidence." Without a margin, how many of the sample have a result instead.
+    /// "Only a sample of 500 of the 2463 mutants discovered was tested (seed 1234): a whole run's score is from 72.4%
+    /// to 83.1%, at 95% confidence." Without an interval, how many of the sample have a result instead.
     var sentence: String {
         let tested = "Only a sample of \(mutantsSampled) of the \(mutantsSampledFrom) mutants discovered was tested "
             + "(seed \(seed))"
         guard !noneScored else {
             return "Only a sample of \(mutantsSampled) of the \(mutantsSampledFrom) mutants discovered was chosen "
-                + "(seed \(seed)), and every one with a result was a build error, so there is no score and no margin."
+                + "(seed \(seed)), and every one with a result was a build error, so there is no score and no interval."
         }
-        guard let margin else {
-            return tested + ", and \(mutantsTested) of them have a result, so no margin is given: the others have none "
-                + "yet, so these are the first ones tested, not a random part of the sample."
+        guard let scoreInterval else {
+            return tested + ", and \(mutantsTested) of them have a result, so no interval is given: the others have "
+                + "none yet, so these are the first ones tested, not a random part of the sample."
         }
         // A shard's results, or some shards', are a random part of the sample too.
-        let part = mutantsTested < mutantsSampled ? ", and the margin is from the \(mutantsTested) of them here" : ""
-        return tested + part + ": a whole run's score is within \(margin) points of this one, at 95% confidence."
+        let part = mutantsTested < mutantsSampled ? ", and the interval is from the \(mutantsTested) of them here" : ""
+        return tested + part + ": a whole run's score is from \(Self.percent(scoreInterval.low)) to "
+            + "\(Self.percent(scoreInterval.high)), at 95% confidence."
+    }
+
+    /// "72.4%", to one decimal.
+    static func percent(_ value: Double) -> String {
+        String(format: "%.1f%%", value)
     }
 }
 

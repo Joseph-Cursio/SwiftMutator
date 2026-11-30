@@ -118,7 +118,7 @@ extension LoggerTests {
 
     // A log file or a pipe gets a line once the baseline passes and one as each mutant finishes, in place of the bar,
     // whose redraws move the cursor: when, how many are tested and the time left, and from the second on, what they
-    // came to and the mutant.
+    // came to and the mutant, by its file's path in the project, so that files of one name in two modules differ.
     func test_withoutATerminal_eachMutantGetsALine_inPlaceOfTheProgressBar() throws {
         current.standardOutIsATerminal = false
         let seconds = Locked<UInt64>(0)
@@ -128,15 +128,24 @@ extension LoggerTests {
         current.instant = { DispatchTime(uptimeNanoseconds: (1 + seconds.value) * 1_000_000_000) }
         try sut.mutationsDiscoveryFinished(mutations: (0 ..< 3).map { _ in try makeSchemataMapping() })
         let printedBefore = printer.linesPassed.count
+        let copy = URL(fileURLWithPath: "/tmp/project", isDirectory: true)
         let killed = MutationTestOutcome.Mutation.make(
             testSuiteOutcome: .failed,
-            point: .make(filePath: "/tmp/project/Module.swift", position: .init(utf8Offset: 40, line: 4, column: 7)),
-            snapshot: .make(description: "changed == to !=")
+            point: .make(
+                filePath: "/tmp/project/Core/Model.swift",
+                position: .init(utf8Offset: 40, line: 4, column: 7)
+            ),
+            snapshot: .make(description: "changed == to !="),
+            mutatedProjectDirectoryURL: copy
         )
         let survived = MutationTestOutcome.Mutation.make(
             testSuiteOutcome: .passed,
-            point: .make(filePath: "/tmp/project/View.swift", position: .init(utf8Offset: 90, line: 5, column: 28)),
-            snapshot: .make(description: "removed line")
+            point: .make(
+                filePath: "/tmp/project/App/Model.swift",
+                position: .init(utf8Offset: 90, line: 5, column: 28)
+            ),
+            snapshot: .make(description: "removed line"),
+            mutatedProjectDirectoryURL: copy
         )
 
         // 3 mutants, 600 s each, on one worker.
@@ -155,10 +164,11 @@ extension LoggerTests {
         XCTAssertTrue(printed.first?.hasPrefix("📊 Determined baseline for mutation testing."), "\(printed)")
         XCTAssertEqual(Array(printed.dropFirst()), [
             "[09:58:10] 0 of 3 (0%) | 30 min left",
-            "[09:59:10] 1 of 3 (33%) | 1 killed | 2 min left | killed at Module.swift:4:7 (changed == to !=)",
-            "[10:00:10] 2 of 3 (66%) | 1 killed, 1 survived | 1 min left | survived at View.swift:5:28 (removed line)",
+            "[09:59:10] 1 of 3 (33%) | 1 killed | 2 min left | killed at Core/Model.swift:4:7 (changed == to !=)",
+            "[10:00:10] 2 of 3 (66%) | 1 killed, 1 survived | 1 min left | "
+                + "survived at App/Model.swift:5:28 (removed line)",
             "[10:01:10] 3 of 3 (100%) | 2 killed, 1 survived | 0 min left | "
-                + "killed at Module.swift:4:7 (changed == to !=)",
+                + "killed at Core/Model.swift:4:7 (changed == to !=)",
         ])
     }
 
@@ -193,7 +203,13 @@ extension LoggerTests {
         let point = MutationPoint.make(filePath: "/tmp/project/Module.swift", position: 3)
 
         for outcome: TestSuiteOutcome in [.timeout, .buildError, .buildError, .passed, .runtimeError] {
-            sut.newMutationTestOutcomeAvailable(mutation: .make(testSuiteOutcome: outcome, point: point))
+            sut.newMutationTestOutcomeAvailable(
+                mutation: .make(
+                    testSuiteOutcome: outcome,
+                    point: point,
+                    mutatedProjectDirectoryURL: URL(fileURLWithPath: "/tmp/project", isDirectory: true)
+                )
+            )
         }
 
         let lines = printer.linesPassed.suffix(5).map { $0.components(separatedBy: " | ") }

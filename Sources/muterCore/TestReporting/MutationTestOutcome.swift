@@ -218,6 +218,12 @@ struct MutationTestOutcome: Equatable {
         /// Why its run was tested again, as its results line records it; nil for a first run.
         var rerun: MutantResult.Rerun?
 
+        /// "Sources/Foo/Rules.swift:42:17": where it is, by its file's path relative to the project, as the reports
+        /// and the console's lines give it, so that files of the same name in two modules differ.
+        var place: String {
+            "\(relativePath):\(point.position.line):\(point.position.column)"
+        }
+
         /// `killingTests`, `reusedFrom`, `key` and `durationSeconds` have no default: the run, `swift-mutator report`
         /// and `--resume` must each pass theirs.
         ///

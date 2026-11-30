@@ -5,7 +5,7 @@ struct StillTesting: Equatable, Sendable {
     struct Run: Equatable, Sendable {
         /// From 0.
         let worker: Int
-        /// "Rules.swift:42:17".
+        /// "Sources/Foo/Rules.swift:42:17".
         let place: String
         /// How long it has run.
         let seconds: TimeInterval
@@ -40,7 +40,7 @@ final class Heartbeat: @unchecked Sendable { // `workers`, `running` and `quietS
         }
     }
 
-    /// `worker` started testing the mutant at `place`, "Rules.swift:42:17", at `time`.
+    /// `worker` started testing the mutant at `place`, "Sources/Foo/Rules.swift:42:17", at `time`.
     func started(_ place: String, on worker: Int, at time: DispatchTime) {
         lock.withLock { running[worker] = (place, time) }
     }

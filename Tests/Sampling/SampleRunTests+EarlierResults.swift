@@ -22,7 +22,7 @@ extension SampleRunTests {
         XCTAssertEqual(outcome.sample, header.sample)
     }
 
-    // A file has a margin once every mutant its last session set out to test has a result, a resumed one's
+    // A file has an interval once every mutant its last session set out to test has a result, a resumed one's
     // included.
     func test_aResultsFilesSample_isCutShort_whileAMutantHasNoResult() throws {
         let sample = SampleSelection(size: 2, seed: 9, mutantsSampledFrom: 40, mutantsSampled: 2)
@@ -49,9 +49,9 @@ extension SampleRunTests {
         ]), path: "/logs/results.jsonl")
 
         XCTAssertTrue(stopped.mutationTestOutcome().sampleIsCutShort)
-        XCTAssertNil(MuterTestReport(from: stopped.mutationTestOutcome()).sample?.marginOfError)
+        XCTAssertNil(MuterTestReport(from: stopped.mutationTestOutcome()).sample?.scoreInterval)
         XCTAssertFalse(resumed.mutationTestOutcome().sampleIsCutShort)
-        XCTAssertNotNil(MuterTestReport(from: resumed.mutationTestOutcome()).sample?.marginOfError)
+        XCTAssertNotNil(MuterTestReport(from: resumed.mutationTestOutcome()).sample?.scoreInterval)
     }
 
     // After a change, new mutants can rank before some the sample took: they are still discovered, only not sampled.

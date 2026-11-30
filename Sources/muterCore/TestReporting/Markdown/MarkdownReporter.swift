@@ -35,7 +35,7 @@ struct MarkdownReporter: Reporter {
         }
         let lines: [String?] = [
             withoutSuspects,
-            PlainTextReporter.coverageMessage(from: report, skipped: outcome.coverageSkipped),
+            PlainTextReporter.coverageMessage(from: report),
             report.since?.sentence,
             report.shards?.sentence(sampled: report.sample != nil),
             report.sample?.sentence,
@@ -136,7 +136,7 @@ struct MarkdownReporter: Reporter {
             let path = MarkdownText.codeInCell(file.relativePath)
             let skipped = file.appliedOperators.allSatisfy { $0.testSuiteOutcome == .noCoverage && $0.key == nil }
             guard !skipped else { return [path, "0", TestSuiteOutcome.noCoverage.asMutationTestOutcome] }
-            let score = file.mutationScore < 0 ? "none" : "\(file.mutationScore)%"
+            let score = file.mutationScore.map { "\($0)%" } ?? "none"
             return [path, "\(file.appliedOperators.count)", score]
         }
         let more = report.fileReports.count - Self.mostFiles

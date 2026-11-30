@@ -139,33 +139,31 @@ final class SampleRunTests: MuterTestCase {
     }
 
     // A shard's hash doesn't depend on the seed, so its results are a random part of the sample: its own report gives
-    // a margin from them, for the mutants sampled from.
-    func test_aSampledShardsReport_countsTheSample_andGivesAMarginFromItsResults() throws {
+    // an interval from them, for the mutants sampled from.
+    func test_aSampledShardsReport_countsTheSample_andGivesAnIntervalFromItsResults() throws {
         let outcome = MutationTestOutcome(
             mutations: [.make(testSuiteOutcome: .failed)],
             shards: ShardScope(.make(index: 1, count: 2, mutantsInAllShards: 2)),
             sample: SampleSelection(size: 2, seed: 9, mutantsSampledFrom: 40, mutantsSampled: 2)
         )
-        let margin = SampleScope.marginOfError(killed: 1, scored: 1, sampled: 1, from: 40)
-
         let plain = PlainTextReporter().report(from: outcome)
         XCTAssertTrue(
             plain.contains("Only the mutants in shard 1 of 2 were tested, of 2 in every shard of the sample.")
         )
         XCTAssertTrue(
             plain.contains(
-                "Only a sample of 2 of the 40 mutants discovered was tested (seed 9), and the margin is from the 1 of "
-                    + "them here: a whole run's score is within " + String(format: "%.1f", margin) + " points"
+                "Only a sample of 2 of the 40 mutants discovered was tested (seed 9), and the interval is from the 1 "
+                    + "of them here: a whole run's score is from 5.0% to 100.0%, at 95% confidence."
             ),
             plain
         )
         let html = HTMLReporter().report(from: outcome)
         XCTAssertTrue(html.contains("Shard tested, of 2 mutants in the sample"))
-        XCTAssertTrue(html.contains("1 of 2, score ± " + String(format: "%.1f", margin)), html)
+        XCTAssertTrue(html.contains("1 of 2, score 5.0–100.0%"), html)
     }
 
     // A stopped run's results are its first files', so a shard's, or a whole sample's, that stopped gives none.
-    func test_aSampleCutShort_givesNoMargin_andSaysWhy() {
+    func test_aSampleCutShort_givesNoInterval_andSaysWhy() {
         let outcome = MutationTestOutcome(
             mutations: [.make(testSuiteOutcome: .failed)],
             shards: ShardScope(.make(index: 1, count: 2, mutantsInAllShards: 2)),
@@ -176,25 +174,23 @@ final class SampleRunTests: MuterTestCase {
         let plain = PlainTextReporter().report(from: outcome)
         XCTAssertTrue(
             plain.contains(
-                "and 1 of them have a result, so no margin is given: the others have none yet, so these are the first "
-                    + "ones tested, not a random part of the sample."
+                "and 1 of them have a result, so no interval is given: the others have none yet, so these are the "
+                    + "first ones tested, not a random part of the sample."
             ),
             plain
         )
         XCTAssertTrue(HTMLReporter().report(from: outcome).contains("2, 1 with a result"))
     }
 
-    func test_theReports_sayWhatTheSampleTested_andTheMargin() throws {
+    func test_theReports_sayWhatTheSampleTested_andTheInterval() throws {
         let outcome = MutationTestOutcome(
             mutations: [.make(testSuiteOutcome: .failed), .make(testSuiteOutcome: .passed)],
             sample: SampleSelection(size: 2, seed: 1_234, mutantsSampledFrom: 40, mutantsSampled: 2)
         )
-        let margin = SampleScope.marginOfError(killed: 1, scored: 2, sampled: 2, from: 40)
-
         XCTAssertTrue(
             PlainTextReporter().report(from: outcome).contains(
-                "Only a sample of 2 of the 40 mutants discovered was tested (seed 1234): a whole run's score is within "
-                    + String(format: "%.1f", margin) + " points of this one, at 95% confidence."
+                "Only a sample of 2 of the 40 mutants discovered was tested (seed 1234): a whole run's score is from "
+                    + "2.5% to 97.5%, at 95% confidence."
             )
         )
         let json = try XCTUnwrap(
@@ -204,7 +200,10 @@ final class SampleRunTests: MuterTestCase {
         XCTAssertEqual(sample["mutantsSampled"] as? Int, 2)
         XCTAssertEqual(sample["mutantsSampledFrom"] as? Int, 40)
         XCTAssertEqual(sample["seed"] as? Int, 1_234)
-        XCTAssertEqual(try XCTUnwrap(sample.double(at: "marginOfError")), margin, accuracy: 1e-9)
+        let interval = try XCTUnwrap(sample["scoreInterval"] as? [String: Any])
+        XCTAssertEqual(try XCTUnwrap(interval.double(at: "low")), 2.5, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(interval.double(at: "high")), 97.5, accuracy: 1e-9)
+        XCTAssertNil(sample["marginOfError"])
         XCTAssertTrue(HTMLReporter().report(from: outcome).contains("Sample tested, of 40 mutants (seed 1234)"))
     }
 

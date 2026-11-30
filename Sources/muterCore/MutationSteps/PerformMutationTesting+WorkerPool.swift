@@ -2,9 +2,10 @@ import Foundation
 
 /// What the step's extensions in other files use too, such as ControlRuns.swift.
 extension PerformMutationTesting {
-    /// "Rules.swift:42:17": where `job`'s mutant is, as the progress lines give it.
+    /// "Sources/Foo/Rules.swift:42:17": where the job's mutant is, by its file's path relative to the project, as
+    /// the reports give it; by its file's name when that path isn't known.
     static func place(of job: MutantJob) -> String {
-        "\(job.fileName):\(job.schema.position.line):\(job.schema.position.column)"
+        "\(job.relativePath ?? job.fileName):\(job.schema.position.line):\(job.schema.position.column)"
     }
 
     /// A run that returns once mutation testing is cancelled may have been ended by SwiftMutator itself, whatever
@@ -66,6 +67,9 @@ extension PerformMutationTesting {
     struct MutantJob {
         let fileName: FileName
         let schema: MutationSchema
+        /// Its file's path relative to the mutated copy, "Sources/Foo/Rules.swift", which the progress lines name it
+        /// by, so that files of the same name in two modules differ; nil when not known.
+        var relativePath: String?
     }
 
     /// A worker that tests mutants at once with the others: the folder its runs start in, and the configuration they

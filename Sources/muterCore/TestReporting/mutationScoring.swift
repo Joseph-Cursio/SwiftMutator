@@ -29,15 +29,3 @@ func mutationScore(from testResults: [TestSuiteOutcome]) -> Int {
     }
     return exactMutationScore(from: testResults).map { Int($0) } ?? 0
 }
-
-func mutationScoresOfFiles(from outcomes: [MutationTestOutcome.Mutation]) -> [String: Int] {
-    var mutationScores: [String: Int] = [:]
-
-    let filePaths = outcomes.map(\.point.filePath).deduplicated()
-    for filePath in filePaths {
-        let testSuiteOutcomes = outcomes.include { $0.point.filePath == filePath }.map(\.testSuiteOutcome)
-        mutationScores[filePath] = mutationScore(from: testSuiteOutcomes)
-    }
-
-    return mutationScores
-}
