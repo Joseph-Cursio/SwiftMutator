@@ -115,6 +115,44 @@ extension XcodeBuildCoverageTests {
         ])
     }
 
+    // xccov names no file of a local package whose library an app or framework links, so they counted neither toward
+    // the percent nor as files without coverage, as on a real framework with a local package (#135). llvm-cov's export
+    // names them, so their lines are llvm-cov's. A file xccov names keeps xccov's lines, so the counts of a project
+    // without local packages don't change.
+    func test_aLocalPackagesFiles_countWithLLVMCovsLines() async throws {
+        answerWithACoverageRun(
+            report: report(
+                target(
+                    "App.app",
+                    buildProductPath: app,
+                    files: [file("/project/App/Model.swift", executable: 10, covered: 5)]
+                ),
+                target("AppTests.xctest", buildProductPath: appTests, files: [
+                    file("/project/AppTests/ModelChecks.swift", executable: 8, covered: 8),
+                ])
+            ),
+            existing: [true, false, true, false]
+        ) { _ in
+            self.result(output: String(lossyUTF8: self.export(files: [
+                self.exportedFile("/project/App/Model.swift", count: 12, covered: 7),
+                self.exportedFile("/project/Packages/Core/Sources/Core/Parser.swift", count: 6, covered: 3),
+                self.exportedFile("/project/Packages/Core/Sources/Core/Unused.swift", count: 4, covered: 0),
+                self.exportedFile("/project/AppTests/ModelChecks.swift", count: 8, covered: 8),
+                self.exportedFile("/project/Packages/Core/Tests/CoreTests/ParserTests.swift", count: 5, covered: 5),
+                self.exportedFile("/DerivedData/SourcePackages/checkouts/Dep/Sources/Dep.swift", count: 3, covered: 0),
+            ])))
+        }
+
+        let coverage = try await sut.run(with: muterConfiguration).get()
+
+        // 5 of App/Model.swift's 10 lines, as xccov counts them, 3 of Parser.swift's 6, and none of Unused.swift's 4.
+        XCTAssertEqual(coverage.percent, 40)
+        XCTAssertEqual(coverage.filesWithoutCoverage, ["Packages/Core/Sources/Core/Unused.swift"])
+        XCTAssertEqual(coverage.filesInCoverage, [
+            "App/Model.swift", "Packages/Core/Sources/Core/Parser.swift", "Packages/Core/Sources/Core/Unused.swift",
+        ])
+    }
+
     // Without regions, xccov's lines still say which files no test ran: when llvm-cov fails, or no product it lists
     // exists.
     func test_withoutRegions_xccovsCoverageIsStillGiven() async throws {

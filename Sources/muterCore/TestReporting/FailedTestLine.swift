@@ -146,6 +146,31 @@ enum FailedTestLine {
         return FailedTests(tests: tests, total: seen.count, firstLine: firstLine)
     }
 
+    /// The tests `log` shows failing with xcodebuild's parallel testing, whose line for a test that ended failed is
+    /// `Test case 'ATests.test_fails()' failed on 'My Mac - xctest (52046)' (0.599 seconds)`, or on a simulator's
+    /// clone, `failed on 'Clone 1 of iPhone 17 Pro - App (123)'`. The same line shows a test that crashed, or was
+    /// stopped past its time allowance, so `matches` leaves it out, and only the run's result bundle tells them apart.
+    static func failedTestsInParallel(inLog log: String, limit: Int = killedByLimit) -> FailedTests {
+        var seen = Set<TestIdentity>()
+        var tests: [FailedTest] = []
+        var firstLine: String?
+        let prefix = "Test case '"
+        // "\r\n" is a single Character, so a log with those line breaks isn't split at "\n" alone.
+        for line in log.split(whereSeparator: { $0 == "\n" || $0 == "\r\n" }) where line.hasPrefix(prefix) {
+            let text = withoutColours(line)
+            guard let end = text.range(of: "' failed on '") else { continue }
+            let name = text[text.index(text.startIndex, offsetBy: prefix.count)..<end.lowerBound]
+            let test = FailedTest(name: capped(name), location: nil)
+            if firstLine == nil {
+                firstLine = String(text.prefix(lineLengthLimit))
+            }
+            if seen.insert(TestIdentity(test)).inserted, tests.count < limit {
+                tests.append(test)
+            }
+        }
+        return FailedTests(tests: tests, total: seen.count, firstLine: firstLine)
+    }
+
     /// Every test `log` shows failing.
     static func failedTestIdentities(inLog log: String) -> Set<TestIdentity> {
         Set(failedTests(inLog: log, limit: .max).tests.map(TestIdentity.init))

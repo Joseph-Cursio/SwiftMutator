@@ -5,7 +5,7 @@ This review started on 2 October 2026, at commit `4ba72fc`, as a ranked list of 
 - **Last updated on 9 November 2026,** at `19a0aa24`. Each item was checked against its issue and the code, and its line references brought up to date.
 - **Done items were removed.** Git history keeps them: [this file at `5755b647`](https://github.com/Joseph-Cursio/SwiftMutator/blob/5755b647/Docs/improvement-review-2026-10-02.md) lists every finished item with its PR, and [at `44c1b41`](https://github.com/Joseph-Cursio/SwiftMutator/blob/44c1b41/Docs/improvement-review-2026-10-02.md) has the early write-ups.
 - **Section numbers are the original ones,** so references in PRs and notes still work. A missing number is a finished section.
-- **Open issues:** [#121], [#230], [#261], [#262] and [#263]. An item marked "no issue yet" is a known gap that no issue tracks.
+- **Open issues:** [#121], [#230], [#261], [#262], [#263] and [#356]. An item marked "no issue yet" is a known gap that no issue tracks.
 
 ---
 
@@ -20,8 +20,7 @@ A mutant's test bundles run directly, not through `swift test`: on macOS, Swift 
 ### 1.3 Skip mutants that no test reaches
 
 Left:
-- **An Xcode project's local packages** (no issue yet). xccov lists no files for a local package's library that an app or framework links, so the package's files count neither toward the percent nor as files without coverage (`XcodeBuildCoverage.swift:279-300`). Their regions are read, so a function no test runs still loses its mutants. On a probe framework with a local package, the percent counts only the framework's lines, and the package's file that no test runs isn't left out. Taking llvm-cov's lines for the project's files that xccov names in no target, and xccov's for the rest, would fix it without changing the counts PR #133 checked.
-- **xcodebuild with parallel testing names no failed test** (no issue yet). Its lines are `Test case '…' failed on '…'`, the same for a crash (`XcodeBuildCoverage.swift:108-113`). So a test that fails only under coverage costs all of it there: the run goes on without coverage. Workers turn parallel testing off, and so does one worker on a simulator of its own, the default for 6 mutants or more on a simulator destination (PR #196). A lone worker that stays on the destination with parallel testing on still names no killing test: xcodebuild ends with `** TEST EXECUTE FAILED **`, so each mutant its tests kill is recorded as a runtime error, which is still a kill.
+- **A mutant run with xcodebuild's parallel testing names no killing test** ([#356]). Its lines are `Test case '…' failed on '…'`, the same for a crash. The coverage run reads its result bundle to tell them apart (`XcodeBuildCoverage+FailedTests.swift`), but a mutant's run doesn't. Workers turn parallel testing off, and so does one worker on a simulator of its own, the default for 6 mutants or more on a simulator destination (PR #196). A lone worker that stays on the destination with parallel testing on still names no killing test: xcodebuild ends with `** TEST EXECUTE FAILED **`, so each mutant its tests kill is recorded as a runtime error, which is still a kill.
 
 ### 1.4 Do less work per run
 
@@ -103,3 +102,4 @@ These came after the review and have no section of their own.
 [#263]: https://github.com/Joseph-Cursio/SwiftMutator/issues/263
 [#281]: https://github.com/Joseph-Cursio/SwiftMutator/issues/281
 [#282]: https://github.com/Joseph-Cursio/SwiftMutator/issues/282
+[#356]: https://github.com/Joseph-Cursio/SwiftMutator/issues/356
