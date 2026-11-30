@@ -1424,8 +1424,12 @@ mutant's switch, which shows it could have made the first. They sit in
 - **A survivor whose code never ran is _not covered_.** No test reached it, so nothing could have
   killed it. The reports list these apart from survivors, and the progress lines and counts say
   "not covered". The score counts them as it counts survivors, so they weigh against it, and a
-  survivor turning into one changes neither the score nor `--fail-under`. Its line in the results
-  file still says `passed`, with `activated: false`. A label in the triage file stays on it.
+  survivor turning into one changes neither the score nor `--fail-under`. That is by design: a
+  mutant no test reaches is as much a gap in the tests as one they reach and miss, so leaving it out
+  would raise the score for untested code. And since [not every run can show](#whether-a-mutants-code-ran)
+  whether a mutant's code ran, a score without them would differ between two runs of the same tests.
+  Its line in the results file still says `passed`, with `activated: false`. A label in the triage
+  file stays on it.
 - **A kill whose code never ran is tested again, by itself.** A flaky test or a crash at launch may
   have failed it, and what this run shows stands in its place: a kill if its code runs and its tests
   fail, a survivor if its code runs and they pass, not covered if neither. So a kill can turn out not
