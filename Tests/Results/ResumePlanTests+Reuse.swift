@@ -30,6 +30,54 @@ extension ResumePlanTests {
         XCTAssertEqual(plan.retired, [keys[1], keys[0]])
     }
 
+    // With the package's targets, a result is judged only by the changes that can reach its mutant's code (#285).
+    func test_aReuse_withTheTargets_retestsOnlyWhatTheChangesCanReach() throws {
+        let packages = [
+            SwiftPackageSources.Package(
+                path: "/p",
+                targets: [
+                    .init(name: "Sum", files: ["Sources/Sum.swift"]),
+                    .init(name: "Product", files: ["Sources/Product.swift", "Sources/Factor.swift"]),
+                ],
+                testTargets: [
+                    .init(
+                        name: "SumTests",
+                        files: ["Tests/SumTests/SumTests.swift"],
+                        type: "test",
+                        targetDependencies: ["Sum"]
+                    ),
+                    .init(name: "ProductTests", files: [], type: "test", targetDependencies: ["Product"]),
+                ]
+            ),
+        ]
+        let targets = try XCTUnwrap(TargetGraph(packages))
+        let keys = [key(line: 1), key("Sources/Product.swift", line: 2), key("Sources/Product.swift", line: 3)]
+        let records = [
+            record(of: keys[0], outcome: .passed),
+            record(of: keys[1], outcome: .passed),
+            record(of: keys[2], outcome: .failed),
+        ]
+        let narrowed = { (changes: [Int: ReuseChanges]) in
+            changes.mapValues { session in
+                var narrowed = session
+                narrowed.targets = targets
+                return narrowed
+            }
+        }
+
+        let otherFile = plan(keys, recorded: records, reusing: narrowed(changes(added: ["Sources/Factor.swift"])))
+        let testFile = plan(
+            keys,
+            recorded: records,
+            reusing: narrowed(changes(changed: ["Tests/SumTests/SumTests.swift"]))
+        )
+
+        XCTAssertEqual(otherFile.reused, [0: records[0]])
+        XCTAssertEqual(otherFile.retestedBecause, [.otherFileChanged: 2])
+        XCTAssertEqual(testFile.reused, [1: records[1], 2: records[2]], "no test of theirs changed")
+        XCTAssertEqual(testFile.retestedBecause, [.testsChanged: 1])
+    }
+
     func test_aReuse_keepsEveryResult_whenAGlobLetEveryOtherChangeThrough() {
         let keys = [key(line: 1), key(line: 2)]
         let records = [record(of: keys[0], outcome: .passed), record(of: keys[1], outcome: .failed)]

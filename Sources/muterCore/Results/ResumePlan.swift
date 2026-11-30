@@ -35,9 +35,11 @@ struct ResumePlan: Equatable {
         /// Its session stopped as none of its runs showed they read the mutants' switches, so nothing it recorded
         /// says anything of the mutant.
         case sessionShowedNoCodeRunning
-        /// A reuse: a project file other than a test file changed, and no `--reuse-ignoring` glob let it through.
+        /// A reuse: a project file other than a test file changed, that the package's targets don't show can't change
+        /// its result, and no `--reuse-ignoring` glob let it through.
         case otherFileChanged
-        /// A reuse: test files changed, and it survived, or no unchanged test that killed it still holds.
+        /// A reuse: test files changed, that the package's targets don't show can't change its result, and it
+        /// survived, or no unchanged test that killed it still holds.
         case testsChanged
     }
 
@@ -223,13 +225,14 @@ struct ResumePlan: Equatable {
         return .timeoutNotRerun
     }
 
-    /// Why a reuse doesn't keep `record`, which holds for its job by itself, after `changes`, those since its session;
-    /// nil if it keeps it. Without them, as for a session that recorded no project files, nothing shows what changed.
-    private static func reasonToRetest(_ record: MutantResult, after changes: ReuseChanges?) -> Reason? {
+    /// Why a reuse doesn't keep `record`, which holds for its job by itself, after `sessionChanges`, those since its
+    /// session, of them those that can change its result by the package's targets (`ReuseChanges.affecting(_:)`); nil
+    /// if it keeps it. Without them, as for a session that recorded no project files, nothing shows what changed.
+    private static func reasonToRetest(_ record: MutantResult, after sessionChanges: ReuseChanges?) -> Reason? {
         if record.outcome == .timeout {
             return .timedOut
         }
-        guard let changes, changes.otherFiles.isEmpty else {
+        guard let changes = sessionChanges?.affecting(record.path), changes.otherFiles.isEmpty else {
             return .otherFileChanged
         }
         guard !changes.testFiles.isEmpty else { return nil }

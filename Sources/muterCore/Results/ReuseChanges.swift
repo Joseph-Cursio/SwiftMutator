@@ -3,14 +3,19 @@ import Foundation
 /// What changed in the project since one session of the run whose results `--reuse` starts from, split by what each
 /// change can make wrong. A change to a file other than a test file can change any mutant's result, so it retests
 /// every result, unless a `--reuse-ignoring` glob lets it through. A test file's change is never let through: it
-/// retests every survivor, and every kill that no unchanged test still holds (`killHolds(_:)`).
+/// retests every survivor, and every kill that no unchanged test still holds (`killHolds(_:)`), XCTest's included.
+/// With a SwiftPM package's `targets`, a result is judged only by the changes that can reach its mutant's code
+/// through them (`affecting(_:)`).
 struct ReuseChanges: Equatable {
     /// Changed, added or removed files other than test files, that no glob matches.
-    let otherFiles: [ProjectTree.FileChange]
+    private(set) var otherFiles: [ProjectTree.FileChange]
     /// The paths of the other files' changes that a glob let through.
     let waived: [String]
     /// Changed, added or removed test files.
-    let testFiles: [ProjectTree.FileChange]
+    private(set) var testFiles: [ProjectTree.FileChange]
+    /// The package's targets, which narrow what a change can change; nil when they couldn't be told, as for a project
+    /// xcodebuild tests, so every change counts for every result.
+    var targets: TargetGraph?
     /// The text of every Swift test file this run has, by path, as the project's copy holds it; only read when test
     /// files changed. A file that can't be read is left out.
     let testSources: [String: String]
@@ -24,6 +29,16 @@ struct ReuseChanges: Equatable {
     /// Whether nothing changed at all, let through or not.
     var isEmpty: Bool {
         otherFiles.isEmpty && waived.isEmpty && testFiles.isEmpty
+    }
+
+    /// These changes, but those that can't change the result of a mutant in the file at `mutantPath`, relative to the
+    /// project, by the package's targets (`TargetGraph`); all of them without targets.
+    func affecting(_ mutantPath: String) -> Self {
+        guard let targets else { return self }
+        var affecting = self
+        affecting.otherFiles = otherFiles.filter { targets.canAffect(mutantAt: mutantPath, changeAt: $0.path) }
+        affecting.testFiles = testFiles.filter { targets.canAffect(mutantAt: mutantPath, changeAt: $0.path) }
+        return affecting
     }
 
     /// The changes from the session's tree `recorded` to this run's, `current`, split, with `globs` matched against the
