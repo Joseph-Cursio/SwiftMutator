@@ -1,5 +1,3 @@
-import Foundation
-
 /// Which tests failed in a coverage run that failed, and whether its coverage can still be used.
 extension XcodeBuildCoverage {
     /// The tests that failed in a coverage run that failed, when the coverage in its result bundle can still be used:

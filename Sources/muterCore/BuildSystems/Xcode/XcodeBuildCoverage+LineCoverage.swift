@@ -1,5 +1,3 @@
-import Foundation
-
 extension XcodeBuildCoverage {
     /// How many of the project's lines the tests could run and ran, the files without coverage, and every file the
     /// report names, by their path in the project.
