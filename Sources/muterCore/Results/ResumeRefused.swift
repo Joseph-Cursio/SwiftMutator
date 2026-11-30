@@ -4,14 +4,24 @@ import Foundation
 /// message.
 struct ResumeRefused: Error, Equatable, CustomStringConvertible {
     let path: String
+    /// For a reuse of several shards' files refused for what they are together (`ResumeRefusal.notShardsOfOneSplit`),
+    /// the files after `path`; empty otherwise.
+    var otherPaths: [String] = []
     let reasons: [ResumeRefusal]
     /// Whether it was refused before the project was copied and the last copy removed, which the message then says.
     let beforeTheCopy: Bool
     /// Whether `--reuse` asked for the results, rather than `--resume`, which the message's flags then name.
     let isReuse: Bool
 
-    init(path: String, reasons: [ResumeRefusal], beforeTheCopy: Bool, isReuse: Bool = false) {
+    init(
+        path: String,
+        reasons: [ResumeRefusal],
+        beforeTheCopy: Bool,
+        isReuse: Bool = false,
+        otherPaths: [String] = []
+    ) {
         self.path = path
+        self.otherPaths = otherPaths
         self.reasons = reasons
         self.beforeTheCopy = beforeTheCopy
         self.isReuse = isReuse
@@ -25,7 +35,7 @@ struct ResumeRefused: Error, Equatable, CustomStringConvertible {
     }
 
     var description: String {
-        let file = Logger.shellQuoted(path)
+        let file = Logger.listed(([path] + otherPaths).map(Logger.shellQuoted))
         var lines: [String]
         if isInUse, let only = reasons.first {
             // The run isn't in question, only who has its file.

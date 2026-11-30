@@ -7,10 +7,14 @@ struct ResumeSummary: Equatable {
         var since: ChangeSelection?
         var shard: Shard?
         var sample: Sample?
+        /// Only for a reuse of several shards' files, of the earlier run: the shards after `shard`, of one split.
+        var alsoShards: [Shard] = []
     }
 
     /// The results file.
     let path: String
+    /// For a reuse of several shards' files, the files after `path`.
+    var otherPaths: [String] = []
     /// Whether the run reuses the file's results in a file of its own (`--reuse`), rather than resuming its run.
     var isReuse = false
     /// How many recorded results still hold, and are kept rather than tested again.

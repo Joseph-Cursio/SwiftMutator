@@ -17,14 +17,22 @@ final class ReusedFolders: @unchecked Sendable { // `descriptors` changes only i
     private let descriptors: [Int32]
 
     /// Locks the log folders `folders` of the run whose results file is at `resultsFile`.
-    init(holding folders: [String], resultsFile: String) {
-        let resultsFolder = resultsFile.deletingLastPathComponent
-        let paths = folders.map { folder in
-            let marker = folder.appendingPathComponent(RunMarker.fileName)
-            var info = stat()
-            let standardized = folder.standardizingPath
-            let isResultsFolder = standardized == resultsFolder.standardizingPath
-            return lstat(marker, &info) != 0 && isResultsFolder ? resultsFile : marker
+    convenience init(holding folders: [String], resultsFile: String) {
+        self.init(holding: [(folders, resultsFile)])
+    }
+
+    /// Locks each run's log folders, `folders`, whose results file is at `resultsFile`: those of the shards a reuse of
+    /// several files reads.
+    init(holding runs: [(folders: [String], resultsFile: String)]) {
+        let paths = runs.flatMap { folders, resultsFile in
+            let resultsFolder = resultsFile.deletingLastPathComponent
+            return folders.map { folder in
+                let marker = folder.appendingPathComponent(RunMarker.fileName)
+                var info = stat()
+                let standardized = folder.standardizingPath
+                let isResultsFolder = standardized == resultsFolder.standardizingPath
+                return lstat(marker, &info) != 0 && isResultsFolder ? resultsFile : marker
+            }
         }
         descriptors = paths.compactMap(Self.lockShared(_:))
     }

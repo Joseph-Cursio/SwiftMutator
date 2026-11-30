@@ -11,6 +11,7 @@ import os
 import re
 import statistics
 import sys
+import types
 
 FORMAT_VERSIONS = {1, 2, 3, 4}
 VERDICTS = {"failed": "killed", "runtimeError": "killed", "passed": "survived", "timeout": "timedOut"}
@@ -269,6 +270,41 @@ def command_expect_operators(args):
                  f"{sorted(set(expected) - set(pinned))}, against the reference's"], "expect-operators")
 
 
+# MARK: - shards
+
+def command_expect_shards(args):
+    """A split's shards' results files against the reference: every shard of one split given once, each finished,
+    each mutant in one shard only, and together the reference's mutants, each with its mutation and verdict, as
+    `report` of them would merge them."""
+    runs, reference = [Results(path) for path in args.results], load_json(args.reference)
+    problems, shards, latest = [], [], {}
+    for run in runs:
+        shard = run.headers[-1].get("shard") if run.headers else None
+        if not shard:
+            problems.append(f"{run.path}: not a shard's results file")
+            continue
+        shards.append((shard["index"], shard["count"]))
+        problems += [f"{run.path}: {problem}" for problem in operator_problems(run, reference) + unfinished(run)]
+        for record_key, record in run.latest.items():
+            if record_key in latest:
+                problems.append(f"{record_key}: a result in more than one shard's file")
+            latest[record_key] = record
+    counts = {count for _, count in shards}
+    if len(counts) > 1:
+        problems.append(f"shards of different splits: {sorted(shards)}")
+    elif counts and sorted(index for index, _ in shards) != list(range(1, counts.pop() + 1)):
+        problems.append(f"not every shard of the split once: {sorted(shards)}")
+    merged = types.SimpleNamespace(latest=latest)  # what `compare` reads of a run
+    expected, found = set(reference["mutants"]), set(latest)
+    problems += [f"{k}: not discovered" for k in sorted(expected - found)]
+    problems += [f"{k}: not in the reference" for k in sorted(found - expected)]
+    problems += compare(merged, reference, allowlist(args.allowlist), found & expected)
+    sizes = ", ".join(f"shard {index} of {count}: {len(run.latest)}" for (index, count), run in zip(shards, runs))
+    print(f"expect-shards: {len(found)} mutants ({sizes}), "
+          f"{dict(collections.Counter(verdict(r) for r in latest.values()))}")
+    return fail(problems, "expect-shards")
+
+
 # MARK: - reuse
 
 def expected_kept(full, changed_paths=()):
@@ -285,8 +321,12 @@ def reused(run):
 
 
 def command_expect_reuse(args):
-    """A reuse of `full` kept exactly what `ResumePlan`'s rules keep, and its header says so."""
+    """A reuse of `full` kept exactly what `ResumePlan`'s rules keep, and its header says so. With `--also-full`, a
+    reuse of several shards' files, `full` and those, whose results are taken together; `full`'s header is the one
+    compared."""
     full, run = Results(args.full), Results(args.reuse)
+    for path in args.also_full or []:
+        full.latest.update(Results(path).latest)
     expected = expected_kept(full, set(args.changed_path or []))
     header = run.headers[-1]
     problems = [f"{k}: tested again, though nothing it depends on changed" for k in sorted(expected - reused(run))]
@@ -590,6 +630,12 @@ def main():
     reuse.add_argument("reuse")
     reuse.add_argument("--changed-path", action="append")
     reuse.add_argument("--waived", action="append")
+    reuse.add_argument("--also-full", action="append")
+
+    shards = commands.add_parser("expect-shards")
+    shards.add_argument("results", nargs="+")
+    shards.add_argument("--reference", required=True)
+    shards.add_argument("--allowlist")
 
     none = commands.add_parser("expect-none-reused")
     none.add_argument("reuse")
@@ -632,6 +678,7 @@ def main():
         "expect-operators": command_expect_operators, "expect-reuse": command_expect_reuse,
         "expect-none-reused": command_expect_none_reused, "expect-test-change": command_expect_test_change,
         "expect-stop-resume": command_expect_stop_resume, "expect-since": command_expect_since,
+        "expect-shards": command_expect_shards,
         "pick-test-change": command_pick_test_change, "times": command_times,
     }
     sys.exit(handlers[args.command](args))

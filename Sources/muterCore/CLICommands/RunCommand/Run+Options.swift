@@ -76,9 +76,9 @@ extension Run {
         let createTestPlan: Bool
         /// The results file, or the log folder of one of its sessions, of the run that `--resume` continues.
         let resumeURL: URL?
-        /// The results file, or the log folder of one of its sessions, of the earlier run whose results `--reuse`
-        /// starts from.
-        let reuseURL: URL?
+        /// The results files, or the log folders of one of their sessions, of the earlier run whose results `--reuse`
+        /// starts from: one, or several shards' of one split, as `--reuse` was given.
+        let reuseURLs: [URL]
         /// `--resume-ignoring`'s globs, or `--reuse-ignoring`'s: project files that changed, whose changes a resume or
         /// a reuse lets through. A reuse never lets a test file's through.
         let resumeIgnoring: [String]
@@ -109,6 +109,11 @@ extension Run {
         /// The results file, or its log folder, whose results this run starts from: the one it resumes or reuses.
         var continuedFrom: URL? {
             resumeURL ?? reuseURL
+        }
+
+        /// The first of `reuseURLs`, the only one unless `--reuse` was given more than once.
+        var reuseURL: URL? {
+            reuseURLs.first
         }
 
         /// Whether the run starts a results file of its own from an earlier run's (`--reuse`).
@@ -150,7 +155,7 @@ extension Run {
             keyFlags: KeyFlags = KeyFlags(),
             createTestPlan: Bool = false,
             resumeURL: URL? = nil,
-            reuseURL: URL? = nil,
+            reuseURLs: [URL] = [],
             resumeIgnoring: [String] = [],
             forceResume: Bool = false,
             planIgnoring: [String] = [],
@@ -185,7 +190,7 @@ extension Run {
             self.propertyTests = propertyTests
             self.keyFlags = keyFlags
             self.resumeURL = resumeURL
-            self.reuseURL = reuseURL
+            self.reuseURLs = reuseURLs
             self.resumeIgnoring = resumeIgnoring
             self.forceResume = forceResume
             self.planIgnoring = planIgnoring
@@ -236,7 +241,7 @@ extension Run {
                 lhs.keyFlags == rhs.keyFlags &&
                 lhs.createTestPlan == rhs.createTestPlan &&
                 lhs.resumeURL == rhs.resumeURL &&
-                lhs.reuseURL == rhs.reuseURL &&
+                lhs.reuseURLs == rhs.reuseURLs &&
                 lhs.resumeIgnoring == rhs.resumeIgnoring &&
                 lhs.forceResume == rhs.forceResume &&
                 lhs.planIgnoring == rhs.planIgnoring &&
@@ -270,7 +275,7 @@ extension Run {
                 keyFlags: KeyFlags(),
                 createTestPlan: false,
                 resumeURL: nil,
-                reuseURL: nil,
+                reuseURLs: [],
                 resumeIgnoring: [],
                 forceResume: false,
                 planIgnoring: [],

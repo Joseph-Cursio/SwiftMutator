@@ -20,7 +20,7 @@ if [ -z "${SLOW_TIER_AWAKE:-}" ]; then SLOW_TIER_AWAKE=1 exec caffeinate -i -s "
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO_ROOT=$(cd "$HERE/../.." && pwd)
-ALL_SCENARIOS="full release no-stop reuse-nochange reuse-testchange reuse-sourcechange stop-resume since"
+ALL_SCENARIOS="full release no-stop reuse-nochange reuse-testchange reuse-sourcechange stop-resume since shard"
 SCENARIOS=$ALL_SCENARIOS
 MODE=check
 REFERENCE_RUNS=0
@@ -417,6 +417,25 @@ scenario_since() {
   else
     FAILED=1; echo "- ❌ since-nothing: exit $STATUS, results ${RESULTS:-none}" >> "$SUMMARY"
   fi
+}
+
+# The run split in two, the shards one after the other, as one machine allows: together they must be the reference's
+# verdicts, each mutant in one shard. Then a run that reuses both shards' files must keep what a reuse of a whole run's
+# keeps, and be the reference's too. Each shard's time, against full's, says what a split saves.
+scenario_shard() {
+  run shard-1 "$WORK/conf/full.yml" --shard 1/2
+  local first=$RESULTS first_status=$STATUS
+  run shard-2 "$WORK/conf/full.yml" --shard 2/2
+  local second=$RESULTS second_status=$STATUS
+  local ok=1
+  RESULTS=$first STATUS=$first_status need_results shard-1 || ok=0
+  RESULTS=$second STATUS=$second_status need_results shard-2 || ok=0
+  [ "$ok" = 1 ] || return
+  check shard expect-shards "$first" "$second" --reference "$REFERENCE" ${ALLOW[@]+"${ALLOW[@]}"}
+  run shard-reuse "$WORK/conf/full.yml" --reuse "$first" --reuse "$second"
+  need_results shard-reuse || return
+  check shard-reuse check "$RESULTS" --reference "$REFERENCE" ${ALLOW[@]+"${ALLOW[@]}"}
+  check shard-reuse-kept expect-reuse "$first" "$RESULTS" --also-full "$second"
 }
 
 # MARK: - Modes

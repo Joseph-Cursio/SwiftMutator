@@ -37,6 +37,9 @@ enum ResumeRefusal: Equatable, CustomStringConvertible {
     case otherReportWouldReplaceTheResultsFile(ReportRequest, isTheFlags: Bool)
     /// `--write-baseline` names the results file itself, which saving the baseline file at the end would replace.
     case baselineFileWouldReplaceTheResultsFile(String)
+    /// Only for `--reuse` given more than once: the files aren't shards of one split that a whole run's results could
+    /// be, for the reason a merge of them would give (`MergedShards.shards(of:)`).
+    indirect case notShardsOfOneSplit(MergeRefusal)
 
     /// How many changed files are named, each with a `--resume-ignoring` flag; the rest are counted.
     static let changedFilesNamed = 10
@@ -60,6 +63,9 @@ enum ResumeRefusal: Equatable, CustomStringConvertible {
         case .reportWouldReplaceTheResultsFile, .otherReportWouldReplaceTheResultsFile,
              .baselineFileWouldReplaceTheResultsFile:
             replacementDescription
+
+        case let .notShardsOfOneSplit(refusal):
+            "\(refusal) Several --reuse files must each be a shard of one split, as for report."
         }
     }
 

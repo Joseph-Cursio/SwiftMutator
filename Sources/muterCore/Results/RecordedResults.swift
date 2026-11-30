@@ -8,7 +8,7 @@ struct RecordedResults {
     /// One session of mutation testing in the file: its header, its end line if it wrote one, and when its last
     /// mutant finished.
     struct Session: Equatable {
-        let header: ResultsHeader
+        var header: ResultsHeader
         var end: ResultsEnd?
         var lastFinishedAt: Date?
 
@@ -224,6 +224,40 @@ struct RecordedResults {
         }
         sessions.append(Session(header: header))
         return true
+    }
+
+    /// Where a session of results combined from several files (`combining(_:)`) was recorded: the index of its file,
+    /// and its number there.
+    struct SessionOrigin: Equatable {
+        let file: Int
+        let session: Int
+    }
+
+    /// The sessions and results of `files`, results files whose keys are all different, such as the shards of one
+    /// split, as one file's: each file's sessions in turn, numbered from 1 across the files, and every result, under
+    /// its session's new number. With the origin of each new number. Only what a reuse reads is combined: the control
+    /// runs and the property, survivor and example reruns are a file's own, which a reuse doesn't keep.
+    static func combining(_ files: [Self]) -> (recorded: Self, origins: [Int: SessionOrigin]) {
+        var combined = Self()
+        var origins: [Int: SessionOrigin] = [:]
+        for (fileIndex, file) in files.enumerated() {
+            // A results line belongs to the latest session with its number (`sessionIndex`), so a number a file
+            // repeats maps to its last session.
+            var renumbered: [Int: Int] = [:]
+            for session in file.sessions {
+                var moved = session
+                moved.header.session = combined.sessions.count + 1
+                renumbered[session.header.session] = moved.header.session
+                origins[moved.header.session] = SessionOrigin(file: fileIndex, session: session.header.session)
+                combined.sessions.append(moved)
+            }
+            for (key, result) in file.latest {
+                var moved = result
+                moved.session = renumbered[result.session] ?? result.session
+                combined.latest[key] = moved
+            }
+        }
+        return (combined, origins)
     }
 
     /// The latest session an earlier header started with `number`.

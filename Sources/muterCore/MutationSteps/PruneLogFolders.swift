@@ -32,7 +32,7 @@ struct PruneLogFolders: MutationStep {
         // A resumed run's earlier sessions are this run, and the run a reuse reads is copied from much later, with no
         // lock held on it.
         let earlier = state.resumeState.map { resume in
-            [resume.path.deletingLastPathComponent] + resume.recorded.headers.map(\.logDirectory)
+            resume.files.map(\.path.deletingLastPathComponent) + resume.recorded.headers.map(\.logDirectory)
         } ?? []
         let isReuse = state.resumeState?.isReuse ?? false
         let pruning = prune(

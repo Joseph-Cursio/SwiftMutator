@@ -83,7 +83,8 @@ The header's `project` lists five files here. A real one lists every file in the
 | `waived` | [String] | Only in a resumed session: the project files that changed since the last session and that `--resume-ignoring` let through, by their paths relative to the project, or `[]`. In a run of a test plan, they are files of the plan's copy, by their paths relative to it. In a session that `--reuse` starts, those that `--reuse-ignoring` let through since any of the earlier run's sessions. |
 | `testBundlesRunDirectly` | Bool | Only when the session's mutants ran their test bundles directly, rather than through `swift test`: with `xctest` and `swiftpm-testing-helper` on macOS, with each test target's `<target>-test-runner` on Linux: `true` |
 | `configurationWorkedOut` | Bool | Only when the run found no `muter.conf.yml` and tested with what `init` would write there, which `configuration` then holds: `true`. A resume refused for a configuration change says which session worked its configuration out. |
-| `reusedFrom` | String | Only in a session that `--reuse` starts: the earlier run's results file |
+| `reusedFrom` | String | Only in a session that `--reuse` starts: the earlier run's results file; for a reuse of several shards' files, the lowest shard's |
+| `alsoReusedFrom` | [String] | Only in a session that `--reuse` started from several shards' files: the other shards' files, by their shards' indices. Each kept result's own `reusedFrom` names the file that tested it. |
 | `since` | Object | Only in a session run with `--since`: what it chose, below |
 | `shard` | Object | Only in a session run with `--shard`: which shard it tested, and what discovery found in every shard, below |
 | `sample` | Object | Only in a session run with `--sample`: the sample asked for, and how many mutants it held of how many, below |

@@ -107,7 +107,7 @@ enum MergeRefusal: Equatable, CustomStringConvertible {
         // `configurationWorkedOut`; as a resume would say it, should one come.
         case .inUse, .filesChanged, .copyChanged, .reportWouldReplaceTheResultsFile,
              .otherReportWouldReplaceTheResultsFile, .baselineFileWouldReplaceTheResultsFile, .stoppedBeforeFirstMutant,
-             .configurationWorkedOut:
+             .configurationWorkedOut, .notShardsOfOneSplit:
             return refusal.description
         }
     }

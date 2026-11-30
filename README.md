@@ -2885,8 +2885,29 @@ swift-mutator run --shard 1/2
     meant to run at once. If some shards are missing, it says which ones it covers. If the
     machines' coverage differed, so that their discoveries did, `report` says so: a mutant only
     some of them discovered may have no result.
-  - **Not yet:** a merged results file. `--reuse` takes one shard's file, which keeps the results
-    of that shard's mutants only.
+- **`--reuse` takes every shard's file.** Give `--reuse` once for each shard's results file, or log
+  folder, and the next run, a whole run or a shard of any split, starts from all of them as from a
+  whole run's file ([#287](https://github.com/Joseph-Cursio/SwiftMutator/issues/287)):
+
+  ```
+  swift-mutator run --reuse shard-1/results.jsonl --reuse shard-2/results.jsonl
+  ♻️ Reusing the results in shard-1/results.jsonl and shard-2/results.jsonl: all 22 results still hold, so nothing is left to test.
+  ```
+
+  - **What it refuses.** What `report` refuses of the files themselves: a file that isn't a shard's,
+    shards of different splits, a shard given twice, a header whose counts don't hold together, and
+    a mutant with a result in two files. Then each file is checked against this run as a reuse of it
+    alone is (see [Reusing an earlier run](#reusing-an-earlier-run)), and the first that can't be
+    reused is named. `--reuse-ignoring` and `--force-reuse` apply to every file. The files needn't
+    match each other's project files: a reuse judges each result by what changed since the session
+    that tested it.
+  - **Some shards' files** keep those shards' results, and the run says which shards they cover.
+    Every shard that holds a mutant counts as the whole run, so a shard with no mutant, which writes
+    no file, is never missing.
+  - **The new run's results file is the merged file.** It holds every result it kept, each with the
+    file and session that tested it (`reusedFrom`), and its header names every file it reused
+    (`reusedFrom` for the lowest shard's, `alsoReusedFrom` for the rest). `report` and a later
+    `--reuse` or `--resume` read it as any run's. No command merges shards' files without a run.
 - **In CI**, run the shards as a matrix, one job per shard, then merge them in a job after it.
   - Every shard needs the same binary: build SwiftMutator once, or install one release.
   - Each shard's results file is in `<project>_muter_logs/<run>/results.jsonl`, beside the
@@ -2898,6 +2919,7 @@ swift-mutator run --shard 1/2
     the shard jobs don't check the flags it is given. A shard does check the gate keys in
     `muter.conf.yml`, on its own part (see [Running in CI](#running-in-ci)). If none was written,
     as when every shard was empty, skip it: `report` given no file is a usage error, with status 64.
+  - A later run can start from every shard's file with `--reuse` given once for each, as above.
   - [Running in CI](#running-in-ci) has a GitHub Actions workflow, and says how to split it into
     shards.
 
@@ -3632,7 +3654,9 @@ they are a usage error, with status 64.
 `run --reuse` starts a new run from an earlier run's results, so a run after a small change tests
 only what the change can affect ([#71](https://github.com/Joseph-Cursio/SwiftMutator/issues/71)).
 It takes the earlier run's results file, or a log folder of any of its sessions, finished or not,
-and writes a results file of its own in its own log folder: the earlier file is only read.
+and writes a results file of its own in its own log folder: the earlier file is only read. Given more
+than once, it takes every shard's file of a split run (see
+[Splitting a run across machines](#splitting-a-run-across-machines)).
 
 ```
 swift-mutator run --skip-coverage -o report.txt --reuse '/…/Oct 31, 2026 at 7:08 PM/results.jsonl'
@@ -4139,7 +4163,7 @@ as it goes (see [Results file](#results-file)). Its exit status says how it ende
 | `--resume <results>` | Continue a stopped run from its results file or log folder ([Resuming a run](#resuming-a-run)) | None |
 | `--resume-ignoring <glob>` | With `--resume`, let changes to the files this matches through. Repeatable ([When a resume is refused](#when-a-resume-is-refused)) | None |
 | `--force-resume` | With `--resume`, let a changed SwiftMutator, toolchain or SDK through ([When a resume is refused](#when-a-resume-is-refused)) | Off |
-| `--reuse <results>` | Start a new run from an earlier run's results, testing only what may have changed ([Reusing an earlier run](#reusing-an-earlier-run)) | None |
+| `--reuse <results>` | Start a new run from an earlier run's results, testing only what may have changed ([Reusing an earlier run](#reusing-an-earlier-run)). Repeatable, for every shard's file of a split run ([Splitting a run across machines](#splitting-a-run-across-machines)) | None |
 | `--reuse-ignoring <glob>` | With `--reuse`, let changes to the files this matches through, never test files. Repeatable ([Reusing an earlier run](#reusing-an-earlier-run)) | None |
 | `--force-reuse` | With `--reuse`, let a changed SwiftMutator, toolchain or SDK through ([Reusing an earlier run](#reusing-an-earlier-run)) | Off |
 

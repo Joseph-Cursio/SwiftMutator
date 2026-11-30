@@ -21,6 +21,7 @@ extension ResumeSummary {
         let testFiles = Set(all.flatMap(\.testFiles).map(\.path))
         self.init(
             path: resume.path,
+            otherPaths: resume.files.dropFirst().map(\.path),
             isReuse: resume.isReuse,
             reused: plan.reused.count,
             toTest: plan.toRun.count,
@@ -32,7 +33,8 @@ extension ResumeSummary {
                 from: resume.lastHeader.sample.map { Sample(size: $0.size, seed: $0.seed, seedIsChosen: false) },
                 to: current.sample
             ) != nil,
-            discoveredBefore: resume.lastHeader.mutantsDiscovered,
+            // Each shard's, for a reuse of several shards' files.
+            discoveredBefore: resume.files.reduce(0) { $0 + $1.lastHeader.mutantsDiscovered },
             coverageChange: ResumeCheck.coverageChange(
                 from: resume.lastHeader.coverage,
                 in: URL(fileURLWithPath: resume.lastHeader.mutatedProjectPath, isDirectory: true),
@@ -49,15 +51,26 @@ extension ResumeSummary {
                 ? Self.selectionChange(
                     from: Selection(
                         since: resume.lastHeader.since,
-                        shard: resume.lastHeader.shard?.shard,
+                        shard: Self.earlierShards(of: resume).first,
                         sample: resume.lastHeader.sample.map {
                             Sample(size: $0.size, seed: $0.seed, seedIsChosen: false)
-                        }
+                        },
+                        alsoShards: Array(Self.earlierShards(of: resume).dropFirst())
                     ),
                     to: current
                 )
                 : nil
         )
+    }
+
+    /// The shards whose results `resume` starts from, by index: its files', each a shard's, unless together they are
+    /// every shard that holds a mutant, when they are the whole run's, as are a file's without a shard.
+    static func earlierShards(of resume: ResumeState) -> [Shard] {
+        let shards = resume.files.compactMap { $0.lastHeader.shard?.shard }
+        guard shards.count > 1, let split = resume.lastHeader.shard else { return shards }
+        let given = Set(shards.map(\.index))
+        let holdingMutants = split.mutantsPerShard.indices.filter { split.mutantsPerShard[$0] > 0 }.map { $0 + 1 }
+        return holdingMutants.allSatisfy(given.contains) ? [] : shards
     }
 
     /// Why a reuse whose `--since` choice, shard and sample are `current` discovers other mutants than the earlier run,
@@ -68,7 +81,9 @@ extension ResumeSummary {
     ) -> String? {
         let sentences = [
             selectionChange(from: earlier.since, to: current.since),
-            shardChange(from: earlier.shard, to: current.shard),
+            earlier.alsoShards.isEmpty
+                ? shardChange(from: earlier.shard, to: current.shard)
+                : shardChange(from: [earlier.shard].compactMap(\.self) + earlier.alsoShards, to: current.shard),
             sampleChange(from: earlier.sample, to: current.sample),
         ].compactMap(\.self)
         return sentences.isEmpty ? nil : sentences.joined(separator: " ")
@@ -100,6 +115,23 @@ extension ResumeSummary {
             return "That run tested shard \(earlier.index) of \(earlier.count), and this one tests shard "
                 + "\(current.index) of \(current.count), so only the mutants in both have an earlier result."
         }
+    }
+
+    /// Why a reuse that tests the shard `current` discovers other mutants than the earlier run, whose shards' files,
+    /// `earlier`, several of one split, hold only some of its mutants; nil when `current` is one of them.
+    static func shardChange(from earlier: [Shard], to current: Shard?) -> String? {
+        let named = "shards " + Logger.listed(earlier.map { String($0.index) }) + " of \(earlier[0].count)"
+        guard let current else {
+            return "Those runs tested only \(named), so this run's other mutants have no earlier result."
+        }
+        if earlier.contains(current) {
+            return nil
+        }
+        let tests = "Those runs tested \(named), and this one tests shard \(current.index) of \(current.count)"
+        guard earlier.contains(where: { $0.overlaps(current) }) else {
+            return tests + ", which shares no mutant with them, so no earlier result is reused."
+        }
+        return tests + ", so only the mutants in both have an earlier result."
     }
 
     /// Why a reuse that tests the sample `current` discovers other mutants than the earlier run, which tested

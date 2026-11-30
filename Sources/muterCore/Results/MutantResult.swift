@@ -5,7 +5,7 @@ import Foundation
 /// run: a `buildError` that `couldNotRun`, in no time on no worker (`leftOutOfTheBuild`).
 struct MutantResult: Codable, Equatable {
     var kind = "mutant" // swiftlint:disable:this unused_declaration - results file key; Codable writes it
-    let session: Int
+    var session: Int
     /// The key's fields (`MutantKey`).
     let path: String
     let line: Int

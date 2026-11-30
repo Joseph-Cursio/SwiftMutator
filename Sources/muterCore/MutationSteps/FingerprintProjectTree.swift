@@ -77,6 +77,8 @@ struct FingerprintProjectTree: MutationStep {
             // The last session's too: its report may still be in the project, under another name.
             excluding: ProjectTree.excludedPaths(of: state, under: state.projectDirectoryURL)
                 + (lastSession?.excluded ?? [])
+                // Each shard's, for a reuse of several shards' files.
+                + (state.resumeState?.files.dropFirst().flatMap { $0.lastHeader.project?.excluded ?? [] } ?? [])
                 + ProjectTree.relativePaths([state.testPlan?.path], under: state.projectDirectoryURL),
             list: { [listFiles = listProjectFiles, project = state.projectDirectoryURL] directory in
                 guard let copyListing, directory == project else { return await listFiles(directory) }
