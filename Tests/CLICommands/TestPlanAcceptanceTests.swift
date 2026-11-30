@@ -9,7 +9,7 @@ import XCTest
 /// folder.
 final class TestPlanAcceptanceTests: XCTestCase {
     /// The project, and the processes a test starts on it.
-    private let harness = TestPlanHarness()
+    let harness = TestPlanHarness() // swiftlint:disable:this test_case_accessibility - tests in its other files use it
 
     override func setUpWithError() throws {
         try super.setUpWithError()

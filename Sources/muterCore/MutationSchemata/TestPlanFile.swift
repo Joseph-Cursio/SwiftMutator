@@ -13,8 +13,13 @@ enum TestPlanCoding {
     /// while this one locks `<project>_mutated.lock` (`MutatedProjectNames.lockFile(of:)`), and a run of this one could
     /// remove the copy while the older one tested in it. Such a SwiftMutator refuses format 2 before it locks anything.
     static let formatVersion = 2
+    /// The format of a plan whose mutants `--since` or `--sample` chose: format 2 with `since` and `sample`. A reader
+    /// of format 2 would ignore them, and test the plan as a whole run's mutants, so its reports would give the score
+    /// as a whole run's, and say nothing of the change or the sample. Such a SwiftMutator refuses format 3 instead. A
+    /// plan without either is written in `formatVersion`, which every SwiftMutator since `.noindex` reads.
+    static let selectionFormatVersion = 3
     /// The newest format this SwiftMutator reads. It refuses a plan in a newer one.
-    static let newestFormatVersion = formatVersion
+    static let newestFormatVersion = selectionFormatVersion
 
     static var encoder: JSONEncoder {
         let planEncoder = JSONEncoder()
@@ -22,17 +27,19 @@ enum TestPlanCoding {
         return planEncoder
     }
 
-    /// The plan's text, as `CreateMuterTestPlan` writes it into `projectRoot`: in `formatVersion`, whichever format
-    /// the plan was read in, with its copy's path relative to `projectRoot` and its mutants' paths relative to the
-    /// copy.
+    /// The plan's text, as `CreateMuterTestPlan` writes it into `projectRoot`: in `formatVersion`, or
+    /// `selectionFormatVersion` when `--since` or `--sample` chose its mutants, whichever format the plan was read in,
+    /// with its copy's path relative to `projectRoot` and its mutants' paths relative to the copy.
     static func encode(_ plan: MuterTestPlan, under projectRoot: URL) throws -> String {
         let file = TestPlanFile(
-            formatVersion: formatVersion,
+            formatVersion: plan.scope?.isSelected == true ? selectionFormatVersion : formatVersion,
             swiftMutatorVersion: plan.swiftMutatorVersion ?? version,
             mutatedProject: RelativePath.from(projectRoot, to: plan.mutatedProjectURL),
             projectCoverage: plan.projectCoverage == .null ? nil : plan.projectCoverage.percent,
             operators: (plan.scope?.operators ?? .allOperators).map(\.rawValue).sorted(),
             filesToMutate: plan.scope?.filesToMutate ?? [],
+            since: plan.scope?.since,
+            sample: plan.scope?.sample,
             sources: plan.sources,
             mutatedFiles: plan.mutatedFiles,
             linkedFiles: plan.linkedFiles,
@@ -71,7 +78,9 @@ enum TestPlanCoding {
             // an operator chose none of its mutants.
             scope: TestPlanScope(
                 operators: file.operators.compactMap(MutationOperator.Id.init(rawValue:)),
-                filesToMutate: file.filesToMutate
+                filesToMutate: file.filesToMutate,
+                since: file.since,
+                sample: file.sample
             ),
             mappings: file.mappings.map { $0.resolved(under: copy) },
             formatVersion: file.formatVersion,
@@ -105,9 +114,9 @@ struct LegacyTestPlanFile: Codable, Equatable {
     let mappings: [SchemataMutationMapping]
 }
 
-/// A test plan as it is written, in format 1 or 2, which have the same keys. Its paths are relative, so the project and
-/// its copy can move together: the copy's to the folder the plan was made in, and each mutant's to the copy. A path
-/// that isn't inside the folder it is relative to is kept absolute.
+/// A test plan as it is written, in format 1, 2 or 3: 1 and 2 have the same keys, and 3 adds `since` and `sample`.
+/// Its paths are relative, so the project and its copy can move together: the copy's to the folder the plan was made
+/// in, and each mutant's to the copy. A path that isn't inside the folder it is relative to is kept absolute.
 struct TestPlanFile: Codable, Equatable {
     let formatVersion: Int
     /// Recorded for people to read; never compared. Without the executable's SHA-256, so two builds of one version
@@ -121,6 +130,12 @@ struct TestPlanFile: Codable, Equatable {
     let operators: [String]
     /// The files the mutants were chosen from, `--files-to-mutate` as given; empty when it wasn't.
     let filesToMutate: [String]
+    /// What `--since` chose, as a results file's header records it, its files by their paths in the project. Left out
+    /// without it, and by a plan in format 1 or 2.
+    var since: ChangeSelection?
+    /// What `--sample` took, as a results file's header records it. Left out without it, and by a plan in format 1 or
+    /// 2.
+    var sample: SampleSelection?
     /// The project's own files as they were when the plan was made, before any was rewritten, which a run of the plan
     /// checks the project against (`CheckTestPlanSources`). Left out only by a plan made without them.
     let sources: ProjectTree?

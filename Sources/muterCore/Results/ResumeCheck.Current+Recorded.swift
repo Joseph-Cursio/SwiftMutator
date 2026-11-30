@@ -11,7 +11,10 @@ extension ResumeCheck.Current {
             testPlanSHA256: state.testPlan?.sha256,
             since: state.changeSelection,
             shard: state.runOptions.shard,
-            sample: state.runOptions.sample,
+            // A run of a test plan takes its sample from the plan, which `LoadMuterTestPlan` has read by then.
+            sample: state.runOptions.isUsingTestPlan
+                ? state.sampleSelection.map { Sample(size: $0.size, seed: $0.seed, seedIsChosen: false) }
+                : state.runOptions.sample,
             mutant: state.selectedMutant?.description,
             projectPath: state.projectDirectoryURL.path
         )

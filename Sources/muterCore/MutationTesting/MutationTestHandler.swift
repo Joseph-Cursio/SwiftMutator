@@ -203,6 +203,8 @@ private extension [MutationStep] {
         [
             UpdateCheck(),
             LoadConfiguration(),
+            // Before anything is copied, as in a run, so a change with nothing to mutate leaves the last plan's copy.
+            SelectChangedCode(),
             CreateMutatedProjectDirectoryURL(),
             LockMutatedProject(),
             PreviousRunCleanUp(),
@@ -210,6 +212,8 @@ private extension [MutationStep] {
             // Before anything is rewritten: the plan records the project's files as they are, for its runs to check.
             FingerprintProjectTree(),
             TurnOffSwiftLintPhases(),
+            // Before the coverage run, which runs the whole test suite.
+            ListChangedSources(),
             DiscoverProjectCoverage(),
             DiscoverSourceFiles(),
             DiscoverBuildConditions(),

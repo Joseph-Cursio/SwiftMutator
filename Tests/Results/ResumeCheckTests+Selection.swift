@@ -155,6 +155,54 @@ extension ResumeCheckTests {
         XCTAssertEqual(ResumeCheck.compare(written, with: current, forcing: false), ResumeCheck.Verdict())
     }
 
+    // The plan's run takes no --sample or --since, but records what chose the plan's mutants, so a resume of it
+    // compares the plan's, which it reads again, not the command line's.
+    func test_aPlanRunsSampleAndChange_comeFromThePlan_soItsResumeAccepts() {
+        let state = MutationTestState(from: .make(testPlanURL: URL(fileURLWithPath: "/project/muter-mappings.json")))
+        let since = ChangeSelection(
+            ref: "main",
+            commit: String(repeating: "1", count: 40),
+            mergeBase: String(repeating: "2", count: 40),
+            changedLines: true,
+            files: [ChangedFile(path: "Sources/Sum.swift", sha256: "d", lines: [LineRange(first: 3, last: 3)])]
+        )
+        let sample = SampleSelection(size: 3, seed: 7, mutantsSampledFrom: 11, mutantsSampled: 3)
+        let plan = LoadedTestPlan(
+            path: "/project/muter-mappings.json",
+            sha256: "91a",
+            formatVersion: TestPlanCoding.selectionFormatVersion,
+            swiftMutatorVersion: "16",
+            scope: TestPlanScope(operators: .allOperators, filesToMutate: [], since: since, sample: sample),
+            sources: nil,
+            mutatedFiles: nil,
+            linkedFiles: nil,
+            mutatedPaths: []
+        )
+        state.apply([
+            .configurationParsed(swift), .changesSelected(since), .sampleSelected(sample), .testPlanLoaded(plan),
+            .projectTreeFingerprinted(Self.tree),
+        ])
+        let written = ResultsHeader(
+            session: 1,
+            startedAt: ResultsHeader.fixedStart,
+            state: state,
+            logDirectory: "/project_muter_logs/run",
+            configuration: swift.withDefaultTestSuiteTimeout(96.5),
+            baselineSeconds: 32.125,
+            workers: 1,
+            mutantsDiscovered: 3,
+            mutantsToTest: 3,
+            provenance: .fixture
+        )
+
+        let current = ResumeCheck.Current(state: state, provenance: .fixture)
+
+        XCTAssertEqual(written.sample, sample)
+        XCTAssertEqual(written.since, since)
+        XCTAssertEqual(current.sample, Sample(size: 3, seed: 7, seedIsChosen: false))
+        XCTAssertEqual(ResumeCheck.compare(written, with: current, forcing: false), ResumeCheck.Verdict())
+    }
+
     // A run of one mutant tests no other: no whole run resumes or reuses its results, and it resumes none.
     func test_aRunOfOneMutant_andAWholeRun_refuseEachOther_forEveryPurpose() {
         let key = "Sources/Sum.swift:3:4 RelationalOperatorReplacement"

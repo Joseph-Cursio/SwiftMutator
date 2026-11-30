@@ -5,10 +5,10 @@ import TestingExtensions
 import XCTest
 
 final class LoadMuterTestPlanTests: MuterTestCase {
-    private let state = MutationTestState()
-    private let sut = LoadMuterTestPlan()
-    private let testPlanPath = "/path/to/project/muter-mappings.json"
-    private let project = URL(fileURLWithPath: "/path/to/project")
+    let state = MutationTestState()
+    let sut = LoadMuterTestPlan()
+    let testPlanPath = "/path/to/project/muter-mappings.json"
+    let project = URL(fileURLWithPath: "/path/to/project")
 
     func test_whenThereIsNotTestPlanUrl_thenThrowError() async throws {
         state.runOptions = .make(testPlanURL: nil)

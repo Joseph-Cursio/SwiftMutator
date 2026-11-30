@@ -1288,10 +1288,13 @@ first, such as code the rewriting left unable to compile. `swift-mutator run-wit
 muter-mappings.json` then tests it. See [The test plan](Docs/test-plan.md).
 
 - **Choosing the mutants.** Like `run`, `mutate-without-running` takes `--files-to-mutate`,
-  `--exclude`, `--operators` and `--skip-operators`, and follows the `operators` and `skipOperators`
-  keys. The plan records the result, and so does the results file of a run that tests it, which then
-  looks at neither key. `--exclude` is the exception: the plan's mutants leave its files out, but
-  neither the plan nor the run that tests it records its entries.
+  `--exclude`, `--operators`, `--skip-operators`, `--since`, `--changed-lines`, `--sample` and
+  `--seed`, and follows the `operators` and `skipOperators` keys. The plan records the result, and
+  so does the results file of a run that tests it, which then looks at neither key, so its reports
+  say what changed, or give a sample's margin, as a run's do. `--exclude` is the exception: the
+  plan's mutants leave its files out, but neither the plan nor the run that tests it records its
+  entries. A plan chosen by `--since` or `--sample` is in format 3, which an older SwiftMutator
+  refuses rather than test as a whole run's mutants.
 - **Fixing the copy by hand.** The run tests the copy as it is, and says which files with mutants
   differ from what `mutate-without-running` wrote. Its results file records each file's SHA-256 as
   tested.
@@ -2790,6 +2793,9 @@ swift-mutator run --since origin/main --changed-lines -o report.txt
   [Failing on new survivors](#failing-on-new-survivors)). A `--since` run compares only the mutants
   it tested: a survivor in a file it didn't choose is not tested, never fixed. `--write-baseline`
   can't be given with `--since`, as a baseline file holds a whole run's survivors.
+- **Test plans.** `mutate-without-running --since <ref>` writes a plan of only the mutants
+  `--since` and `--changed-lines` choose, and records what they chose, which the run that tests the
+  plan records in its results file (see [Test plans](#test-plans)).
 - **Measured** on SwiftProjectLint, with 4 workers
   ([Docs/since-2026-11.md](Docs/since-2026-11.md)): a four-file pull request took 2.7 min by
   whole files and 50 s by changed lines, against 27.3 min for the whole project, with every verdict
@@ -2957,6 +2963,10 @@ where the whole run takes 46. It scored 78%, and the whole run 77%; the report g
   `--skip-operators`, which
   choose the mutants it is taken from, and with `--shard`, which splits the sample. A sampled split
   needs `--seed`, so that its shards share one sample, and `report` merges them.
+- **Test plans.** `mutate-without-running --sample N` writes a plan of only the sample's mutants,
+  so the copy holds fewer switches to fix by hand. The plan records the sample, and the run that
+  tests it records it in its results file, so its reports give the margin (see
+  [Test plans](#test-plans)).
 - **Resuming.** The results file's header records the sample, and a resume must take the same one,
   so it needs `--seed`; the Continue line gives it, chosen or not. `--reuse` keeps the earlier run's results for
   this sample's mutants, whatever sample, or whole run, that was. After a change, new mutants can
@@ -4218,10 +4228,12 @@ as it does `maxNewSurvivors` and `maxScoreDrop`. For `report` they are a usage e
 
 Makes the copy and writes a test plan, `muter-mappings.json`, without testing anything (see
 [Test plans](#test-plans)). It takes `run`'s `--files-to-mutate`, `--exclude`, `--exclude-calls`,
-`--coverage-threshold`, `--operators`, `--skip-operators`, `-c`, `--project-folder`,
-`--skip-coverage`, `--skip-update-check`, `--verbose`, `--quiet`, `--build-timeout`,
-`--build-system`, `--workspace`, `--project`, `--scheme`, `--destination`, `--keep-log-folders`,
-`--keep-swiftlint-phases` and `--no-keep-swiftlint-phases`, and no other flag.
+`--coverage-threshold`, `--operators`, `--skip-operators`, `--since`, `--changed-lines`,
+`--sample`, `--seed`, `-c`, `--project-folder`, `--skip-coverage`, `--skip-update-check`,
+`--verbose`, `--quiet`, `--build-timeout`, `--build-system`, `--workspace`, `--project`, `--scheme`,
+`--destination`, `--keep-log-folders`, `--keep-swiftlint-phases` and `--no-keep-swiftlint-phases`,
+and no other flag. As on `run`, `--since` can't be given with `--files-to-mutate`,
+`--changed-lines` needs `--since`, and `--seed` needs `--sample`.
 
 ### run-without-mutating
 
