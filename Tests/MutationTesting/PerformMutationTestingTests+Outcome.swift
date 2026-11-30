@@ -87,7 +87,7 @@ extension PerformMutationTestingTests {
         let plan = LoadedTestPlan(
             path: "/project/muter-mappings.json",
             sha256: "91a",
-            formatVersion: TestPlanCoding.selectionFormatVersion,
+            formatVersion: TestPlanCoding.formatVersion,
             swiftMutatorVersion: "16",
             scope: nil,
             sources: nil,

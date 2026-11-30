@@ -1,8 +1,8 @@
 import Foundation
 
-/// The names of the folders and files SwiftMutator makes beside a project: its copy, `<project>_mutated.noindex`, or
-/// `<project>_mutant.noindex` for a run of one mutant; a clone of the copy per worker beyond the first,
-/// `<project>_mutated_worker<n>.noindex`; and each worker's xcodebuild derived data,
+/// The names of the folders and files SwiftMutator makes beside a project: its copy, `<project>_mutated.noindex`,
+/// `<project>_mutant.noindex` for a run of one mutant, or `<project>_plan.noindex` for a test plan's; a clone of the
+/// copy per worker beyond the first, `<project>_mutated_worker<n>.noindex`; and each worker's xcodebuild derived data,
 /// `<project>_mutated.DerivedData.noindex` and `<project>_mutated_worker<n>.DerivedData.noindex`.
 ///
 /// Every folder's name ends in `.noindex`, because Spotlight skips such a folder, and everything in it, while it would
@@ -10,7 +10,8 @@ import Foundation
 /// folder's own name, so `.noindex` comes last: it would index `<project>_mutated.noindex_worker1`.
 ///
 /// Every name starts with the folder's stem, its name without `.noindex`, so `*_mutated*` matches the names of a
-/// `_mutated` copy, and `*_mutant*` those of a run of one mutant, which the first doesn't. The lock and the files
+/// `_mutated` copy, `*_mutant*` those of a run of one mutant, and `*_plan*` those of a test plan's copy, which the
+/// others don't. The lock and the files
 /// beside a folder are named after its stem, `<project>_mutated.lock` and
 /// `<project>_mutated_worker<n>.active-mutant`, as SwiftMutators from before `.noindex` named them: an older
 /// SwiftMutator and this one lock the same file for a project's copy, and a file an older one left has the name this
@@ -22,6 +23,8 @@ enum MutatedProjectNames {
     static let copySuffix = "_mutated"
     /// Follows the project's name in the copy of a run of one mutant (`--mutant`).
     static let oneMutantCopySuffix = "_mutant"
+    /// Follows the project's name in a test plan's copy, which `mutate-without-running` makes.
+    static let planCopySuffix = "_plan"
     /// Follows a copy's stem, before the worker's number, in a clone's name.
     static let workerInfix = "_worker"
     /// Follows a worker's folder's stem in its derived data folder's name, before `.noindex`.
@@ -31,11 +34,23 @@ enum MutatedProjectNames {
     /// Follows a copy's stem in its lock file's name.
     static let lockSuffix = ".lock"
 
-    /// The copy of `project`, beside it: `<project>_mutated.noindex`, or `<project>_mutant.noindex` for a run of one
-    /// mutant. That run's copy, its lock and its clean-up are its own, so it never removes a test plan's copy, which
-    /// may have been fixed by hand, and it can run while another run of the project tests.
-    static func copy(of project: URL, forOneMutant: Bool) -> URL {
-        let suffix = forOneMutant ? oneMutantCopySuffix : copySuffix
+    /// Whose copy of a project it is: a run's, a run of one mutant's, or a test plan's.
+    enum CopyKind {
+        case run
+        case oneMutant
+        case testPlan
+    }
+
+    /// The copy of `project`, beside it: `<project>_mutated.noindex`, `<project>_mutant.noindex` for a run of one
+    /// mutant, or `<project>_plan.noindex` for a test plan. The copies of a run of one mutant and of a test plan, their
+    /// locks and their clean-up are their own, so a run never removes a test plan's copy, which may have been fixed by
+    /// hand, and each can run while another run of the project tests.
+    static func copy(of project: URL, kind: CopyKind) -> URL {
+        let suffix = switch kind {
+        case .run: copySuffix
+        case .oneMutant: oneMutantCopySuffix
+        case .testPlan: planCopySuffix
+        }
         return project.deletingLastPathComponent()
             .appendingPathComponent(project.lastPathComponent + suffix + unindexedSuffix)
     }
@@ -45,10 +60,10 @@ enum MutatedProjectNames {
         stem(folder.lastPathComponent)
     }
 
-    /// `name` without `.noindex`, when it is a copy's or a clone's: when what is left ends in `_mutated`, `_mutant` or
-    /// `_worker<n>`. Otherwise `name`, so that a copy a test plan names, which can be any folder, doesn't share its
-    /// lock or files with something else of the same stem: `Scratch.noindex` locks `Scratch.noindex.lock`, not a
-    /// user's `Scratch.lock`. A copy an older SwiftMutator named, `<project>_mutated`, is its own stem.
+    /// `name` without `.noindex`, when it is a copy's or a clone's: when what is left ends in `_mutated`, `_mutant`,
+    /// `_plan` or `_worker<n>`. Otherwise `name`, so that a copy a test plan names, which can be any folder, doesn't
+    /// share its lock or files with something else of the same stem: `Scratch.noindex` locks `Scratch.noindex.lock`,
+    /// not a user's `Scratch.lock`. A copy an older SwiftMutator named, `<project>_mutated`, is its own stem.
     static func stem(_ name: String) -> String {
         guard name.hasSuffix(unindexedSuffix) else { return name }
         let rest = String(name.dropLast(unindexedSuffix.count))
@@ -118,9 +133,9 @@ enum MutatedProjectNames {
         return worker == stem || isWorkerClone(worker, of: stem)
     }
 
-    /// Whether `name` ends as a copy's or a clone's stem does: in `_mutated`, `_mutant` or `_worker<n>`.
+    /// Whether `name` ends as a copy's or a clone's stem does: in `_mutated`, `_mutant`, `_plan` or `_worker<n>`.
     private static func endsAsCopyOrClone(_ name: String) -> Bool {
-        if name.hasSuffix(copySuffix) || name.hasSuffix(oneMutantCopySuffix) { return true }
+        if [copySuffix, oneMutantCopySuffix, planCopySuffix].contains(where: name.hasSuffix) { return true }
         guard let infix = name.range(of: workerInfix, options: .backwards) else { return false }
         return isNumber(name[infix.upperBound...])
     }

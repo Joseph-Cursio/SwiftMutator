@@ -135,7 +135,7 @@ final class TestPlanAcceptanceTests: XCTestCase {
         XCTAssertTrue(
             refused.output.contains(
                 // Named by its path from the folder the command ran in, which may differ by a symbolic link.
-                "/project_mutated.noindex, changed since the run's last session"
+                "/project_plan.noindex, changed since the run's last session"
             ),
             refused.output
         )

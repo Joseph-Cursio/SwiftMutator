@@ -115,7 +115,7 @@ final class CreateMuterTestPlanTests: MuterTestCase {
         _ = try sut.run(with: state)
 
         let file = try JSONDecoder().decode(TestPlanFile.self, from: Data(try XCTUnwrap(writeFile.contentPassed).utf8))
-        XCTAssertEqual(file.formatVersion, TestPlanCoding.selectionFormatVersion)
+        XCTAssertEqual(file.formatVersion, TestPlanCoding.formatVersion)
         XCTAssertEqual(file.since, since)
         XCTAssertEqual(file.sample, sample)
     }

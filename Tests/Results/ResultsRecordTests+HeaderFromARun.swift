@@ -211,7 +211,7 @@ extension ResultsRecordTests {
         let written = try line(header)
         XCTAssertTrue(
             written.contains(
-                #""testPlan":{"formatVersion":2,"path":"/project/muter-mappings.json","sha256":"abc","#
+                #""testPlan":{"formatVersion":4,"path":"/project/muter-mappings.json","sha256":"abc","#
                     + #""swiftMutatorVersion":"1.2.3"}"#
             ),
             written

@@ -24,8 +24,8 @@ extension LoggerTests {
             )
         )
 
-        let removed = "⚠️ A later `swift-mutator run` or `mutate-without-running` of this project removes that copy, "
-            + "and any fix in it."
+        let removed = "ℹ️ `swift-mutator run` leaves that copy alone. Making the plan again replaces it, but not a fix "
+            + "in a file with mutants, unless you add --discard-fixes."
         XCTAssertEqual(printer.linesPassed, [
             "💾 Mutation test plan created: /Users/a/My Project/muter-mappings.json (1 mutant in 1 file, operator "
                 + "SwapTernary)",

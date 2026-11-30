@@ -74,6 +74,9 @@ extension Run {
         /// values from its configuration, never from here.
         let keyFlags: KeyFlags
         let createTestPlan: Bool
+        /// `--discard-fixes`: `mutate-without-running` makes the plan again although the last plan's copy holds a fix
+        /// by hand, which goes with the copy (`CheckPlanCopyForFixes`).
+        let discardFixes: Bool
         /// The results file, or the log folder of one of its sessions, of the run that `--resume` continues.
         let resumeURL: URL?
         /// The results files, or the log folders of one of their sessions, of the earlier run whose results `--reuse`
@@ -154,6 +157,7 @@ extension Run {
             propertyTests: [String]? = nil,
             keyFlags: KeyFlags = KeyFlags(),
             createTestPlan: Bool = false,
+            discardFixes: Bool = false,
             resumeURL: URL? = nil,
             reuseURLs: [URL] = [],
             resumeIgnoring: [String] = [],
@@ -171,6 +175,7 @@ extension Run {
             self.verbose = verbose
             self.quiet = quiet
             self.createTestPlan = createTestPlan
+            self.discardFixes = discardFixes
             self.mutationOperatorsList = mutationOperatorsList
             self.operatorsAreNamed = operatorsAreNamed
             self.skipOperators = skipOperators
@@ -240,6 +245,7 @@ extension Run {
                 lhs.propertyTests == rhs.propertyTests &&
                 lhs.keyFlags == rhs.keyFlags &&
                 lhs.createTestPlan == rhs.createTestPlan &&
+                lhs.discardFixes == rhs.discardFixes &&
                 lhs.resumeURL == rhs.resumeURL &&
                 lhs.reuseURLs == rhs.reuseURLs &&
                 lhs.resumeIgnoring == rhs.resumeIgnoring &&

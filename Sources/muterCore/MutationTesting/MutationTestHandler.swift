@@ -209,6 +209,8 @@ private extension [MutationStep] {
             SelectChangedCode(),
             CreateMutatedProjectDirectoryURL(),
             LockMutatedProject(),
+            // Once the copy is locked, before it is removed.
+            CheckPlanCopyForFixes(),
             PreviousRunCleanUp(),
             CopyProjectToTempDirectory(),
             // Before anything is rewritten: the plan records the project's files as they are, for its runs to check.
@@ -261,6 +263,10 @@ private extension [MutationStep] {
 
         if options.shard == nil {
             copy.removeAll { $0 is SelectPlanShard }
+        }
+
+        if options.discardFixes {
+            copy.removeAll { $0 is CheckPlanCopyForFixes }
         }
 
         if options.mutant == nil {

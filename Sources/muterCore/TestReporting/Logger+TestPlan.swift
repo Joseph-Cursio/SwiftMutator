@@ -14,8 +14,8 @@ extension Logger {
         let projectFolder = created.projectFolder.map { "--project-folder \(Self.shellWord($0)) " } ?? ""
         print("▶️ Test it: swift-mutator run-without-mutating \(projectFolder)\(Self.shellWord(created.path))")
         print(
-            "⚠️ A later `swift-mutator run` or `mutate-without-running` of this project removes that copy, and any fix "
-                + "in it."
+            "ℹ️ `swift-mutator run` leaves that copy alone. Making the plan again replaces it, but not a fix in a file "
+                + "with mutants, unless you add --discard-fixes."
         )
     }
 

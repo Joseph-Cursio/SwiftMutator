@@ -15,6 +15,13 @@ struct MutateWithoutRunning: RunCommand {
     @OptionGroup var options: RunArguments
     @OptionGroup var copying: ProjectCopyArguments
 
+    // After the option groups, so it comes last in the help.
+    @Flag(
+        name: .customLong("discard-fixes"),
+        help: "Make the plan again although the last plan's copy holds a fix by hand, which is removed with the copy."
+    )
+    var discardFixes = false
+
     init() {
         // ArgumentParser sets the properties from the command line.
     }
@@ -40,7 +47,8 @@ struct MutateWithoutRunning: RunCommand {
             xcodebuild: options.xcodebuild,
             buildTimeout: options.buildTimeout,
             keyFlags: KeyFlags(from: [selection, options, copying]),
-            createTestPlan: true
+            createTestPlan: true,
+            discardFixes: discardFixes
         )
     }
 

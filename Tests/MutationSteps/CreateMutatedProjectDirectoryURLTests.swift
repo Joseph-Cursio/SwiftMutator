@@ -31,18 +31,20 @@ final class CreateMutatedProjectDirectoryURLTests: MuterTestCase {
         )
     }
 
-    func test_mutateWithoutRunning_andAWholeRun_keepTheMutatedCopy() throws {
+    // A test plan's copy is its own, so a whole run, in the `_mutated` copy, never removes a fix in it.
+    func test_mutateWithoutRunning_namesThePlansCopy_andAWholeRunTheMutatedCopy() throws {
         state.projectDirectoryURL = URL(fileURLWithPath: "/tmp/some/projectName")
+        let expected = [
+            (Run.Options.make(createTestPlan: true), "/tmp/some/projectName_plan.noindex"),
+            (.make(), "/tmp/some/projectName_mutated.noindex"),
+        ]
 
-        for options in [Run.Options.make(createTestPlan: true), .make()] {
+        for (options, copy) in expected {
             state.runOptions = options
 
             let result = try sut.run(with: state)
 
-            XCTAssertEqual(
-                result,
-                [.tempDirectoryUrlCreated(URL(fileURLWithPath: "/tmp/some/projectName_mutated.noindex"))]
-            )
+            XCTAssertEqual(result, [.tempDirectoryUrlCreated(URL(fileURLWithPath: copy))])
         }
     }
 }
