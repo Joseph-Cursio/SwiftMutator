@@ -100,8 +100,19 @@ enum MergeRefusal: Equatable, CustomStringConvertible {
             return "\(named(shard).capitalizedFirst)'s file recorded no project files, so nothing shows that the "
                 + "shards tested the same project."
 
-        case .testPlanRun, .testPlanChanged, .testPlanNotRecorded:
-            return "A run that tests a test plan has no shards to merge."
+        case let .testPlanRun(recordedUsedOne):
+            let (tested, other) = recordedUsedOne ? (shard, reference) : (reference, shard)
+            return "\(named(tested).capitalizedFirst) tested a test plan, and \(named(other)) didn't. The shards must "
+                + "all test one plan, with `swift-mutator run-without-mutating --shard`, or none."
+
+        case .testPlanChanged:
+            return "\(named(shard).capitalizedFirst) tested another test plan than \(named(reference)): their plans' "
+                + "SHA-256 differ. Test every shard of one plan, made once, or made again of the same sources, which "
+                + "gives the same bytes."
+
+        case .testPlanNotRecorded:
+            return "\(named(shard).capitalizedFirst)'s file tested a test plan with a SwiftMutator that recorded "
+                + "nothing to check it by, so nothing shows that the shards tested the same plan."
 
         // A merge compares no configuration's source (`ResumeCheck.compare(for: .merge)`), so it has no
         // `configurationWorkedOut`; as a resume would say it, should one come.

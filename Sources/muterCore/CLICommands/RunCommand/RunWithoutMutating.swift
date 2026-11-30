@@ -7,7 +7,9 @@ struct RunWithoutMutating: RunCommand {
         abstract: "Performs mutation testing using the test plan."
     )
 
-    // First, as in `run`'s help it comes before the other option groups.
+    // First, as in `run`'s help they come before the other option groups. A shard is taken of the plan's mutants, so
+    // every shard tests the same plan, whose copy is fixed by hand once.
+    @OptionGroup var sharding: ShardArguments
     @OptionGroup var lone: MutantArguments
     @OptionGroup var options: RunArguments
     @OptionGroup var testing: TestingArguments
@@ -43,6 +45,7 @@ struct RunWithoutMutating: RunCommand {
             skipUpdateCheck: options.skipUpdateCheck,
             configurationURL: options.configurationURL,
             projectFolder: options.projectFolder,
+            shard: sharding.chosenShard,
             reportFormat: reportOptions.reportFormat,
             reportURL: reportOptions.reportURL,
             reports: reportOptions.reportRequests,
@@ -74,8 +77,8 @@ struct RunWithoutMutating: RunCommand {
     }
 
     /// `--mutant` tests one of the plan's mutants on its own, which no stopped run of the plan can continue, and whose
-    /// survivors make no baseline file. A stopped run writes each report's partial report beside it, which no other
-    /// report may take.
+    /// survivors make no baseline file, nor do a shard's. A stopped run writes each report's partial report beside it,
+    /// which no other report may take.
     func validate() throws {
         if testPlanURL == nil {
             throw MuterError.literal(reason: "Please provide the path to the test plan json.")
@@ -84,9 +87,13 @@ struct RunWithoutMutating: RunCommand {
         if lone.mutant != nil, resuming.resume != nil {
             throw ValidationError("--mutant can't be given with --resume.")
         }
-        if lone.mutant != nil, reportOptions.writeBaseline != nil {
+        if lone.mutant != nil, sharding.splits {
+            throw ValidationError("--mutant can't be given with --shard.")
+        }
+        let limits: [(option: String, isGiven: Bool)] = [("--mutant", lone.mutant != nil), ("--shard", sharding.splits)]
+        if reportOptions.writeBaseline != nil, let limit = limits.first(where: \.isGiven) {
             throw ValidationError(
-                "--write-baseline can't be given with --mutant: a baseline file holds a whole run's survivors."
+                "--write-baseline can't be given with \(limit.option): a baseline file holds a whole run's survivors."
             )
         }
     }

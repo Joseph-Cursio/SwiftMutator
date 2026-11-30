@@ -72,7 +72,8 @@ applies the changes the step returns. The steps are in
 
 `mutate-without-running` runs steps 1 to 3 and 5 to 14, then `PruneLogFolders`, `ApplySchemata`,
 `CheckMutantSwitches` and `CreateMuterTestPlan`, which writes the test plan,
-`muter-mappings.json`. `run-without-mutating` reads that plan (`LoadMuterTestPlan`), checks the
+`muter-mappings.json`. `run-without-mutating` reads that plan (`LoadMuterTestPlan`), keeps its `--shard`'s
+mutants (`SelectPlanShard`), checks the
 project and the copy against it (`CheckTestPlanSources`, `CheckTestPlanCode`), then runs
 `PruneLogFolders` and `BuildForTesting` as `run` does, then `ProjectMappings`, which only reports the
 plan's mutants, then `PerformMutationTesting`. The full lists, and which options drop which step,

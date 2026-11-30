@@ -30,13 +30,7 @@ extension DiscoverMutationPoints {
     ) -> (kept: [UncoveredMutant], leftOut: [UnselectedMutant]) {
         let all = files.flatMap(\.uncovered).sorted { $0.key.comesBefore($1.key) }
         let selection = state.changeSelection.flatMap { $0.changedLines ? $0 : nil }
-        let isHeld = shard.map { shard in
-            let isFirstWithMutants = shard.mutantsPerShard.firstIndex { $0 > 0 } == shard.index - 1
-            return { (key: MutantKey) in
-                let index = Shard.index(ofPlace: key, among: shard.count)
-                return index == shard.index || isFirstWithMutants && shard.mutantsPerShard[index - 1] == 0
-            }
-        } ?? { _ in true }
+        let isHeld = { (key: MutantKey) in shard?.recordsUncoveredMutant(at: key) ?? true }
         var kept: [UncoveredMutant] = []
         var leftOut: [UnselectedMutant] = []
         for mutant in all {

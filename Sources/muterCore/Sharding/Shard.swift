@@ -25,6 +25,15 @@ struct ShardSelection: Codable, Equatable, Sendable {
         Shard(index: index, count: count)
     }
 
+    /// Whether this shard records the mutant of code no test ran at `key`: the one whose place it holds, so that merged
+    /// shards hold each once, or, as a shard that holds no mutant to test writes no results file, the first shard that
+    /// holds some, for a place of such a shard.
+    func recordsUncoveredMutant(at key: MutantKey) -> Bool {
+        let placesShard = Shard.index(ofPlace: key, among: count)
+        let isFirstWithMutants = mutantsPerShard.firstIndex { $0 > 0 } == index - 1
+        return placesShard == index || isFirstWithMutants && mutantsPerShard[placesShard - 1] == 0
+    }
+
     /// What a report of this shard's results alone covers: this shard, unless no other shard holds a mutant, when its
     /// results are the whole run's. The run's own report and `report` of its file both say so.
     var scopeAlone: ShardScope? {

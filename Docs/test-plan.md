@@ -201,6 +201,21 @@ The hashes are shortened here. The plan holds no date, host name, absolute path 
 - `--force-resume` works as it does for `run`. `--reuse` isn't offered for a plan.
 - `run` can't resume a run of a plan, and `run-without-mutating` can't resume a run without one. Nor can a run of a plan by an earlier SwiftMutator, which recorded neither the plan nor its copy, be resumed.
 
+## Testing a shard of the plan
+
+`run-without-mutating` with `--shard k/n` tests only the plan's mutants in shard k of n, so n runs, on as many machines, test each of them once between them:
+
+```
+swift-mutator run-without-mutating muter-mappings.json --shard 1/2
+```
+
+- A mutant's shard follows from where it is, by the rule `run --shard` splits a discovery's (see [Splitting a run across machines](../README.md#splitting-a-run-across-machines)). The plan and its copy hold every mutant, so the copy is fixed by hand once, and each shard builds all of its switches but tests only its own mutants.
+- Every shard must test the same plan: `report` merges the shards' results files only when their headers' `testPlan` has the same SHA-256, and their copies' files are the same, as for a run's shards (`--merge-ignoring` lets a file through). On several machines, copy the plan with its copy, or make the plan on each machine of the same sources, which gives the same bytes, and make the same fixes in each copy.
+- A plan made with `--sample` is split as a run's sample is: the shards split the sample.
+- The plan's mutants of code no test ran are recorded by the shard that a run's shard would record them in, so merged shards record each once.
+- A shard that holds none of the plan's mutants says so, writes no results file, and exits with 0, before the copy is locked. `report` merges the others without it.
+- A resume must give the same shard, as the Continue line does. `--shard` can't be given with `--mutant` or `--write-baseline`. `--shard 1/1` is the whole plan.
+
 ## Testing one mutant of the plan
 
 `run-without-mutating` with `--mutant` tests one of the plan's mutants on its own, as after a fix by hand meant to change its verdict:

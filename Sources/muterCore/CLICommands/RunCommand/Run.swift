@@ -13,23 +13,7 @@ struct Run: RunCommand {
     // After the files, as they narrow what discovery finds.
     @OptionGroup var changed: ChangedCodeArguments
 
-    @Option(
-        name: .customLong("shard"),
-        help: ArgumentHelp(
-            "Only test shard k of n, such as 1/2: n runs, on as many machines, test each mutant once between them. "
-                + "A mutant's shard follows from where it is. swift-mutator report merges their results files.",
-            valueName: "k/n"
-        ),
-        transform: { text in
-            guard let parsedShard = Shard(text) else {
-                throw ValidationError(
-                    "give two whole numbers k/n with 1 ≤ k ≤ n ≤ \(Shard.largestCount), such as 1/2."
-                )
-            }
-            return parsedShard
-        }
-    )
-    var shard: Shard?
+    @OptionGroup var sharding: ShardArguments
 
     @OptionGroup var sampling: SampleArguments
 
@@ -92,8 +76,7 @@ struct Run: RunCommand {
             exclude: selection.exclude,
             since: changed.since,
             changedLinesOnly: changed.changedLines,
-            // 1/1 is the whole run.
-            shard: shard?.count == 1 ? nil : shard,
+            shard: sharding.chosenShard,
             sample: sampling.chosenSample,
             reportFormat: reportOptions.reportFormat,
             reportURL: reportOptions.reportURL,
@@ -160,8 +143,7 @@ struct Run: RunCommand {
         guard reportOptions.writeBaseline != nil else { return }
         let limits: [(option: String, isGiven: Bool)] = [
             ("--mutant", lone.mutant != nil),
-            // 1/1 is the whole run.
-            ("--shard", (shard?.count ?? 1) > 1),
+            ("--shard", sharding.splits),
             ("--sample", sampling.sample != nil),
             ("--since", changed.since != nil),
             ("--files-to-mutate", !selection.filesToMutate.isEmpty),
@@ -181,8 +163,7 @@ struct Run: RunCommand {
             ("--files-to-mutate", !selection.filesToMutate.isEmpty),
             ("--exclude", !selection.exclude.isEmpty),
             ("--since", changed.since != nil),
-            // 1/1 is the whole run.
-            ("--shard", (shard?.count ?? 1) > 1),
+            ("--shard", sharding.splits),
             ("--sample", sampling.sample != nil),
             ("--resume", resuming.resume != nil),
             ("--reuse", !reuse.isEmpty),
@@ -195,7 +176,7 @@ struct Run: RunCommand {
     private func validateSample() throws {
         try sampling.validateSeed()
         guard sampling.sample != nil, sampling.seed == nil else { return }
-        if let shard, shard.count > 1 {
+        if sharding.splits {
             throw ValidationError("--sample with --shard needs --seed, so that every shard takes the same sample.")
         }
         if resuming.resume != nil {

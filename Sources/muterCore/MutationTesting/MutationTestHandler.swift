@@ -174,6 +174,8 @@ private extension [MutationStep] {
             // when it has a configuration, read or worked out.
             LoadConfiguration(),
             LoadMuterTestPlan(),
+            // It reads only the plan, so a shard with none of its mutants ends the run before anything else.
+            SelectPlanShard(),
             // Once the plan has given the operators, which its file must share.
             LoadBaselineFile(),
             // It reads only the plan. Before the checks, so they look only at that mutant's file.
@@ -255,6 +257,10 @@ private extension [MutationStep] {
 
         if options.since == nil {
             copy.removeAll { $0 is SelectChangedCode || $0 is ListChangedSources }
+        }
+
+        if options.shard == nil {
+            copy.removeAll { $0 is SelectPlanShard }
         }
 
         if options.mutant == nil {

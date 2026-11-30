@@ -1312,6 +1312,12 @@ muter-mappings.json` then tests it. See [The test plan](Docs/test-plan.md).
 - **Resuming.** A stopped run of a plan is continued by `run-without-mutating` with the same plan and
   `--resume`, as its summary's Continue line gives it (see
   [Resuming a run of the plan](Docs/test-plan.md#resuming-a-run-of-the-plan)).
+- **Shards.** `run-without-mutating muter-mappings.json --shard k/n` tests only the plan's mutants
+  in shard k of n, by the rule `run --shard` splits a discovery's, so every shard tests the same plan
+  and its copy, fixed by hand once. `report` merges their results files as a run's shards' (see
+  [Splitting a run across machines](#splitting-a-run-across-machines)), and refuses shards of
+  different plans: on several machines, copy the plan and its copy, or make the plan on each of
+  the same sources, which gives the same bytes, and make the same fixes.
 - **One mutant.** `run-without-mutating muter-mappings.json --mutant <mutant>` tests only that
   mutant of the plan, in the plan's copy as it is, and leaves the copy unchanged (see
   [Testing one mutant](#testing-one-mutant)).
@@ -2833,6 +2839,8 @@ swift-mutator run --shard 1/2
 - **It combines** with `--since`, `--changed-lines`, `--files-to-mutate`, `--operators` and
   `--skip-operators`, which
   choose the mutants that are split.
+- **Test plans.** `run-without-mutating --shard k/n` splits a test plan's mutants the same way, and
+  `report` merges the shards of one plan (see [Test plans](#test-plans)).
 - **Resuming.** The results file's header records the shard, and a resume must give the same one;
   the Continue line keeps it. `--reuse` keeps the earlier run's results for this shard's mutants,
   whichever shard, or whole run, that was.
@@ -4210,15 +4218,15 @@ and no other flag. As on `run`, `--since` can't be given with `--files-to-mutate
 
 Tests the test plan that `mutate-without-running` wrote, in the copy as it is now (see [Test
 plans](#test-plans)). Run it from the project's folder, or name that folder with `--project-folder`.
-It takes `run`'s `--mutant`, `-c`, `--project-folder`, `--skip-coverage`, `--skip-update-check`,
+It takes `run`'s `--shard`, `--mutant`, `-c`, `--project-folder`, `--skip-coverage`, `--skip-update-check`,
 `--verbose`, `--quiet`, `--build-timeout`, `--build-system`, `--keep-log-folders`, `--workers`,
 `--timeout`, `--stop-at-first-failure`, `--workers-share-build`, `--one-worker-simulator` and
 `--keep-all-logs`, each with its `--no-` form, `--suspect-test-file-percent`,
 `--suspect-test-minimum-files`, `--control-run-every`, `--suspect-kill-reruns`,
 `--property-test-filter`, `--property-survivor-reruns`, `--property-survivor-rerun-limit`, every
 report and check flag from `-f` to `--property-tests`, and `--resume`, `--resume-ignoring` and
-`--force-resume`, with the same limits. `--mutant` can't be given with `--resume` or
-`--write-baseline`. It builds the copy, so it also takes `--workspace`, `--project`, `--scheme` and
+`--force-resume`, with the same limits. `--mutant` can't be given with `--shard`, `--resume` or
+`--write-baseline`, nor `--shard` with `--write-baseline`. It builds the copy, so it also takes `--workspace`, `--project`, `--scheme` and
 `--destination`; nothing checks that they match those `mutate-without-running` had.
 
 | Flag | Meaning | Default |
