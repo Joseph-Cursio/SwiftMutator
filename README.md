@@ -205,7 +205,8 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   inside a larger git repository, ignore `*_mutated*` there, which covers the copy, the worker
   clones, the derived data folders and the files beside them, under their `.noindex` names too. If
   you use `run --mutant`, ignore `*_mutant*` as well: its folders, such as its copy,
-  `Foo_mutant.noindex`, don't match `*_mutated*`. A pattern that ends at `_mutated`, such as `*_mutated` or
+  `Foo_mutant.noindex`, don't match `*_mutated*`. If you use test plans, ignore `*_plan*` too, for a
+  plan's copy, `Foo_plan.noindex`, and its folders. A pattern that ends at `_mutated`, such as `*_mutated` or
   `Foo_mutated/`, no longer covers the copy, `Foo_mutated.noindex`: change it to `*_mutated*`.
   SwiftPM keys its cache of compiled package manifests on the whole environment, so runs no longer
   recompile every `Package.swift`, which saves about 6 s per mutant with 4 workers. A wrapper
@@ -293,7 +294,7 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   it on, the runs collect diagnostics as before.
 - **Spotlight skips the copies:** every folder SwiftMutator makes beside the project has a name
   that ends in `.noindex`: the copy, `<project>_mutated.noindex` (`<project>_mutant.noindex` for
-  `--mutant`), the worker clones, `<project>_mutated_worker<n>.noindex`, and the xcodebuild derived
+  `--mutant`, `<project>_plan.noindex` for a test plan), the worker clones, `<project>_mutated_worker<n>.noindex`, and the xcodebuild derived
   data folders, `<project>_mutated.DerivedData.noindex` and
   `<project>_mutated_worker<n>.DerivedData.noindex`. Spotlight skips such a folder, `.build` and
   all, while it would otherwise index each copy as the run builds and writes into it. It goes only
@@ -490,14 +491,18 @@ folder, name the project's with `--project-folder`, as `swift-mutator run --proj
 [Commands and flags](#commands-and-flags) for which paths are then whose.
 
 A run tests in a copy of the project beside it, `<project>_mutated.noindex`, so a project has one
-run at a time. `run`, `mutate-without-running` and `run-without-mutating` lock
-`<project>_mutated.lock` before they read, remove, copy or test anything there. One started while
+run at a time. `run` locks `<project>_mutated.lock`, and `mutate-without-running` and
+`run-without-mutating` their plan's copy's lock (below), before they read, remove, copy or test
+anything there. One started while
 another holds the lock is refused, naming the process that holds it and the folder it runs in
 when the lock file shows them, and leaves everything as it was. The lock has the name it had
 before the copy's name ended in `.noindex`, so an older SwiftMutator, running in
 `<project>_mutated`, and this one exclude each other too. This one names the older run's folder,
 `<project>_mutated`, but an older one it refuses names its own, not `<project>_mutated.noindex`.
-It exits with status 6: run the same command again once that run has ended. The lock goes when SwiftMutator exits, however it exits, so it never needs clearing; the
+It exits with status 6: run the same command again once that run has ended. A test plan has a copy
+of its own, `<project>_plan.noindex`, locked by `<project>_plan.lock`, as `run --mutant` has
+`<project>_mutant.noindex`, so a run of the project and a run of its plan don't exclude each other,
+and neither removes the other's copy. The lock goes when SwiftMutator exits, however it exits, so it never needs clearing; the
 file stays, made with the permissions your umask gives new files, so anyone who can remove the copy
 can lock it.
 
@@ -684,7 +689,8 @@ wrong either way: an argument for a check the build doesn't make changes nothing
   can't be tested as it is: one in a newer format, run in another folder than its project's that
   has a configuration, one whose mutated files changed in the project since it was made, or whose
   copy of the project isn't there (see [The test plan](Docs/test-plan.md#when-a-plan-is-refused)).
-  Nothing was tested. The message says what would let it through, such as `--plan-ignoring`. A
+  Nothing was tested. `mutate-without-running` exits with 7 too when it won't make the plan again
+  over a copy fixed by hand (see [Making the plan again](Docs/test-plan.md#making-the-plan-again)). The message says what would let it through, such as `--plan-ignoring`. A
   folder without `muter.conf.yml`, and no `--configuration`, stops on that first, with 255.
 - **8** when the baseline file, `--baseline`'s or `baseline`'s, is refused: there is none at the
   path, it can't be read, it holds a key SwiftMutator doesn't know or is of a newer format, or it
@@ -1290,10 +1296,13 @@ first, such as code the rewriting left unable to compile. `swift-mutator run-wit
 muter-mappings.json` then tests it. See [The test plan](Docs/test-plan.md).
 
 - **Choosing the mutants.** Like `run`, `mutate-without-running` takes `--files-to-mutate`,
-  `--exclude`, `--operators` and `--skip-operators`, and follows the `operators` and `skipOperators`
-  keys. The plan records the result, and so does the results file of a run that tests it, which then
-  looks at neither key. `--exclude` is the exception: the plan's mutants leave its files out, but
-  neither the plan nor the run that tests it records its entries.
+  `--exclude`, `--operators`, `--skip-operators`, `--since`, `--changed-lines`, `--sample` and
+  `--seed`, and follows the `operators` and `skipOperators` keys. The plan records the result, and
+  so does the results file of a run that tests it, which then looks at neither key, so its reports
+  say what changed, or give a sample's margin, as a run's do. `--exclude` is the exception: the
+  plan's mutants leave its files out, but neither the plan nor the run that tests it records its
+  entries. A plan chosen by `--since` or `--sample` is in format 3, which an older SwiftMutator
+  refuses rather than test as a whole run's mutants.
 - **Fixing the copy by hand.** The run tests the copy as it is, and says which files with mutants
   differ from what `mutate-without-running` wrote. Its results file records each file's SHA-256 as
   tested.
@@ -1311,12 +1320,21 @@ muter-mappings.json` then tests it. See [The test plan](Docs/test-plan.md).
 - **Resuming.** A stopped run of a plan is continued by `run-without-mutating` with the same plan and
   `--resume`, as its summary's Continue line gives it (see
   [Resuming a run of the plan](Docs/test-plan.md#resuming-a-run-of-the-plan)).
+- **Shards.** `run-without-mutating muter-mappings.json --shard k/n` tests only the plan's mutants
+  in shard k of n, by the rule `run --shard` splits a discovery's, so every shard tests the same plan
+  and its copy, fixed by hand once. `report` merges their results files as a run's shards' (see
+  [Splitting a run across machines](#splitting-a-run-across-machines)), and refuses shards of
+  different plans: on several machines, copy the plan and its copy, or make the plan on each of
+  the same sources, which gives the same bytes, and make the same fixes.
 - **One mutant.** `run-without-mutating muter-mappings.json --mutant <mutant>` tests only that
   mutant of the plan, in the plan's copy as it is, and leaves the copy unchanged (see
   [Testing one mutant](#testing-one-mutant)).
-- **A later run removes the copy.** A later `swift-mutator run` or `mutate-without-running` of the
-  project removes `<project>_mutated.noindex`, with any fix in it. `run --mutant` doesn't: it has a
-  copy of its own.
+- **A run leaves the copy alone.** The plan's copy is `<project>_plan.noindex`, and `swift-mutator
+  run` tests in a copy of its own, so it never removes a fix in the plan's. Making the plan again
+  replaces the copy, but refuses, with exit status 7, when a file with mutants in it differs from
+  what the plan recorded, as after a fix by hand; `--discard-fixes` lets it remove the fix (see
+  [Making the plan again](Docs/test-plan.md#making-the-plan-again)). A plan made by an earlier
+  SwiftMutator keeps its `<project>_mutated.noindex` copy, which a later `run` still removes.
 
 ## Testing one mutant
 
@@ -1367,7 +1385,7 @@ To run its tests with it on:
   to paste. An absolute path may be spelled through a link, as `/tmp` is `/private/tmp`.
 - **`run --mutant`** skips coverage, finds every mutant, and puts only that mutant's switch into a
   copy of its own, `<project>_mutant.noindex`, which it keeps for a look afterwards. A test plan's
-  `<project>_mutated.noindex`, and any fix in it, is left alone. `<project>_mutant.noindex` stays
+  copy, and any fix in it, is left alone. `<project>_mutant.noindex` stays
   until the next `run --mutant`.
 - **`run-without-mutating --mutant`** tests the plan's copy as it is, without rewriting it. The
   project is checked against the plan as for a whole run, but only a change to that mutant's file
@@ -2801,6 +2819,9 @@ swift-mutator run --since origin/main --changed-lines -o report.txt
   [Failing on new survivors](#failing-on-new-survivors)). A `--since` run compares only the mutants
   it tested: a survivor in a file it didn't choose is not tested, never fixed. `--write-baseline`
   can't be given with `--since`, as a baseline file holds a whole run's survivors.
+- **Test plans.** `mutate-without-running --since <ref>` writes a plan of only the mutants
+  `--since` and `--changed-lines` choose, and records what they chose, which the run that tests the
+  plan records in its results file (see [Test plans](#test-plans)).
 - **Measured** on SwiftProjectLint, with 4 workers
   ([Docs/since-2026-11.md](Docs/since-2026-11.md)): a four-file pull request took 2.7 min by
   whole files and 50 s by changed lines, against 27.3 min for the whole project, with every verdict
@@ -2838,6 +2859,8 @@ swift-mutator run --shard 1/2
 - **It combines** with `--since`, `--changed-lines`, `--files-to-mutate`, `--operators` and
   `--skip-operators`, which
   choose the mutants that are split.
+- **Test plans.** `run-without-mutating --shard k/n` splits a test plan's mutants the same way, and
+  `report` merges the shards of one plan (see [Test plans](#test-plans)).
 - **Resuming.** The results file's header records the shard, and a resume must give the same one;
   the Continue line keeps it. `--reuse` keeps the earlier run's results for this shard's mutants,
   whichever shard, or whole run, that was.
@@ -2896,8 +2919,29 @@ swift-mutator run --shard 1/2
     meant to run at once. If some shards are missing, it says which ones it covers. If the
     machines' coverage differed, so that their discoveries did, `report` says so: a mutant only
     some of them discovered may have no result.
-  - **Not yet:** a merged results file. `--reuse` takes one shard's file, which keeps the results
-    of that shard's mutants only.
+- **`--reuse` takes every shard's file.** Give `--reuse` once for each shard's results file, or log
+  folder, and the next run, a whole run or a shard of any split, starts from all of them as from a
+  whole run's file ([#287](https://github.com/Joseph-Cursio/SwiftMutator/issues/287)):
+
+  ```
+  swift-mutator run --reuse shard-1/results.jsonl --reuse shard-2/results.jsonl
+  ♻️ Reusing the results in shard-1/results.jsonl and shard-2/results.jsonl: all 22 results still hold, so nothing is left to test.
+  ```
+
+  - **What it refuses.** What `report` refuses of the files themselves: a file that isn't a shard's,
+    shards of different splits, a shard given twice, a header whose counts don't hold together, and
+    a mutant with a result in two files. Then each file is checked against this run as a reuse of it
+    alone is (see [Reusing an earlier run](#reusing-an-earlier-run)), and the first that can't be
+    reused is named. `--reuse-ignoring` and `--force-reuse` apply to every file. The files needn't
+    match each other's project files: a reuse judges each result by what changed since the session
+    that tested it.
+  - **Some shards' files** keep those shards' results, and the run says which shards they cover.
+    Every shard that holds a mutant counts as the whole run, so a shard with no mutant, which writes
+    no file, is never missing.
+  - **The new run's results file is the merged file.** It holds every result it kept, each with the
+    file and session that tested it (`reusedFrom`), and its header names every file it reused
+    (`reusedFrom` for the lowest shard's, `alsoReusedFrom` for the rest). `report` and a later
+    `--reuse` or `--resume` read it as any run's. No command merges shards' files without a run.
 - **In CI**, run the shards as a matrix, one job per shard, then merge them in a job after it.
   - Every shard needs the same binary: build SwiftMutator once, or install one release.
   - Each shard's results file is in `<project>_muter_logs/<run>/results.jsonl`, beside the
@@ -2909,6 +2953,7 @@ swift-mutator run --shard 1/2
     the shard jobs don't check the flags it is given. A shard does check the gate keys in
     `muter.conf.yml`, on its own part (see [Running in CI](#running-in-ci)). If none was written,
     as when every shard was empty, skip it: `report` given no file is a usage error, with status 64.
+  - A later run can start from every shard's file with `--reuse` given once for each, as above.
   - [Running in CI](#running-in-ci) has a GitHub Actions workflow, and says how to split it into
     shards.
 
@@ -2952,6 +2997,10 @@ symmetric margin, gave 5.0 points. Every one of the 200 verdicts was the whole r
   `--skip-operators`, which
   choose the mutants it is taken from, and with `--shard`, which splits the sample. A sampled split
   needs `--seed`, so that its shards share one sample, and `report` merges them.
+- **Test plans.** `mutate-without-running --sample N` writes a plan of only the sample's mutants,
+  so the copy holds fewer switches to fix by hand. The plan records the sample, and the run that
+  tests it records it in its results file, so its reports give the margin (see
+  [Test plans](#test-plans)).
 - **Resuming.** The results file's header records the sample, and a resume must take the same one,
   so it needs `--seed`; the Continue line gives it, chosen or not. `--reuse` keeps the earlier run's results for
   this sample's mutants, whatever sample, or whole run, that was. After a change, new mutants can
@@ -3619,6 +3668,7 @@ SwiftMutator copies the project is refused after the copy, so that message doesn
 |---|---|
 | A configuration key changed, by its flag too (`exclude` by `--exclude`, compared as a set), other than `mutationTestWorkers`, `workersShareBuild`, `stopAtFirstFailure`, `buildTimeout`, `oneWorkerSimulator`, `suspectTestFilePercent`, `suspectTestMinimumFiles`, `controlRunEvery`, `suspectKillReruns`, `keepAllLogs`, `keepLogFolders`, `keepSwiftLintPhases`, `failUnder`, `baseline`, `maxNewSurvivors`, `maxScoreDrop`, `maxDoubtfulKills`, `propertyTests`, `propertyTestFilter`, `propertySurvivorReruns`, `propertySurvivorRerunLimit` and `reports`; `operators` and `skipOperators` are compared by the operators they choose, in the next rows | Refused: start a new run |
 | `mutationTestTimeout` (or `--timeout`) is at least as long as every session's `timeoutSeconds` | Goes ahead, says so, and tests the timeouts under a shorter limit again |
+| The project's folder moved, as for a results file from another Mac or a CI runner, and only that changed a key's paths into it, such as an `executable` that is a script in the project | Goes ahead, and says so: `ℹ️ executable names the project's folder, which was /Users/runner/work/App and is /Users/me/App now: it is compared as moved with it.` A path outside the project, such as a toolchain in another user's home, is compared as it is |
 | The operators chosen, by `--operators`, `--skip-operators`, `operators` or `skipOperators`, `--files-to-mutate` or `--skip-coverage` changed | Refused: start a new run |
 | `--since`'s merge base or `--changed-lines` changed, or `--since` given in one session only | Refused: start a new run. `--reuse` doesn't compare them |
 | `--shard` changed, or given in one session only | Refused: start a new run. `--reuse` doesn't compare it |
@@ -3669,33 +3719,40 @@ they are a usage error, with status 64.
 `run --reuse` starts a new run from an earlier run's results, so a run after a small change tests
 only what the change can affect ([#71](https://github.com/Joseph-Cursio/SwiftMutator/issues/71)).
 It takes the earlier run's results file, or a log folder of any of its sessions, finished or not,
-and writes a results file of its own in its own log folder: the earlier file is only read.
+and writes a results file of its own in its own log folder: the earlier file is only read. Given more
+than once, it takes every shard's file of a split run (see
+[Splitting a run across machines](#splitting-a-run-across-machines)).
 
 ```
 swift-mutator run --skip-coverage -o report.txt --reuse '/…/Oct 31, 2026 at 7:08 PM/results.jsonl'
 ♻️ Reusing the results in /…/results.jsonl: 1816 results still hold, so 647 mutants are left to test (9 timeouts, 638 as test files changed).
-ℹ️ 1 test file changed, so every survivor is tested again, and every kill that no unchanged test still holds.
+ℹ️ 1 test file changed, so every survivor in a target it can reach is tested again, and every kill there that no unchanged test still holds.
 ```
 
 It checks the earlier run as a resume does (see [When a resume is refused](#when-a-resume-is-refused)),
 with `--force-reuse` for `--force-resume`, and a refused `--reuse` exits with status 5 as a refused
-resume does. Changed project files never refuse it. Instead they decide which results it keeps, for
-each result by what changed since the session that tested it:
+resume does. Once the run passes, before the project is copied, it says so, as the copy can take a
+while: `♻️ The results in /…/results.jsonl can be reused: which still hold is known once the project
+is copied.` Changed project files never refuse it. Instead they decide which results it keeps, for
+each result by what changed since the session that tested it, and in a SwiftPM package only by the
+changes that can reach its mutant's target (see **The package's targets** below):
 
 - **What it keeps.** A result that a resume would keep: same file, place, operator and change, and
   the file's SHA-256 unchanged. Then:
   - **A timeout** is always tested again: it may have been the load the earlier run was under.
   - **A changed file other than a test file**, such as another source file, `Package.resolved` or a
-    fixture, can change any mutant's result, so every result tested before the change is tested
-    again. SwiftMutator names the files, with the `--reuse-ignoring` flags that would let them
-    through.
-  - **Changed test files** test every survivor again, as a changed test can kill it. A kill is kept
+    fixture, can change any mutant's result it reaches, so every such result tested before the
+    change is tested again. SwiftMutator names the files, with the `--reuse-ignoring` flags that
+    would let them through.
+  - **Changed test files** test every survivor they reach again, as a changed test can kill it. A kill is kept
     if one of the tests that killed it still holds: its issue was recorded in a test file that is the
     same, unchanged, in both runs (Swift Testing names it, by its name alone, which must be the only
     file of that name), that file still declares the test, no changed test file names the test, and
     the file doesn't name the type of a changed test file, by its file's name up to any `+`, as
-    `ParsingTests+Helpers.swift` extends `ParsingTests`. A kill by XCTest
-    tests, whose lines name no file, is tested again.
+    `ParsingTests+Helpers.swift` extends `ParsingTests`. An XCTest test's line names its class and
+    method, not a file, so its file is the only test file that declares both (the class, or an
+    extension of it, and the method), and it holds by the same rules, and only if no changed test
+    file names its class, which may hold its `setUp`.
   - Anything else is kept.
 - **Test files** are the Swift files that import Testing or XCTest, in a folder named `Tests` or
   ending in `Tests`, such as `MyAppTests`, or outside them if their names end in `Tests.swift`. A
@@ -3705,6 +3762,22 @@ each result by what changed since the session that tested it:
   and no glob lets its removal through. A local package's own tests, outside the project, are left
   out: the project never builds them. In an Xcode project, adding or removing a test file changes
   `project.pbxproj`, which isn't a test file, so every result is tested again.
+- **The package's targets.** In a SwiftPM package, a change to a Swift file that a library,
+  executable or test target compiles reaches a mutant only if one test can run both: the mutant's
+  target depends on the changed file's, at any depth, or a test target of the package depends on
+  both. So after a change to one target, only the results of the targets tested with it are tested
+  again. SwiftMutator asks `swift package describe` for the targets, in the copy, and follows the
+  products of local packages in the project. Every result counts as reached by:
+  - a change to any other file: `Package.swift`, `Package.resolved`, a resource or fixture, a macro's
+    or a plugin's file, a file two targets compile, or a removed file, which no target lists any more;
+  - any change, for a mutant in a file no such target compiles alone;
+  - any change, in an Xcode project, or when describe fails.
+
+  An executable that no test target depends on is taken to be run by every test, as a process. One
+  that a test target depends on is taken to be reached only through that target, so a test in
+  another target that runs it as a process isn't seen. The lines say when the targets narrowed what
+  was tested again: `ℹ️ 1 project file other than tests changed since that run's results were
+  tested, but the package's targets show it can't change any of this run's results: …`.
 - **`--reuse-ignoring <glob>`** lets changes to files other than test files through, as
   `--resume-ignoring` does for a resume. It never lets a test file's change through.
 - **The baseline** runs whenever anything changed, even when every result is kept, so a changed test
@@ -3722,16 +3795,26 @@ each result by what changed since the session that tested it:
   or "yes, despite changes" for a result that `--reuse-ignoring`, `--force-reuse` or their resume
   counterparts let a change through for since it was tested; a waiver marks only the results tested
   before the change it let through. The JSON report gives each its
-  `reusedFrom`. The Xcode format doesn't mark them.
+  `reusedFrom`. The Xcode format adds ` (reused)`, or ` (reused, despite changes)`, to a reused
+  survivor's warning.
 - **Run a full run now and then**, for example weekly. A result can depend on code the rules above
-  can't see changed, such as a test helper whose type isn't named after its file, and the timeouts'
-  load differs from run to run.
+  can't see changed, such as a test helper whose type isn't named after its file, or an executable a
+  test runs as a process, and the timeouts' load differs from run to run.
 - **What it saved on SwiftProjectLint**, with 4 workers: with nothing changed, 4.2 min against
   27.3 min for a full run; after one test file changed, 19.0 min against 26.6 min, as it tests every
   survivor again. Every result it kept matched a full run's
-  ([Docs/reuse-2026-10.md](Docs/reuse-2026-10.md)).
-- **Same machine.** The configuration's `executable` and `arguments` are compared exactly, as for a
-  resume, so a results file from another Mac, with other paths, is refused.
+  ([Docs/reuse-2026-10.md](Docs/reuse-2026-10.md)). On the slow tier's 1,128 mutants, the package's
+  targets cut a reuse after a test change from 98.2 min to 77.8 min, keeping 891 results instead of
+  633, and kept 365 after a change to the CLI's source, where every result was tested again before
+  ([Docs/reuse-targets-2026-11.md](Docs/reuse-targets-2026-11.md)).
+- **Another machine's results.** A results file from another Mac or a CI runner can be reused. Paths
+  into the project in the configuration, such as an `executable` that is a script in it, are compared
+  as moved with the project, as for a resume (see
+  [When a resume is refused](#when-a-resume-is-refused)); a path outside it, such as a toolchain in
+  another user's home, still refuses. A SwiftMutator built at another path has another SHA-256, so it
+  needs `--force-reuse`. The logs are copied from the log folders the file's header names, or else
+  from folders of the same names beside the results file's own, where a copy of the whole
+  `_muter_logs` folder puts them.
 
 ## Running in CI
 
@@ -4176,7 +4259,7 @@ as it goes (see [Results file](#results-file)). Its exit status says how it ende
 | `--resume <results>` | Continue a stopped run from its results file or log folder ([Resuming a run](#resuming-a-run)) | None |
 | `--resume-ignoring <glob>` | With `--resume`, let changes to the files this matches through. Repeatable ([When a resume is refused](#when-a-resume-is-refused)) | None |
 | `--force-resume` | With `--resume`, let a changed SwiftMutator, toolchain or SDK through ([When a resume is refused](#when-a-resume-is-refused)) | Off |
-| `--reuse <results>` | Start a new run from an earlier run's results, testing only what may have changed ([Reusing an earlier run](#reusing-an-earlier-run)) | None |
+| `--reuse <results>` | Start a new run from an earlier run's results, testing only what may have changed ([Reusing an earlier run](#reusing-an-earlier-run)). Repeatable, for every shard's file of a split run ([Splitting a run across machines](#splitting-a-run-across-machines)) | None |
 | `--reuse-ignoring <glob>` | With `--reuse`, let changes to the files this matches through, never test files. Repeatable ([Reusing an earlier run](#reusing-an-earlier-run)) | None |
 | `--force-reuse` | With `--reuse`, let a changed SwiftMutator, toolchain or SDK through ([Reusing an earlier run](#reusing-an-earlier-run)) | Off |
 
@@ -4202,24 +4285,30 @@ as it does `maxNewSurvivors` and `maxScoreDrop`. For `report` they are a usage e
 
 Makes the copy and writes a test plan, `muter-mappings.json`, without testing anything (see
 [Test plans](#test-plans)). It takes `run`'s `--files-to-mutate`, `--exclude`, `--exclude-calls`,
-`--coverage-threshold`, `--operators`, `--skip-operators`, `-c`, `--project-folder`,
-`--skip-coverage`, `--skip-update-check`, `--verbose`, `--quiet`, `--build-timeout`,
-`--build-system`, `--workspace`, `--project`, `--scheme`, `--destination`, `--keep-log-folders`,
-`--keep-swiftlint-phases` and `--no-keep-swiftlint-phases`, and no other flag.
+`--coverage-threshold`, `--operators`, `--skip-operators`, `--since`, `--changed-lines`,
+`--sample`, `--seed`, `-c`, `--project-folder`, `--skip-coverage`, `--skip-update-check`,
+`--verbose`, `--quiet`, `--build-timeout`, `--build-system`, `--workspace`, `--project`, `--scheme`,
+`--destination`, `--keep-log-folders`, `--keep-swiftlint-phases` and `--no-keep-swiftlint-phases`,
+and no other of `run`'s flags. As on `run`, `--since` can't be given with `--files-to-mutate`,
+`--changed-lines` needs `--since`, and `--seed` needs `--sample`.
+
+| Flag | Meaning | Default |
+|---|---|---|
+| `--discard-fixes` | Make the plan again although the last plan's copy holds a fix by hand, which goes with the copy ([Making the plan again](Docs/test-plan.md#making-the-plan-again)) | Refuse, with exit status 7 |
 
 ### run-without-mutating
 
 Tests the test plan that `mutate-without-running` wrote, in the copy as it is now (see [Test
 plans](#test-plans)). Run it from the project's folder, or name that folder with `--project-folder`.
-It takes `run`'s `--mutant`, `-c`, `--project-folder`, `--skip-coverage`, `--skip-update-check`,
+It takes `run`'s `--shard`, `--mutant`, `-c`, `--project-folder`, `--skip-coverage`, `--skip-update-check`,
 `--verbose`, `--quiet`, `--build-timeout`, `--build-system`, `--keep-log-folders`, `--workers`,
 `--timeout`, `--stop-at-first-failure`, `--workers-share-build`, `--one-worker-simulator` and
 `--keep-all-logs`, each with its `--no-` form, `--suspect-test-file-percent`,
 `--suspect-test-minimum-files`, `--control-run-every`, `--suspect-kill-reruns`,
 `--property-test-filter`, `--property-survivor-reruns`, `--property-survivor-rerun-limit`, every
 report and check flag from `-f` to `--property-tests`, and `--resume`, `--resume-ignoring` and
-`--force-resume`, with the same limits. `--mutant` can't be given with `--resume` or
-`--write-baseline`. It builds the copy, so it also takes `--workspace`, `--project`, `--scheme` and
+`--force-resume`, with the same limits. `--mutant` can't be given with `--shard`, `--resume` or
+`--write-baseline`, nor `--shard` with `--write-baseline`. It builds the copy, so it also takes `--workspace`, `--project`, `--scheme` and
 `--destination`; nothing checks that they match those `mutate-without-running` had.
 
 | Flag | Meaning | Default |

@@ -106,6 +106,7 @@ extension ResumeSummary {
         isReuse: Bool = false,
         otherFilesChanged: [ProjectTree.FileChange] = [],
         testFilesChanged: Int = 0,
+        narrowedByTargets: Bool = false,
         selectionChange: String? = nil
     ) -> ResumeSummary {
         ResumeSummary(
@@ -124,6 +125,7 @@ extension ResumeSummary {
             notices: notices,
             otherFilesChanged: otherFilesChanged,
             testFilesChanged: testFilesChanged,
+            narrowedByTargets: narrowedByTargets,
             selectionChange: selectionChange
         )
     }

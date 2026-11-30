@@ -11,8 +11,12 @@ extension ResumeCheck.Current {
             testPlanSHA256: state.testPlan?.sha256,
             since: state.changeSelection,
             shard: state.runOptions.shard,
-            sample: state.runOptions.sample,
-            mutant: state.selectedMutant?.description
+            // A run of a test plan takes its sample from the plan, which `LoadMuterTestPlan` has read by then.
+            sample: state.runOptions.isUsingTestPlan
+                ? state.sampleSelection.map { Sample(size: $0.size, seed: $0.seed, seedIsChosen: false) }
+                : state.runOptions.sample,
+            mutant: state.selectedMutant?.description,
+            projectPath: state.projectDirectoryURL.path
         )
     }
 
@@ -29,7 +33,8 @@ extension ResumeCheck.Current {
             since: header.since,
             shard: header.shard?.shard,
             sample: header.sample.map { Sample(size: $0.size, seed: $0.seed, seedIsChosen: false) },
-            mutant: header.mutant
+            mutant: header.mutant,
+            projectPath: header.projectPath
         )
     }
 }

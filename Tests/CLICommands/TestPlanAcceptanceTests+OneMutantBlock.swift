@@ -29,6 +29,6 @@ extension TestPlanAcceptanceTests {
             printed
         )
         XCTAssertTrue(printed.contains("Verdict: killed by check() (1 failed test), in "), printed)
-        XCTAssertTrue(printed.contains("/project_mutated.noindex\nTo run its tests with it on:\n"), printed)
+        XCTAssertTrue(printed.contains("/project_plan.noindex\nTo run its tests with it on:\n"), printed)
     }
 }

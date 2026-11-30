@@ -250,11 +250,16 @@ final class SwiftCoverage: BuildSystemCoverage {
     }
 
     /// The package's test targets, each with its source files' paths in the target's folder, from `swift package
-    /// describe`, or nil if it can't say.
+    /// describe`, or nil if it can't say. The package is the one the test command names with `--package-path`, and
+    /// describe is given the test command's options that discovery gives it too.
     func testTargetSources(_ configuration: MuterConfiguration) async -> [String: [String]]? {
+        let arguments = configuration.testCommandArguments
+        // `--package-path` is an option of `swift package`, not of `describe`.
+        let packagePath = SwiftPackageSources.packagePath(in: arguments).map { ["--package-path", $0] } ?? []
         guard let described = await process().runCommand(
             url: configuration.testCommandExecutable,
-            arguments: ["package", "describe", "--type", "json"]
+            arguments: ["package"] + packagePath + SwiftPackageSources.forwardedOptions(in: arguments)
+                + ["describe", "--type", "json"]
         ),
             described.succeeded,
             let package = try? JSONDecoder().decode(PackageDescription.self, from: Data(described.output.utf8))

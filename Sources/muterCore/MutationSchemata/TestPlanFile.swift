@@ -12,7 +12,15 @@ enum TestPlanCoding {
     /// format 1's, but a SwiftMutator from before `.noindex` would lock `<project>_mutated.noindex.lock` for that copy,
     /// while this one locks `<project>_mutated.lock` (`MutatedProjectNames.lockFile(of:)`), and a run of this one could
     /// remove the copy while the older one tested in it. Such a SwiftMutator refuses format 2 before it locks anything.
-    static let formatVersion = 2
+    ///
+    /// Format 3 is format 2 with `since` and `sample`, for a plan that `--since` or `--sample` chose. A reader of
+    /// format 2 would ignore them, and test the plan as a whole run's mutants, so its reports would give the score as a
+    /// whole run's, and say nothing of the change or the sample.
+    ///
+    /// Format 4 is format 3 with a copy of its own, `<project>_plan.noindex`, which a run of the project never removes.
+    /// A SwiftMutator from before it would lock `<project>_plan.noindex.lock` for that copy, while this one locks
+    /// `<project>_plan.lock`, so it refuses format 4 before it locks anything, as for format 2.
+    static let formatVersion = 4
     /// The newest format this SwiftMutator reads. It refuses a plan in a newer one.
     static let newestFormatVersion = formatVersion
 
@@ -33,6 +41,8 @@ enum TestPlanCoding {
             projectCoverage: plan.projectCoverage == .null ? nil : plan.projectCoverage.percent,
             operators: (plan.scope?.operators ?? .allOperators).map(\.rawValue).sorted(),
             filesToMutate: plan.scope?.filesToMutate ?? [],
+            since: plan.scope?.since,
+            sample: plan.scope?.sample,
             sources: plan.sources,
             mutatedFiles: plan.mutatedFiles,
             linkedFiles: plan.linkedFiles,
@@ -71,7 +81,9 @@ enum TestPlanCoding {
             // an operator chose none of its mutants.
             scope: TestPlanScope(
                 operators: file.operators.compactMap(MutationOperator.Id.init(rawValue:)),
-                filesToMutate: file.filesToMutate
+                filesToMutate: file.filesToMutate,
+                since: file.since,
+                sample: file.sample
             ),
             mappings: file.mappings.map { $0.resolved(under: copy) },
             formatVersion: file.formatVersion,
@@ -105,9 +117,9 @@ struct LegacyTestPlanFile: Codable, Equatable {
     let mappings: [SchemataMutationMapping]
 }
 
-/// A test plan as it is written, in format 1 or 2, which have the same keys. Its paths are relative, so the project and
-/// its copy can move together: the copy's to the folder the plan was made in, and each mutant's to the copy. A path
-/// that isn't inside the folder it is relative to is kept absolute.
+/// A test plan as it is written, in format 1 to 4: 1 and 2 have the same keys, and 3 and 4 add `since` and `sample`.
+/// Its paths are relative, so the project and its copy can move together: the copy's to the folder the plan was made
+/// in, and each mutant's to the copy. A path that isn't inside the folder it is relative to is kept absolute.
 struct TestPlanFile: Codable, Equatable {
     let formatVersion: Int
     /// Recorded for people to read; never compared. Without the executable's SHA-256, so two builds of one version
@@ -121,6 +133,12 @@ struct TestPlanFile: Codable, Equatable {
     let operators: [String]
     /// The files the mutants were chosen from, `--files-to-mutate` as given; empty when it wasn't.
     let filesToMutate: [String]
+    /// What `--since` chose, as a results file's header records it, its files by their paths in the project. Left out
+    /// without it, and by a plan in format 1 or 2.
+    var since: ChangeSelection?
+    /// What `--sample` took, as a results file's header records it. Left out without it, and by a plan in format 1 or
+    /// 2.
+    var sample: SampleSelection?
     /// The project's own files as they were when the plan was made, before any was rewritten, which a run of the plan
     /// checks the project against (`CheckTestPlanSources`). Left out only by a plan made without them.
     let sources: ProjectTree?

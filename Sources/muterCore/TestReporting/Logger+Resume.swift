@@ -12,10 +12,20 @@ extension Logger {
         printChangesLetThrough(summary)
     }
 
+    /// "♻️ The results in … can be reused: …": said once a reuse passed its checks, before the project is copied, so
+    /// that a long copy isn't taken for a run that ignored `--reuse`. `resumePlanned` says what it keeps.
+    func reuseAccepted(_ paths: [String]) {
+        let files = paths.count == 1 ? "The results in" : "The results files"
+        progress(
+            "♻️ \(files) \(Self.listed(paths.map(\.bold))) can be reused: which still hold is known once the project "
+                + "is copied."
+        )
+    }
+
     /// "♻️ Resuming the run in …": how many results still hold, and how many mutants are left to test and why.
     private func printResumedResults(_ summary: ResumeSummary) {
         let resuming = summary.isReuse
-            ? "♻️ Reusing the results in \(summary.path.bold): "
+            ? "♻️ Reusing the results in \(Self.listed(([summary.path] + summary.otherPaths).map(\.bold))): "
             : "♻️ Resuming the run in \(summary.path.bold): "
         let reused = summary.reused == 1 ? "1 result still holds" : "\(summary.reused) results still hold"
         if summary.toTest == 0 {
@@ -68,13 +78,28 @@ extension Logger {
     /// (or `--reuse`'s flags) let through.
     private func printChangesLetThrough(_ summary: ResumeSummary) {
         if let otherFiles = Self.otherFilesChanged(summary) {
-            print("⚠️ \(otherFiles)")
+            if summary.narrowedByTargets, (summary.retestedBecause[.otherFileChanged] ?? 0) == 0 {
+                progress("ℹ️ \(otherFiles)")
+            } else {
+                print("⚠️ \(otherFiles)")
+            }
         } else if summary.testFilesChanged > 0 {
-            let files = summary.testFilesChanged == 1 ? "1 test file" : "\(summary.testFilesChanged) test files"
-            progress(
-                "ℹ️ \(files) changed, so every survivor is tested again, and every kill that no unchanged test "
-                    + "still holds."
-            )
+            let one = summary.testFilesChanged == 1
+            let files = one ? "1 test file" : "\(summary.testFilesChanged) test files"
+            let pronoun = one ? "it" : "they"
+            if !summary.narrowedByTargets {
+                progress(
+                    "ℹ️ \(files) changed, so every survivor is tested again, and every kill that no unchanged test "
+                        + "still holds."
+                )
+            } else if (summary.retestedBecause[.testsChanged] ?? 0) == 0 {
+                progress("ℹ️ \(files) changed, and every result \(pronoun) can change still holds.")
+            } else {
+                progress(
+                    "ℹ️ \(files) changed, so every survivor in a target \(pronoun) can reach is tested again, and "
+                        + "every kill there that no unchanged test still holds."
+                )
+            }
         }
         let force = summary.isReuse ? "--force-reuse" : "--force-resume"
         let ignoring = summary.isReuse ? "--reuse-ignoring" : "--resume-ignoring"
@@ -115,9 +140,18 @@ extension Logger {
         let flags = named.map { "--reuse-ignoring " + shellQuoted(ResumeRefusal.glob(matching: $0.path)) }
             .joined(separator: " ")
             + (others > 0 ? ", plus globs for the other \(others)" : "")
-        return "\(changes.count) project file\(one ? "" : "s") other than tests changed since that run's results were "
-            + "tested, so they are tested again: \(files). If \(one ? "it" : "they") can't change any test's result: "
-            + flags
+        let changed = "\(changes.count) project file\(one ? "" : "s") other than tests changed since that run's "
+            + "results were tested"
+        guard summary.narrowedByTargets else {
+            return changed + ", so they are tested again: \(files). If \(one ? "it" : "they") can't change any test's "
+                + "result: " + flags
+        }
+        guard (summary.retestedBecause[.otherFileChanged] ?? 0) > 0 else {
+            return changed + ", but the package's targets show \(one ? "it" : "they") can't change any of this run's "
+                + "results: \(files)."
+        }
+        return changed + ", so the results in the targets \(one ? "it" : "they") can reach are tested again: \(files). "
+            + "If \(one ? "it" : "they") can't change any test's result: " + flags
     }
 
     /// "412 earlier results no longer count, as this session doesn't discover their mutants: coverage couldn't be

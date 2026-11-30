@@ -1,0 +1,12 @@
+Test session results, code coverage, and logs:
+	/DerivedData/Logs/Test/Test-ParProbe-Package.xcresult
+
+Testing started
+Test suite 'ATests' started on 'My Mac - xctest (52157)'
+Test case 'ATests.test_a()' passed on 'My Mac - xctest (52157)' (0.001 seconds)
+Test suite 'CTests' started on 'My Mac - xctest (52158)'
+Test case 'CTests.test_c()' passed on 'My Mac - xctest (52158)' (0.001 seconds)
+Test case 'CTests.test_m_crash()' passed on 'My Mac - xctest (52158)' (0.000 seconds)
+Test case 'CTests.test_z_after()' passed on 'My Mac - xctest (52158)' (0.000 seconds)
+Test case 'ATests.test_fails()' failed on 'My Mac - xctest (52157)' (0.321 seconds)
+Test case 'sWorks()' failed on 'My Mac - xctest (52159)' (0.000 seconds)

@@ -7,12 +7,16 @@ struct EmptyShard: Error, Equatable, CustomStringConvertible {
     let mutantsInAllShards: Int
     /// The `--sample` the shards split, when there is one that left some mutants out.
     var sample: SampleSelection?
+    /// Whether the shards split a test plan's mutants (`SelectPlanShard`), which are tested, not mutated.
+    var ofTestPlan = false
 
     var description: String {
-        let among = sample.map { "in the sample, of the \($0.mutantsSampledFrom) discovered" } ?? "discovered"
+        let found = ofTestPlan ? "in the test plan" : "discovered"
+        let among = sample.map { "in the sample, of the \($0.mutantsSampledFrom) discovered" } ?? found
         let holds = mutantsInAllShards == 1
             ? "doesn't hold the only mutant \(among)"
             : "holds none of the \(mutantsInAllShards) mutants \(among)"
-        return "ℹ️ Shard \(shard.index) of \(shard.count) \(holds), so there is nothing to mutate."
+        let nothing = ofTestPlan ? "nothing to test" : "nothing to mutate"
+        return "ℹ️ Shard \(shard.index) of \(shard.count) \(holds), so there is \(nothing)."
     }
 }

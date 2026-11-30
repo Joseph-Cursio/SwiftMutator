@@ -11,7 +11,7 @@ struct ResultsHeader: Codable, Equatable {
     /// session whose `mutant` lines may have no `log`.
     let formatVersion: Int
     /// 1 for a run's first session; each resumed session adds the next to the same file.
-    let session: Int
+    var session: Int
     /// When mutation testing started, which the session's test duration is measured from.
     let startedAt: Date
     let provenance: Provenance
@@ -83,6 +83,9 @@ struct ResultsHeader: Codable, Equatable {
     /// Only in a session that reuses an earlier run's results (`--reuse`): that run's results file. The results it
     /// kept follow the header, each with its `reusedFrom`.
     var reusedFrom: String?
+    /// Only in a session that reuses several shards' results files (`--reuse` given more than once): the files after
+    /// `reusedFrom`, which is the lowest shard's, by their shards' indices.
+    var alsoReusedFrom: [String]?
     /// Only in a session run with `--since`: the files, and with `--changed-lines` the lines, it chose.
     var since: ChangeSelection?
     /// Only in a session run with `--shard`: which shard it tested, and what discovery found in every shard.

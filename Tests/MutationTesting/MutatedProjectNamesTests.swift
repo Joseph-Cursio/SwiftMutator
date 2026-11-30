@@ -3,8 +3,9 @@ import XCTest
 
 final class MutatedProjectNamesTests: XCTestCase {
     private let project = URL(fileURLWithPath: "/code/x")
-    private var copy: URL { MutatedProjectNames.copy(of: project, forOneMutant: false) }
-    private var oneMutantCopy: URL { MutatedProjectNames.copy(of: project, forOneMutant: true) }
+    private var copy: URL { MutatedProjectNames.copy(of: project, kind: .run) }
+    private var oneMutantCopy: URL { MutatedProjectNames.copy(of: project, kind: .oneMutant) }
+    private var planCopy: URL { MutatedProjectNames.copy(of: project, kind: .testPlan) }
 
     // Spotlight skips a folder whose own name ends in `.noindex`, and only by that name: it would index
     // `x_mutated.noindex_worker1`, or `x_mutated.noindex.DerivedData`. Each name still starts with the copy's, so the
@@ -48,8 +49,8 @@ final class MutatedProjectNamesTests: XCTestCase {
         let patterns = try NSRegularExpression(pattern: "`(\\*[^`*]+\\*)`")
             .matches(in: advice, range: NSRange(advice.startIndex..., in: advice))
             .compactMap { Range($0.range(at: 1), in: advice).map { String(advice[$0]) } }
-        XCTAssertEqual(Set(patterns), ["*_mutated*", "*_mutant*"], advice)
-        let names = [copy, oneMutantCopy].flatMap { copy in
+        XCTAssertEqual(Set(patterns), ["*_mutated*", "*_mutant*", "*_plan*"], advice)
+        let names = [copy, oneMutantCopy, planCopy].flatMap { copy in
             [
                 copy,
                 MutatedProjectNames.clone(2, of: copy),
@@ -64,6 +65,19 @@ final class MutatedProjectNamesTests: XCTestCase {
             XCTAssertTrue(patterns.contains { fnmatch($0, name, 0) == 0 }, "\(name) matches none of \(patterns)")
         }
         XCTAssertNotEqual(fnmatch("*_mutated*", oneMutantCopy.lastPathComponent, 0), 0)
+        XCTAssertNotEqual(fnmatch("*_mutated*", planCopy.lastPathComponent, 0), 0)
+    }
+
+    // A test plan's copy has its own stem, so its lock, clones and leftovers are its own: a run of the project, whose
+    // stem is `_mutated`, never removes it, nor it the run's.
+    func test_aPlansCopy_hasItsOwnStemLockAndClones_andIsntARunsLeftover() {
+        XCTAssertEqual(planCopy.path, "/code/x_plan.noindex")
+        XCTAssertEqual(MutatedProjectNames.stem(of: planCopy), "x_plan")
+        XCTAssertEqual(MutatedProjectNames.lockFile(of: planCopy), "/code/x_plan.lock")
+        XCTAssertEqual(MutatedProjectNames.clone(1, of: planCopy).path, "/code/x_plan_worker1.noindex")
+        XCTAssertFalse(MutatedProjectNames.isLeftover("x_plan.noindex", of: MutatedProjectNames.stem(of: copy)))
+        XCTAssertFalse(MutatedProjectNames.isLeftover("x_mutated.noindex", of: "x_plan"))
+        XCTAssertTrue(MutatedProjectNames.isLeftover("x_plan_worker2.noindex", of: "x_plan"))
     }
 
     func test_aFoldersStem_isItsNameWithoutNoindex_whenItIsACopyOrAClone() {

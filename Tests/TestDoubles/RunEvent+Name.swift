@@ -11,6 +11,7 @@ extension RunEvent {
         case configurationWorkedOut
         case changesSelected
         case logFoldersPruned
+        case reuseAccepted
         case projectCopyStarted
         case projectCopySkippedVanishedFiles
         case projectCopyFinished
@@ -97,6 +98,7 @@ extension RunEvent {
         case .configurationWorkedOut: .configurationWorkedOut
         case .changesSelected: .changesSelected
         case .logFoldersPruned: .logFoldersPruned
+        case .reuseAccepted: .reuseAccepted
         case .projectCopyStarted: .projectCopyStarted
         case .projectCopySkippedVanishedFiles: .projectCopySkippedVanishedFiles
         case .projectCopyFinished: .projectCopyFinished
@@ -194,6 +196,7 @@ extension RunEvent {
         case .configurationWorkedOut: self
         case let .changesSelected(selection): selection
         case let .logFoldersPruned(pruning): pruning
+        case let .reuseAccepted(paths): paths
         case let .projectCopySkippedVanishedFiles(paths): paths
         case let .projectCopyFinished(destinationPath): destinationPath
         case let .codeOutsideTheProjectBuilt(paths): paths

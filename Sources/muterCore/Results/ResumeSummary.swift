@@ -7,10 +7,14 @@ struct ResumeSummary: Equatable {
         var since: ChangeSelection?
         var shard: Shard?
         var sample: Sample?
+        /// Only for a reuse of several shards' files, of the earlier run: the shards after `shard`, of one split.
+        var alsoShards: [Shard] = []
     }
 
     /// The results file.
     let path: String
+    /// For a reuse of several shards' files, the files after `path`.
+    var otherPaths: [String] = []
     /// Whether the run reuses the file's results in a file of its own (`--reuse`), rather than resuming its run.
     var isReuse = false
     /// How many recorded results still hold, and are kept rather than tested again.
@@ -47,6 +51,9 @@ struct ResumeSummary: Equatable {
     var otherFilesChanged: [ProjectTree.FileChange] = []
     /// How many test files a reuse found changed, added or removed.
     var testFilesChanged = 0
+    /// Whether a reuse judged each result only by the changes the SwiftPM package's targets show can change it
+    /// (`TargetGraph`), so the changed files make it test only some results again.
+    var narrowedByTargets = false
     /// Only in a reuse whose `--since` choice, `--shard` or `--sample` differs from the earlier run's: why the two
     /// discover other mutants, which is then said in place of a warning that they do.
     var selectionChange: String?

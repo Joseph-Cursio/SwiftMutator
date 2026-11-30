@@ -6,7 +6,8 @@ import XCTest
 /// How a test plan is written and read: a file people read, diff and commit, whose bytes depend only on its mutants
 /// and on the name of the project's folder.
 final class TestPlanCodingTests: XCTestCase {
-    private let project = URL(fileURLWithPath: "/path/to/project")
+    // swiftlint:disable:next test_case_accessibility - tests in its other files use it
+    let project = URL(fileURLWithPath: "/path/to/project")
     private let copy = "/path/to/project_mutated"
     private let planPath = "/path/to/project/muter-mappings.json"
 
@@ -62,7 +63,7 @@ final class TestPlanCodingTests: XCTestCase {
         let text = try TestPlanCoding.encode(plan(), under: project)
 
         XCTAssertTrue(text.hasPrefix("{\n  \"filesToMutate\" : ["), text)
-        XCTAssertTrue(text.contains("\n  \"formatVersion\" : 2,\n  \"linkedFiles\" : {"), text)
+        XCTAssertTrue(text.contains("\n  \"formatVersion\" : 4,\n  \"linkedFiles\" : {"), text)
         XCTAssertTrue(text.hasSuffix("}\n"))
         XCTAssertFalse(text.hasSuffix("\n\n"))
     }
@@ -188,7 +189,7 @@ final class TestPlanCodingTests: XCTestCase {
     // it was: its lock is `project_mutated.lock`, the file the SwiftMutator that made it locks.
     func test_aPlanInFormat1_readsAsItDid() throws {
         let text = try TestPlanCoding.encode(plan(), under: project)
-            .replacingOccurrences(of: "\"formatVersion\" : 2,", with: "\"formatVersion\" : 1,")
+            .replacingOccurrences(of: "\"formatVersion\" : 4,", with: "\"formatVersion\" : 1,")
 
         let read = try read(text)
 
@@ -226,16 +227,16 @@ final class TestPlanCodingTests: XCTestCase {
 
     func test_aNewerFormat_isRefused_andExitsWith7() throws {
         let text = """
-        {"formatVersion": 3, "somethingNew": true}
+        {"formatVersion": 5, "somethingNew": true}
         """
 
         XCTAssertThrowsError(try read(text)) { error in
             let refused = error as? TestPlanRefused
-            XCTAssertEqual(refused, TestPlanRefused(path: planPath, reason: .newerFormat(found: 3)))
+            XCTAssertEqual(refused, TestPlanRefused(path: planPath, reason: .newerFormat(found: 5)))
             XCTAssertEqual(ExitCode.exitStatus(afterRunFailedWith: error), .testPlanRefused)
             XCTAssertEqual(
                 "\(error)",
-                "SwiftMutator won't test the plan '\(planPath)': it is in test plan format 3, which only a newer "
+                "SwiftMutator won't test the plan '\(planPath)': it is in test plan format 5, which only a newer "
                     + "SwiftMutator can read. Test it with the SwiftMutator that made it, or make it again with "
                     + "`swift-mutator mutate-without-running`. Nothing was tested."
             )
@@ -253,7 +254,8 @@ final class TestPlanCodingTests: XCTestCase {
         )
     }
 
-    private func read(_ text: String) throws -> MuterTestPlan {
+    // swiftlint:disable:next test_case_accessibility - tests in its other files use it
+    func read(_ text: String) throws -> MuterTestPlan {
         try TestPlanCoding.read(Data(text.utf8), path: planPath, under: project)
     }
 

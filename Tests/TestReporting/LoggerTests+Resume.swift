@@ -13,6 +13,19 @@ extension LoggerTests {
         ])
     }
 
+    // Before the copy, which can take minutes: the reuse was accepted, and what it keeps comes later (#285).
+    func test_reuseAccepted_namesTheFiles_andSaysWhatHoldsComesAfterTheCopy() {
+        sut.reuseAccepted(["/logs/results.jsonl"])
+        sut.reuseAccepted(["/a/results.jsonl", "/b/results.jsonl"])
+
+        XCTAssertEqual(printer.linesPassed, [
+            "♻️ The results in \("/logs/results.jsonl".bold) can be reused: which still hold is known once the "
+                + "project is copied.",
+            "♻️ The results files \("/a/results.jsonl".bold) and \("/b/results.jsonl".bold) can be reused: which "
+                + "still hold is known once the project is copied.",
+        ])
+    }
+
     // The progress bar counts the mutants left to test, not every one discovery found. Each reason a mutant is tested
     // again is counted, in the plan's order, and only when it has any.
     func test_resumePlanned_saysWhatIsReusedAndRetested_andSetsTheProgressTotal() throws {
@@ -135,5 +148,41 @@ extension LoggerTests {
                 + "holds.",
         ])
         XCTAssertEqual(sut.numberOfMutationPoints, 2)
+    }
+
+    // With the package's targets, the changed files test again only the results they can reach, which the lines say,
+    // and a change that reaches none is only noted (#285).
+    func test_reusePlanned_narrowedByTargets_saysOnlyWhatTheChangesCanReachIsTestedAgain() {
+        let changed: [ProjectTree.FileChange] = [.init(path: "Sources/App/View.swift", kind: .changed)]
+        let planned = { (retested: [ResumePlan.Reason: Int], others: [ProjectTree.FileChange], tests: Int) in
+            let toTest = retested.values.reduce(0, +)
+            self.sut.resumePlanned(
+                .make(
+                    reused: 4 - toTest,
+                    toTest: toTest,
+                    retestedBecause: retested,
+                    isReuse: true,
+                    otherFilesChanged: others,
+                    testFilesChanged: tests,
+                    narrowedByTargets: true
+                )
+            )
+        }
+
+        planned([.otherFileChanged: 1], changed, 0)
+        planned([:], changed, 0)
+        planned([.testsChanged: 1], [], 2)
+        planned([:], [], 1)
+
+        XCTAssertEqual(Array(printer.linesPassed.filter { !$0.hasPrefix("♻️") }), [
+            "⚠️ 1 project file other than tests changed since that run's results were tested, so the results in the "
+                + "targets it can reach are tested again: Sources/App/View.swift (changed). If it can't change any "
+                + "test's result: --reuse-ignoring 'Sources/App/View.swift'",
+            "ℹ️ 1 project file other than tests changed since that run's results were tested, but the package's "
+                + "targets show it can't change any of this run's results: Sources/App/View.swift (changed).",
+            "ℹ️ 2 test files changed, so every survivor in a target they can reach is tested again, and every kill "
+                + "there that no unchanged test still holds.",
+            "ℹ️ 1 test file changed, and every result it can change still holds.",
+        ])
     }
 }

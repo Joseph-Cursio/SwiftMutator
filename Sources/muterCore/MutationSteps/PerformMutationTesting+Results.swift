@@ -75,20 +75,30 @@ extension PerformMutationTesting {
     }
 
     /// Copies each of the `reused` results' kept logs from the folder of the session that recorded it in `resume`'s
-    /// file into `loggingDirectory`, under the same name, which its new line names. A result whose recorded or new line
+    /// file into `loggingDirectory`, under the same name, which its new line names. A folder that isn't where its
+    /// header says, as for a results file from another Mac or a CI runner, is looked for by its name beside the
+    /// results files' own folders, where a copy of the whole log folder puts it. A result whose recorded or new line
     /// names no log copies none, and a log that isn't there any more, or can't be copied, is left out: the result
     /// doesn't depend on it.
     private func copyLogs(of reused: [MutantResult], from resume: ResumeState, into loggingDirectory: String) {
         let folders = Dictionary(
             resume.recorded.headers.map { ($0.session, $0.logDirectory) }
         ) { _, last in last }
+        let logFolders = Set(
+            ([resume.path] + resume.files.map(\.path)).map(\.deletingLastPathComponent.deletingLastPathComponent)
+        ).sorted()
         for result in reused {
             guard let recorded = resume.recorded.latest[result.key], let folder = folders[recorded.session],
                   let name = recorded.log, let destinationName = result.log
             else { continue }
-            let source = folder.appendingPathComponent(name)
+            let moved = logFolders.map { logFolder in
+                logFolder.appendingPathComponent(folder.lastPathComponent).appendingPathComponent(name)
+            }
             let destination = loggingDirectory.appendingPathComponent(destinationName)
-            try? fileManager.copyItem(atPath: source, toPath: destination)
+            for source in [folder.appendingPathComponent(name)] + moved
+                where (try? fileManager.copyItem(atPath: source, toPath: destination)) != nil {
+                break
+            }
         }
     }
 

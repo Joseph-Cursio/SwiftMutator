@@ -9,7 +9,7 @@ import XCTest
 /// folder.
 final class TestPlanAcceptanceTests: XCTestCase {
     /// The project, and the processes a test starts on it.
-    private let harness = TestPlanHarness()
+    let harness = TestPlanHarness() // swiftlint:disable:this test_case_accessibility - tests in its other files use it
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -135,7 +135,7 @@ final class TestPlanAcceptanceTests: XCTestCase {
         XCTAssertTrue(
             refused.output.contains(
                 // Named by its path from the folder the command ran in, which may differ by a symbolic link.
-                "/project_mutated.noindex, changed since the run's last session"
+                "/project_plan.noindex, changed since the run's last session"
             ),
             refused.output
         )

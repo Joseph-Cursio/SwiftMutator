@@ -168,6 +168,32 @@ final class PerformMutationTestingReuseTests: MuterTestCase {
         )
     }
 
+    // A results file from a CI runner names its log folder by the runner's path. A copy of the whole log folder puts it
+    // beside the results file's, by the same name, where its logs are copied from (#285).
+    func test_aReuseOfAnotherMachinesFile_copiesTheLogsFromBesideTheResultsFile() async throws {
+        var lines = recorded
+        lines[0] = ResultsHeader.make(
+            projectPath: "/Users/runner/work/project",
+            mutantsDiscovered: 5,
+            mutantsToTest: 5,
+            project: tree,
+            logDirectory: "/Users/runner/work/project_muter_logs/earlier"
+        )
+        try reuse(lines)
+        let log = "RelationalOperatorReplacement @ Sum.swift-7-5.log"
+        fileManager.missingCopySources = ["/Users/runner/work/project_muter_logs/earlier/\(log)"]
+        ioDelegate.testSuiteOutcomes = [.passed, .failed, .passed]
+
+        _ = try await sut.run(with: state)
+
+        let copied = fileManager.copyPaths.filter { $0.source.hasSuffix(log) }
+        XCTAssertEqual(copied.map(\.source), [
+            "/Users/runner/work/project_muter_logs/earlier/\(log)",
+            "/project_muter_logs/earlier/\(log)",
+        ])
+        XCTAssertEqual(Set(copied.map(\.dest)), ["/project_muter_logs/now/\(log)"])
+    }
+
     // With `keepAllLogs`, every kept result's log is copied, the kill's too.
     func test_aReuseKeepingAllLogs_copiesEveryKeptResultsLog() async throws {
         state.muterConfiguration = keepingAllLogs

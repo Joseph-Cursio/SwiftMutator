@@ -20,7 +20,7 @@ if [ -z "${SLOW_TIER_AWAKE:-}" ]; then SLOW_TIER_AWAKE=1 exec caffeinate -i -s "
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO_ROOT=$(cd "$HERE/../.." && pwd)
-ALL_SCENARIOS="full release no-stop reuse-nochange reuse-testchange reuse-sourcechange stop-resume since"
+ALL_SCENARIOS="full release no-stop reuse-nochange reuse-testchange reuse-sourcechange stop-resume since shard"
 SCENARIOS=$ALL_SCENARIOS
 MODE=check
 REFERENCE_RUNS=0
@@ -327,8 +327,17 @@ scenario_reuse_nochange() {
   check reuse-nochange-kept expect-reuse "$FULL" "$RESULTS"
 }
 
+# Sets TARGETS_OPTION to the checks' option naming the package's targets, as `swift package describe` gives them,
+# which narrow what a change can reach (#285); an xcodebuild target's reuse isn't narrowed, so it gets none.
+describe_targets() {
+  TARGETS_OPTION=()
+  [ "$BUILD_SYSTEM" = swift ] || return 0
+  [ -f "$WORK/targets.json" ] || verdicts describe "$CLONE" --out "$WORK/targets.json" || die "can't describe $CLONE"
+  TARGETS_OPTION=(--targets "$WORK/targets.json")
+}
+
 # The suites of a test file whose tests alone killed some mutants are disabled: those kills must be tested again, and
-# become what a full run of the edited tree finds; other files' kills are kept.
+# become what a full run of the edited tree finds; other files' kills are kept, and the survivors out of its reach.
 scenario_reuse_testchange() {
   full_results
   python3 -I - "$CLONE/$TEST_CHANGE_FILE" "$TEST_CHANGE_EDIT" <<'EOF' || die "can't disable $TEST_CHANGE_FILE's tests"
@@ -356,13 +365,15 @@ EOF
   local ok=1
   RESULTS=$reuse STATUS=$reuse_status need_results reuse-testchange || ok=0
   RESULTS=$fresh STATUS=$fresh_status need_results full-testchange || ok=0
+  describe_targets
   [ "$ok" = 1 ] && check reuse-testchange expect-test-change "$FULL" "$reuse" "$fresh" --test-file "$TEST_CHANGE_FILE" \
-    --console "$WORK/logs/reuse-testchange.console" $([ "$TEST_CHANGE_EDIT" = xctest ] && echo --kills-never-hold) \
-    ${ALLOW[@]+"${ALLOW[@]}"}
+    --console "$WORK/logs/reuse-testchange.console" $([ "$TEST_CHANGE_EDIT" = xctest ] && echo --xctest "$CLONE") \
+    ${TARGETS_OPTION[@]+"${TARGETS_OPTION[@]}"} ${ALLOW[@]+"${ALLOW[@]}"}
 }
 
-# A comment at the end of a source file with no mutants, which no test reads: a plain reuse plans to test everything
-# again; with --reuse-ignoring it keeps what a reuse with nothing changed keeps.
+# A comment at the end of a source file with no mutants, which no test reads: a plain reuse plans to test again what
+# the change can reach by the package's targets, and every result without them; with --reuse-ignoring it keeps what a
+# reuse with nothing changed keeps.
 scenario_reuse_sourcechange() {
   full_results
   printf '\n// The slow acceptance tier changed this file.\n' >> "$CLONE/$SOURCE_CHANGE_FILE"
@@ -370,8 +381,10 @@ scenario_reuse_sourcechange() {
   local plain=$RESULTS plain_status=$STATUS
   run reuse-sourcechange-ignoring "$WORK/conf/full.yml" --reuse "$FULL" --reuse-ignoring "$SOURCE_CHANGE_FILE"
   restore
+  describe_targets
   RESULTS=$plain STATUS=$plain_status need_results reuse-sourcechange \
-    && check reuse-sourcechange expect-none-reused "$plain"
+    && check reuse-sourcechange expect-narrowed "$FULL" "$plain" --changed-path "$SOURCE_CHANGE_FILE" \
+      ${TARGETS_OPTION[@]+"${TARGETS_OPTION[@]}"}
   need_results reuse-sourcechange-ignoring || return
   check reuse-sourcechange-ignoring check "$RESULTS" --reference "$REFERENCE" ${ALLOW[@]+"${ALLOW[@]}"}
   check reuse-sourcechange-ignoring-kept expect-reuse "$FULL" "$RESULTS" --waived "$SOURCE_CHANGE_FILE"
@@ -417,6 +430,25 @@ scenario_since() {
   else
     FAILED=1; echo "- ❌ since-nothing: exit $STATUS, results ${RESULTS:-none}" >> "$SUMMARY"
   fi
+}
+
+# The run split in two, the shards one after the other, as one machine allows: together they must be the reference's
+# verdicts, each mutant in one shard. Then a run that reuses both shards' files must keep what a reuse of a whole run's
+# keeps, and be the reference's too. Each shard's time, against full's, says what a split saves.
+scenario_shard() {
+  run shard-1 "$WORK/conf/full.yml" --shard 1/2
+  local first=$RESULTS first_status=$STATUS
+  run shard-2 "$WORK/conf/full.yml" --shard 2/2
+  local second=$RESULTS second_status=$STATUS
+  local ok=1
+  RESULTS=$first STATUS=$first_status need_results shard-1 || ok=0
+  RESULTS=$second STATUS=$second_status need_results shard-2 || ok=0
+  [ "$ok" = 1 ] || return
+  check shard expect-shards "$first" "$second" --reference "$REFERENCE" ${ALLOW[@]+"${ALLOW[@]}"}
+  run shard-reuse "$WORK/conf/full.yml" --reuse "$first" --reuse "$second"
+  need_results shard-reuse || return
+  check shard-reuse check "$RESULTS" --reference "$REFERENCE" ${ALLOW[@]+"${ALLOW[@]}"}
+  check shard-reuse-kept expect-reuse "$first" "$RESULTS" --also-full "$second"
 }
 
 # MARK: - Modes

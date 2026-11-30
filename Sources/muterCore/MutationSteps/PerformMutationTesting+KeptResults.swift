@@ -36,9 +36,11 @@ extension PerformMutationTesting {
         guard let resume = state.resumeState, resume.isReuse else { return plan.reused }
         return plan.reused.reduce(into: [:]) { kept, entry in
             let schema = jobs[entry.key].schema
-            kept[entry.key] = entry.value.reused(
-                from: resume.path,
-                headers: resume.recorded.headers,
+            // As the file that tested it records it, for a reuse of several shards' files.
+            let origin = resume.origin(of: entry.value)
+            kept[entry.key] = origin.result.reused(
+                from: origin.path,
+                headers: origin.headers,
                 in: 1,
                 at: MutantResult.JobPlacement(utf8Offset: schema.position.utf8Offset, switchID: schema.id),
                 // What this run let through since the session that tested it, not since another session.
@@ -130,6 +132,7 @@ extension PerformMutationTesting {
             waived: resume == nil ? nil : state.resumeWaived,
             forced: resume?.forced,
             reusedFrom: resume?.isReuse == true ? resume?.path : nil,
+            alsoReusedFrom: resume?.alsoReusedFrom,
             copyingLinesWithoutLogs: Self.copiesLinesWithoutLogs(plan, state: state),
             workersOnOwnSimulators: setup.workerDestination
         )

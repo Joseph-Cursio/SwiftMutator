@@ -174,6 +174,8 @@ private extension [MutationStep] {
             // when it has a configuration, read or worked out.
             LoadConfiguration(),
             LoadMuterTestPlan(),
+            // It reads only the plan, so a shard with none of its mutants ends the run before anything else.
+            SelectPlanShard(),
             // Once the plan has given the operators, which its file must share.
             LoadBaselineFile(),
             // It reads only the plan. Before the checks, so they look only at that mutant's file.
@@ -203,13 +205,19 @@ private extension [MutationStep] {
         [
             UpdateCheck(),
             LoadConfiguration(),
+            // Before anything is copied, as in a run, so a change with nothing to mutate leaves the last plan's copy.
+            SelectChangedCode(),
             CreateMutatedProjectDirectoryURL(),
             LockMutatedProject(),
+            // Once the copy is locked, before it is removed.
+            CheckPlanCopyForFixes(),
             PreviousRunCleanUp(),
             CopyProjectToTempDirectory(),
             // Before anything is rewritten: the plan records the project's files as they are, for its runs to check.
             FingerprintProjectTree(),
             TurnOffSwiftLintPhases(),
+            // Before the coverage run, which runs the whole test suite.
+            ListChangedSources(),
             DiscoverProjectCoverage(),
             DiscoverSourceFiles(),
             DiscoverBuildConditions(),
@@ -251,6 +259,14 @@ private extension [MutationStep] {
 
         if options.since == nil {
             copy.removeAll { $0 is SelectChangedCode || $0 is ListChangedSources }
+        }
+
+        if options.shard == nil {
+            copy.removeAll { $0 is SelectPlanShard }
+        }
+
+        if options.discardFixes {
+            copy.removeAll { $0 is CheckPlanCopyForFixes }
         }
 
         if options.mutant == nil {

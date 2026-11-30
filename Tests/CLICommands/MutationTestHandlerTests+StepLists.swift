@@ -179,26 +179,61 @@ extension MutationTestHandlerTests {
             )
         )
 
-        XCTAssertEqual(sut.steps.count, 16)
+        XCTAssertEqual(sut.steps.count, 17)
         XCTAssertTypeEqual(sut.steps[safe: 0], UpdateCheck.self)
         XCTAssertTypeEqual(sut.steps[safe: 1], LoadConfiguration.self)
         XCTAssertTypeEqual(sut.steps[safe: 2], CreateMutatedProjectDirectoryURL.self)
         XCTAssertTypeEqual(sut.steps[safe: 3], LockMutatedProject.self)
-        XCTAssertTypeEqual(sut.steps[safe: 4], PreviousRunCleanUp.self)
-        XCTAssertTypeEqual(sut.steps[safe: 5], CopyProjectToTempDirectory.self)
+        // Under the lock, before the last plan's copy, which may hold a fix by hand, is removed.
+        XCTAssertTypeEqual(sut.steps[safe: 4], CheckPlanCopyForFixes.self)
+        XCTAssertTypeEqual(sut.steps[safe: 5], PreviousRunCleanUp.self)
+        XCTAssertTypeEqual(sut.steps[safe: 6], CopyProjectToTempDirectory.self)
         // Before anything is rewritten: the plan records the project's files as they were.
-        XCTAssertTypeEqual(sut.steps[safe: 6], FingerprintProjectTree.self)
+        XCTAssertTypeEqual(sut.steps[safe: 7], FingerprintProjectTree.self)
         // In the copy the plan's runs build, which keeps it.
-        XCTAssertTypeEqual(sut.steps[safe: 7], TurnOffSwiftLintPhases.self)
-        XCTAssertTypeEqual(sut.steps[safe: 8], DiscoverProjectCoverage.self)
-        XCTAssertTypeEqual(sut.steps[safe: 9], DiscoverSourceFiles.self)
-        XCTAssertTypeEqual(sut.steps[safe: 10], DiscoverBuildConditions.self)
-        XCTAssertTypeEqual(sut.steps[safe: 11], DiscoverMutationPoints.self)
-        XCTAssertTypeEqual(sut.steps[safe: 12], PruneLogFolders.self)
-        XCTAssertTypeEqual(sut.steps[safe: 13], ApplySchemata.self)
+        XCTAssertTypeEqual(sut.steps[safe: 8], TurnOffSwiftLintPhases.self)
+        XCTAssertTypeEqual(sut.steps[safe: 9], DiscoverProjectCoverage.self)
+        XCTAssertTypeEqual(sut.steps[safe: 10], DiscoverSourceFiles.self)
+        XCTAssertTypeEqual(sut.steps[safe: 11], DiscoverBuildConditions.self)
+        XCTAssertTypeEqual(sut.steps[safe: 12], DiscoverMutationPoints.self)
+        XCTAssertTypeEqual(sut.steps[safe: 13], PruneLogFolders.self)
+        XCTAssertTypeEqual(sut.steps[safe: 14], ApplySchemata.self)
         // No plan is made whose code lacks a mutant's switch.
-        XCTAssertTypeEqual(sut.steps[safe: 14], CheckMutantSwitches.self)
-        XCTAssertTypeEqual(sut.steps[safe: 15], CreateMuterTestPlan.self)
+        XCTAssertTypeEqual(sut.steps[safe: 15], CheckMutantSwitches.self)
+        XCTAssertTypeEqual(sut.steps[safe: 16], CreateMuterTestPlan.self)
+
+        let discarding = MutationTestHandler(options: .make(createTestPlan: true, discardFixes: true))
+        assertStepsDoesNotContain(discarding.steps, CheckPlanCopyForFixes.self)
+        assertStepsDoesNotContain(MutationTestHandler(options: .make()).steps, CheckPlanCopyForFixes.self)
+    }
+
+    // As in a run: git is asked before anything is copied, and the change checked against the targets before the
+    // coverage run.
+    func test_steps_whenMutateWithoutRunning_since() {
+        sut = MutationTestHandler(options: .make(since: "main", createTestPlan: true))
+
+        XCTAssertEqual(sut.steps.count, 19)
+        XCTAssertTypeEqual(sut.steps[safe: 1], LoadConfiguration.self)
+        XCTAssertTypeEqual(sut.steps[safe: 2], SelectChangedCode.self)
+        XCTAssertTypeEqual(sut.steps[safe: 3], CreateMutatedProjectDirectoryURL.self)
+        XCTAssertTypeEqual(sut.steps[safe: 9], TurnOffSwiftLintPhases.self)
+        XCTAssertTypeEqual(sut.steps[safe: 10], ListChangedSources.self)
+        XCTAssertTypeEqual(sut.steps[safe: 11], DiscoverProjectCoverage.self)
+        XCTAssertTypeEqual(sut.steps[safe: 18], CreateMuterTestPlan.self)
+    }
+
+    // Right after the plan is read: a shard with none of its mutants ends the run before anything is checked or locked.
+    func test_steps_whenRunWithoutMutating_aShard() {
+        sut = MutationTestHandler(
+            options: .make(shard: Shard(index: 1, count: 2), testPlanURL: URL(fileURLWithPath: "/path/to/testplan"))
+        )
+
+        XCTAssertEqual(sut.steps.count, 15)
+        XCTAssertTypeEqual(sut.steps[safe: 2], LoadMuterTestPlan.self)
+        XCTAssertTypeEqual(sut.steps[safe: 3], SelectPlanShard.self)
+        XCTAssertTypeEqual(sut.steps[safe: 4], LoadBaselineFile.self)
+        let run = MutationTestHandler(options: .make(shard: Shard(index: 1, count: 2)))
+        assertStepsDoesNotContain(run.steps, SelectPlanShard.self)
     }
 
     func assertStepsDoesNotContain(

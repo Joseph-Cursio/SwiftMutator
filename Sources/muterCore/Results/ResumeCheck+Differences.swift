@@ -128,15 +128,17 @@ extension ResumeCheck {
         was == isNow ? nil : Difference(name: name, was: json(was), isNow: json(isNow))
     }
 
-    /// `configuration`'s keys and their values, each as sorted-keys JSON.
-    static func values(of configuration: MuterConfiguration) -> [String: String] {
+    /// `configuration`'s keys and their values, each as sorted-keys JSON, with every string's paths into the project
+    /// moved by `move`, if any.
+    static func values(of configuration: MuterConfiguration, moving move: ProjectMove? = nil) -> [String: String] {
         guard let data = try? JSONEncoder().encode(configuration),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else {
             return [:]
         }
         return object.compactMapValues { value in
-            (try? JSONSerialization.data(withJSONObject: value, options: jsonOptions))
+            let moved = move.map { $0.applied(to: value) } ?? value
+            return (try? JSONSerialization.data(withJSONObject: moved, options: jsonOptions))
                 .map { String(lossyUTF8: $0) }
         }
     }

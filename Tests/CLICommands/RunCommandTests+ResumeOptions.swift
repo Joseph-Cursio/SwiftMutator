@@ -47,6 +47,22 @@ extension RunCommandTests {
         XCTAssertTrue(options.forceResume)
     }
 
+    // Several shards' files of one split, in the order given; `LoadResumeState` sorts them by shard.
+    func test_reuseGivenTwice_reachesTheRunOptions_withBothFiles() throws {
+        let command = try MuterCommand.parseAsRoot([
+            "run", "--reuse", "/shard-2/results.jsonl", "--reuse", "/shard-1/results.jsonl",
+        ])
+
+        let options = try XCTUnwrap(command as? Run).runOptions
+        XCTAssertEqual(options.reuseURLs.map(\.path), ["/shard-2/results.jsonl", "/shard-1/results.jsonl"])
+        XCTAssertEqual(options.reuseURL?.path, "/shard-2/results.jsonl")
+        XCTAssertTrue(options.isReuse)
+        assertUsageError(
+            ["run", "--reuse", "/a.jsonl", "--reuse", "/b.jsonl", "--resume", "/c.jsonl"],
+            "--resume and --reuse can't be given together."
+        )
+    }
+
     func test_resumeOptions_reachTheRunOptions() throws {
         let command = try MuterCommand.parseAsRoot([
             "run", "--skip-coverage",

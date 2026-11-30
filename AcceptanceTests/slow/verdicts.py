@@ -10,7 +10,9 @@ import json
 import os
 import re
 import statistics
+import subprocess
 import sys
+import types
 
 FORMAT_VERSIONS = {1, 2, 3, 4}
 VERDICTS = {"failed": "killed", "runtimeError": "killed", "passed": "survived", "timeout": "timedOut"}
@@ -269,6 +271,134 @@ def command_expect_operators(args):
                  f"{sorted(set(expected) - set(pinned))}, against the reference's"], "expect-operators")
 
 
+# MARK: - shards
+
+def command_expect_shards(args):
+    """A split's shards' results files against the reference: every shard of one split given once, each finished,
+    each mutant in one shard only, and together the reference's mutants, each with its mutation and verdict, as
+    `report` of them would merge them."""
+    runs, reference = [Results(path) for path in args.results], load_json(args.reference)
+    problems, shards, latest = [], [], {}
+    for run in runs:
+        shard = run.headers[-1].get("shard") if run.headers else None
+        if not shard:
+            problems.append(f"{run.path}: not a shard's results file")
+            continue
+        shards.append((shard["index"], shard["count"]))
+        problems += [f"{run.path}: {problem}" for problem in operator_problems(run, reference) + unfinished(run)]
+        for record_key, record in run.latest.items():
+            if record_key in latest:
+                problems.append(f"{record_key}: a result in more than one shard's file")
+            latest[record_key] = record
+    counts = {count for _, count in shards}
+    if len(counts) > 1:
+        problems.append(f"shards of different splits: {sorted(shards)}")
+    elif counts and sorted(index for index, _ in shards) != list(range(1, counts.pop() + 1)):
+        problems.append(f"not every shard of the split once: {sorted(shards)}")
+    merged = types.SimpleNamespace(latest=latest)  # what `compare` reads of a run
+    expected, found = set(reference["mutants"]), set(latest)
+    problems += [f"{k}: not discovered" for k in sorted(expected - found)]
+    problems += [f"{k}: not in the reference" for k in sorted(found - expected)]
+    problems += compare(merged, reference, allowlist(args.allowlist), found & expected)
+    sizes = ", ".join(f"shard {index} of {count}: {len(run.latest)}" for (index, count), run in zip(shards, runs))
+    print(f"expect-shards: {len(found)} mutants ({sizes}), "
+          f"{dict(collections.Counter(verdict(r) for r in latest.values()))}")
+    return fail(problems, "expect-shards")
+
+
+# MARK: - targets
+
+class TargetGraph:
+    """Which mutants' results a change to one file can change, by a SwiftPM package's targets, as SwiftMutator's
+    `TargetGraph` documents it (#285), worked out here on its own from `swift package describe`: a change can change a
+    result only if the mutant's target depends on the changed file's, at any depth, or a test target of the tested
+    package depends on both, counting as a dependency of every test target an executable no test target depends on.
+    Only Swift files that one library, executable or test target compiles narrow anything; any other change, and any
+    change for a mutant outside such a target, can change any result.
+
+    `packages` is what `describe` writes: each package's folder in the project ("" for the tested one, which comes
+    first) and its `describe --type json` output."""
+
+    NARROWING = {"library", "executable", "test"}
+
+    def __init__(self, packages):
+        targets, index_of = [], {}
+        for number, package in enumerate(packages):
+            folder, description = package["folder"], package["description"]
+            for target in description.get("targets", []):
+                if target.get("type") in ("plugin", "snippet"):
+                    continue
+                index_of[(number, target["name"])] = len(targets)
+                files = [os.path.normpath(os.path.join(folder, target.get("path", ""), source))
+                         for source in target.get("sources", []) if source.endswith(".swift")]
+                targets.append({"package": number, "type": target.get("type"),
+                                "files": [f for f in files if not f.startswith("..")],
+                                "targets": target.get("target_dependencies", []),
+                                "products": target.get("product_dependencies", [])})
+        products = collections.defaultdict(list)
+        for number, package in enumerate(packages):
+            for product in package["description"].get("products", []):
+                products[product["name"]] += [(number, name) for name in product.get("targets", [])]
+        dependencies = []
+        for target in targets:
+            names = [(target["package"], name) for name in target["targets"]]
+            names += [reference for product in target["products"] for reference in products.get(product, [])]
+            dependencies.append({index_of[name] for name in names if name in index_of})
+        self.reach = []
+        for start in range(len(targets)):
+            reached, to_follow = set(), [start]
+            while to_follow:
+                current = to_follow.pop()
+                if current not in reached:
+                    reached.add(current)
+                    to_follow += dependencies[current]
+            self.reach.append(reached)
+        tests = [i for i, t in enumerate(targets) if t["package"] == 0 and t["type"] == "test"]
+        run_as_processes = [i for i, t in enumerate(targets)
+                            if t["type"] == "executable" and not any(i in self.reach[test] for test in tests)]
+        self.test_reach = [set().union(self.reach[test], *(self.reach[e] for e in run_as_processes)) for test in tests]
+        listed = collections.Counter(f for t in targets for f in t["files"])
+        self.target_of = {f: i for i, t in enumerate(targets) for f in t["files"] if listed[f] == 1}
+        self.narrows = [t["type"] in self.NARROWING for t in targets]
+
+    def can_affect(self, mutant_path, changed_path):
+        changed, mutant = self.target_of.get(changed_path), self.target_of.get(mutant_path)
+        if changed is None or mutant is None or not self.narrows[changed] or not self.narrows[mutant]:
+            return True
+        return changed in self.reach[mutant] or any(changed in r and mutant in r for r in self.test_reach)
+
+
+def target_graph(path):
+    return TargetGraph(load_json(path)) if path else None
+
+
+def command_describe(args):
+    """Writes the tested package at `clone`, and the local packages in it that it depends on, at any depth, as
+    `swift package describe --type json` gives them, each with its folder in the project: what TargetGraph reads."""
+    clone = os.path.realpath(args.clone)
+    packages, to_describe, seen = [], [""], set()
+    while to_describe:
+        folder = to_describe.pop(0)
+        if folder in seen:
+            continue
+        seen.add(folder)
+        output = subprocess.run(["swift", "package", "describe", "--type", "json"], cwd=os.path.join(clone, folder),
+                                capture_output=True, text=True)
+        if output.returncode != 0:
+            return fail([f"swift package describe failed in {folder or '.'}: {output.stderr.strip()[:500]}"], "describe")
+        description = json.loads(output.stdout[output.stdout.index("{"):])
+        packages.append({"folder": folder, "description": description})
+        for dependency in description.get("dependencies", []):
+            path = dependency.get("path")
+            relative = os.path.relpath(os.path.realpath(path), clone) if path else ".."
+            if not relative.startswith(".."):
+                to_describe.append("" if relative == "." else relative)
+    with open(args.out, "w") as file:
+        json.dump(packages, file)
+    print(f"describe: {len(packages)} packages")
+    return 0
+
+
 # MARK: - reuse
 
 def expected_kept(full, changed_paths=()):
@@ -285,8 +415,12 @@ def reused(run):
 
 
 def command_expect_reuse(args):
-    """A reuse of `full` kept exactly what `ResumePlan`'s rules keep, and its header says so."""
+    """A reuse of `full` kept exactly what `ResumePlan`'s rules keep, and its header says so. With `--also-full`, a
+    reuse of several shards' files, `full` and those, whose results are taken together; `full`'s header is the one
+    compared."""
     full, run = Results(args.full), Results(args.reuse)
+    for path in args.also_full or []:
+        full.latest.update(Results(path).latest)
     expected = expected_kept(full, set(args.changed_path or []))
     header = run.headers[-1]
     problems = [f"{k}: tested again, though nothing it depends on changed" for k in sorted(expected - reused(run))]
@@ -299,42 +433,65 @@ def command_expect_reuse(args):
     return fail(problems, "expect-reuse")
 
 
-def command_expect_none_reused(args):
-    """A reuse after a change to a file other than a test retests everything: its header plans to keep nothing."""
-    run = Results(args.reuse)
+def command_expect_narrowed(args):
+    """A reuse after a change to a file other than a test keeps what a reuse with nothing changed keeps, but the results
+    the change can reach by the package's targets (`--targets`), and without them nothing: its header plans that, and
+    any kept line it wrote before it was stopped is one of them."""
+    full, run = Results(args.full), Results(args.reuse)
     if not run.headers:
-        return fail(["no header: the run stopped before its baseline passed"], "expect-none-reused")
+        return fail(["no header: the run stopped before its baseline passed"], "expect-narrowed")
+    graph = target_graph(args.targets)
+    expected = {k for k in expected_kept(full)
+                if graph is not None and not graph.can_affect(full.latest[k]["path"], args.changed_path)}
     header = run.headers[-1]
-    problems = [f"{k}: kept" for k in sorted(reused(run))]
-    if header.get("mutantsReused", 0) != 0:
-        problems.append(f"mutantsReused is {header.get('mutantsReused')}, not 0")
-    if header.get("mutantsToTest") != header["mutantsDiscovered"]:
-        problems.append(f"mutantsToTest is {header.get('mutantsToTest')}, not every one of {header['mutantsDiscovered']}")
-    return fail(problems, "expect-none-reused")
+    problems = [f"{k}: kept, though the change can reach it" for k in sorted(reused(run) - expected)]
+    if header.get("mutantsReused", 0) != len(expected):
+        problems.append(f"mutantsReused is {header.get('mutantsReused', 0)}, not {len(expected)}")
+    if header.get("mutantsToTest") != header["mutantsDiscovered"] - len(expected):
+        problems.append(f"mutantsToTest is {header.get('mutantsToTest')}, not {header['mutantsDiscovered'] - len(expected)}")
+    print(f"expect-narrowed: {len(expected)} of {len(full.latest)} results out of the change's reach")
+    return fail(problems, "expect-narrowed")
+
+
+def test_sources(clone):
+    """The text of every Swift file under `clone` in a folder whose name ends in Tests, by its path."""
+    sources = {}
+    for folder, folders, files in os.walk(clone):
+        folders[:] = [f for f in folders if not f.startswith(".")]
+        if any(part.endswith("Tests") for part in os.path.relpath(folder, clone).split(os.sep)):
+            for name in files:
+                if name.endswith(".swift"):
+                    with open(os.path.join(folder, name), errors="replace") as file:
+                        sources[os.path.join(folder, name)] = file.read()
+    return sources
 
 
 def command_expect_test_change(args):
     """A reuse after a test file changed: no kill only that file's tests made is kept, and kills by other files' tests
-    are; its verdicts are those of a full run of the same edited tree. With --kills-never-hold, as for XCTest, whose
-    test names carry no file, no kill is kept at all. Either way the run must have reused `full`, and its console
-    must say it tested mutants again as test files changed, never as other project files did: a reuse that saw the
-    edit as some other change, or no reuse at all, keeps nothing too."""
+    are; no survivor the file can reach by the package's targets (`--targets`, and without them any survivor) is kept;
+    its verdicts are those of a full run of the same edited tree. With --xctest, a clone whose test files say which
+    file declares a test's class, as XCTest's names carry none. The run must have reused `full`, and its console must
+    say it tested mutants again as test files changed, never as other project files did: a reuse that saw the edit as
+    some other change, or no reuse at all, keeps nothing too."""
     full, run, fresh = Results(args.full), Results(args.reuse), Results(args.fresh)
     name = args.test_file.rsplit("/", 1)[-1]
+    graph = target_graph(args.targets)
+    sources = test_sources(args.xctest) if args.xctest else None
     problems = []
     kept = reused(run)
     killed = {k for k, record in full.latest.items() if record["outcome"] in ("failed", "runtimeError")}
-    if args.kills_never_hold:
-        problems += [f"{k}: kept, though no kill holds once a test file changes" for k in sorted(kept & killed)]
-    for k, record in ([] if args.kills_never_hold else full.latest.items()):
-        locations = [(test.get("location") or "").split(":")[0] for test in record.get("killedBy") or []]
+    for k, record in full.latest.items():
+        locations = (list(xctest_files(record, sources)) if sources is not None and record.get("killedBy")
+                     else [(test.get("location") or "").split(":")[0] for test in record.get("killedBy") or []])
         if record["outcome"] in ("failed", "runtimeError") and locations and all(loc == name for loc in locations):
             if k in kept:
                 problems.append(f"{k}: kept, though only {name}'s tests killed it")
-    if not args.kills_never_hold and not kept & killed:
+    if not kept & killed:
         problems.append("no kill was kept: every kill was tested again")
-    if any(full.latest[k]["outcome"] == "passed" for k in kept):
-        problems.append("a survivor was kept, though a test file changed")
+    for k in sorted(kept):
+        record = full.latest[k]
+        if record["outcome"] == "passed" and (graph is None or graph.can_affect(record["path"], args.test_file)):
+            problems.append(f"{k}: a survivor kept, though the changed test file can reach it")
     reused_from = run.headers[-1].get("reusedFrom") if run.headers else None
     if not reused_from:
         problems.append("the run's header names no results it reused")
@@ -590,16 +747,30 @@ def main():
     reuse.add_argument("reuse")
     reuse.add_argument("--changed-path", action="append")
     reuse.add_argument("--waived", action="append")
+    reuse.add_argument("--also-full", action="append")
 
-    none = commands.add_parser("expect-none-reused")
-    none.add_argument("reuse")
+    shards = commands.add_parser("expect-shards")
+    shards.add_argument("results", nargs="+")
+    shards.add_argument("--reference", required=True)
+    shards.add_argument("--allowlist")
+
+    narrowed = commands.add_parser("expect-narrowed")
+    narrowed.add_argument("full")
+    narrowed.add_argument("reuse")
+    narrowed.add_argument("--changed-path", required=True)
+    narrowed.add_argument("--targets")
+
+    describe = commands.add_parser("describe")
+    describe.add_argument("clone")
+    describe.add_argument("--out", required=True)
 
     test_change = commands.add_parser("expect-test-change")
     test_change.add_argument("full")
     test_change.add_argument("reuse")
     test_change.add_argument("fresh")
     test_change.add_argument("--test-file", required=True)
-    test_change.add_argument("--kills-never-hold", action="store_true")
+    test_change.add_argument("--targets")
+    test_change.add_argument("--xctest")
     test_change.add_argument("--console")
     test_change.add_argument("--allowlist")
 
@@ -630,8 +801,10 @@ def main():
     handlers = {
         "reference": command_reference, "check": command_check,
         "expect-operators": command_expect_operators, "expect-reuse": command_expect_reuse,
-        "expect-none-reused": command_expect_none_reused, "expect-test-change": command_expect_test_change,
+        "expect-narrowed": command_expect_narrowed, "expect-test-change": command_expect_test_change,
+        "describe": command_describe,
         "expect-stop-resume": command_expect_stop_resume, "expect-since": command_expect_since,
+        "expect-shards": command_expect_shards,
         "pick-test-change": command_pick_test_change, "times": command_times,
     }
     sys.exit(handlers[args.command](args))

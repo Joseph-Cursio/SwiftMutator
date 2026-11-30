@@ -46,6 +46,26 @@ extension LoadResumeStateTests {
         close(probe)
     }
 
+    // The copy can take minutes, so a reuse that passed its checks says so before it starts (#285). A refused one says
+    // only its refusal.
+    func test_aReuse_saysItWillReuseTheFile_beforeTheCopy_butARefusedOneDoesnt() async throws {
+        let said = Locked<[[String]]>([])
+        let subscription = runEvents.observe(.reuseAccepted) { event in
+            said.change { $0.append(event.object as? [String] ?? []) }
+        }
+        defer { subscription.cancel() }
+        try await writeResults(ResultsHeader.make(project: projectTree()), ResultsEnd.make())
+        reuse(logs)
+
+        state.apply(try await sut.run(with: state))
+
+        XCTAssertEqual(said.value, [[resultsPath]])
+        let changed = provenance(toolchain: "Apple Swift version 6.5")
+        current.provenance = { _ in changed }
+        await AssertThrowsError(try await sut.run(with: state))
+        XCTAssertEqual(said.value, [[resultsPath]])
+    }
+
     func test_aReuse_ofAResumedSessionsLogFolder_readsTheFileItsNoteNames() async throws {
         let header = ResultsHeader.make(project: await projectTree())
         try writeResults(header, ResultsEnd.make())

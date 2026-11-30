@@ -33,6 +33,17 @@ extension MergedShards {
                 reasons.append(.splitDifferently(part.shard, from: reference.shard))
             }
         }
+        let combined = results(of: parts)
+        if let testedTwice = combined.testedTwice {
+            reasons.append(testedTwice)
+        }
+        guard reasons.isEmpty else { throw MergeRefused(reasons: reasons) }
+        return MergedShards(parts: parts, forced: forced.sorted(), waived: waived.sorted(), latest: combined.latest)
+    }
+
+    /// Every result of `parts`, by key, and the refusal that names the mutants with a result in more than one of them,
+    /// if any has.
+    static func results(of parts: [Part]) -> (latest: [MutantKey: MutantResult], testedTwice: MergeRefusal?) {
         var latest: [MutantKey: MutantResult] = [:]
         var testedTwice: Set<MutantKey> = []
         for part in parts {
@@ -43,16 +54,15 @@ extension MergedShards {
                 }
             }
         }
-        if !testedTwice.isEmpty {
-            reasons.append(.testedTwice(testedTwice.sorted { $0.description < $1.description }))
-        }
-        guard reasons.isEmpty else { throw MergeRefused(reasons: reasons) }
-        return MergedShards(parts: parts, forced: forced.sorted(), waived: waived.sorted(), latest: latest)
+        let refusal = testedTwice.isEmpty
+            ? nil
+            : MergeRefusal.testedTwice(testedTwice.sorted { $0.description < $1.description })
+        return (latest, refusal)
     }
 
     /// Each of `files` as a shard, by index; refused unless every one is a shard's, whose counts hold together, all of
-    /// one split, none given twice.
-    private static func shards(of files: [(path: String, recorded: RecordedResults)]) throws -> [Part] {
+    /// one split, none given twice. A reuse of several files checks them by this too, and by `results(of:)`.
+    static func shards(of files: [(path: String, recorded: RecordedResults)]) throws -> [Part] {
         var reasons: [MergeRefusal] = []
         var parts: [Part] = []
         for file in files {
