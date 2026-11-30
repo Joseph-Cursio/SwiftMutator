@@ -47,11 +47,20 @@ struct XcodeReporter: Reporter {
         outcome == .noCoverage ? "No test reached this mutant" : "Your test suite did not kill this mutant"
     }
 
+    /// What a warning adds for a result that `--reuse` kept from an earlier run, as the plain and HTML reports' Reused
+    /// column says it: " (reused)", or " (reused, despite changes)" for one tested before a change that a waiver let
+    /// through; nothing for a result this run tested.
+    static func reusedNote(_ reusedFrom: ReusedFrom?) -> String {
+        guard let reusedFrom else { return "" }
+        return reusedFrom.despiteChanges ? " (reused, despite changes)" : " (reused)"
+    }
+
     private func outcomeIntoXcodeString(outcome: MutationTestOutcome.Mutation) -> String {
         // {full_path_to_file}{:line}{:character}: {error,warning}: {content}
 
         "\(outcome.originalProjectPath):" +
             "\(outcome.point.position.line):\(outcome.point.position.column): " +
-            "warning: \(Self.verdict(of: outcome.testSuiteOutcome)): \(outcome.snapshot.description)"
+            "warning: \(Self.verdict(of: outcome.testSuiteOutcome)): \(outcome.snapshot.description)" +
+            Self.reusedNote(outcome.reusedFrom)
     }
 }

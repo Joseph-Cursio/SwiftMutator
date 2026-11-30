@@ -3709,7 +3709,8 @@ each result by what changed since the session that tested it:
   or "yes, despite changes" for a result that `--reuse-ignoring`, `--force-reuse` or their resume
   counterparts let a change through for since it was tested; a waiver marks only the results tested
   before the change it let through. The JSON report gives each its
-  `reusedFrom`. The Xcode format doesn't mark them.
+  `reusedFrom`. The Xcode format adds ` (reused)`, or ` (reused, despite changes)`, to a reused
+  survivor's warning.
 - **Run a full run now and then**, for example weekly. A result can depend on code the rules above
   can't see changed, such as a test helper whose type isn't named after its file, and the timeouts'
   load differs from run to run.
