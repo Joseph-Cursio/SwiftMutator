@@ -74,13 +74,20 @@ protocol MutationTestingIODelegate: Sendable {
 
     /// Moves the output file a run wrote, `output`, named as given to `runTestSuite`, to `path`, replacing any file
     /// there, or removes it when `path` is nil. Either path is relative to the current directory or an absolute one.
-    /// Only a regular file is moved or removed, never a folder or a symbolic link. Whether the file was moved: false
-    /// when there is none, or the move failed, and the output is then removed.
+    /// Only a regular file is moved or removed, never a folder or a symbolic link. A non-empty `heading` is written
+    /// before the file's contents first (`MutantLogHeading`). Whether the file was moved: false when there is none, or
+    /// the move failed, and the output is then removed.
     @discardableResult
-    func keepOutput(at output: String, as path: String?) -> Bool
+    func keepOutput(at output: String, as path: String?, heading: String) -> Bool
 }
 
 extension MutationTestingIODelegate {
+    /// `keepOutput(at:as:heading:)` with no heading.
+    @discardableResult
+    func keepOutput(at output: String, as path: String?) -> Bool {
+        keepOutput(at: output, as: path, heading: "")
+    }
+
     /// `switchOn(schemata:for:at:named:)` to `worker`'s `.xctestrun`, with what its runs add to their tests'
     /// environment (`MuterConfiguration.XcodeWorker.environment`).
     func switchOn(

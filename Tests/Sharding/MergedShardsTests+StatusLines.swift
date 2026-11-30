@@ -47,9 +47,9 @@ extension MergedShardsTests {
         )
 
         XCTAssertFalse(missing.mutationTestOutcome().sampleIsCutShort)
-        XCTAssertNotNil(MuterTestReport(from: missing.mutationTestOutcome()).sample?.marginOfError)
+        XCTAssertNotNil(MuterTestReport(from: missing.mutationTestOutcome()).sample?.scoreInterval)
         XCTAssertTrue(stopped.mutationTestOutcome().sampleIsCutShort)
-        XCTAssertNil(MuterTestReport(from: stopped.mutationTestOutcome()).sample?.marginOfError)
+        XCTAssertNil(MuterTestReport(from: stopped.mutationTestOutcome()).sample?.scoreInterval)
         // One whose job was cancelled before its first mutant adds nothing, as if its file weren't given.
         let empty = try merge(
             file("/a/results.jsonl", header(1, sample: sample), sum3, sum9, end()),

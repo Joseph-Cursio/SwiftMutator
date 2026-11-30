@@ -1,9 +1,3 @@
-extension Array where Element: Hashable {
-    func deduplicated() -> Array {
-        Array(Set(self))
-    }
-}
-
 extension Array {
     subscript(safe index: Int) -> Self.Element? {
         indices.contains(index) ? self[index] : nil

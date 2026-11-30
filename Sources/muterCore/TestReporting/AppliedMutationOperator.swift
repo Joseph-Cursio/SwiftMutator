@@ -26,6 +26,15 @@ struct AppliedMutationOperator: Codable, Equatable {
     let key: String?
     /// How long its run took, to the millisecond; nil, and left out of the JSON, when not known.
     let durationSeconds: Double?
+    /// For a kill whose recorded tests include no property test, how the property tests alone came out with it on
+    /// (`propertyTestFilter`); nil, and left out of the JSON, when they weren't run again for it.
+    let propertyRerun: MutationTestOutcome.PropertyRerun?
+    /// For a survivor whose code ran, how the property tests alone came out on its last run of up to
+    /// `propertySurvivorReruns`; nil, and left out of the JSON, when they weren't run again for it.
+    let propertySurvivorRerun: MutationTestOutcome.PropertySurvivorRerun?
+    /// For a kill whose recorded tests are all property tests, in a list cut short, how every test but them came out
+    /// with it on; nil, and left out of the JSON, when they weren't run again for it.
+    let exampleRerun: MutationTestOutcome.ExampleRerun?
     /// Its label in the triage file, for a mutant that survived or timed out; nil, and left out of the JSON, for
     /// any other.
     var triage: TriageMark?
@@ -41,6 +50,9 @@ struct AppliedMutationOperator: Codable, Equatable {
         case path
         case key
         case durationSeconds
+        case propertyRerun
+        case propertySurvivorRerun
+        case exampleRerun
         case triage
     }
 
@@ -55,6 +67,9 @@ struct AppliedMutationOperator: Codable, Equatable {
         path: String? = nil,
         key: String? = nil,
         durationSeconds: Double? = nil,
+        propertyRerun: MutationTestOutcome.PropertyRerun? = nil,
+        propertySurvivorRerun: MutationTestOutcome.PropertySurvivorRerun? = nil,
+        exampleRerun: MutationTestOutcome.ExampleRerun? = nil,
         triage: TriageMark? = nil
     ) {
         self.mutationPoint = mutationPoint
@@ -67,6 +82,9 @@ struct AppliedMutationOperator: Codable, Equatable {
         self.path = path
         self.key = key
         self.durationSeconds = durationSeconds
+        self.propertyRerun = propertyRerun
+        self.propertySurvivorRerun = propertySurvivorRerun
+        self.exampleRerun = exampleRerun
         self.triage = triage
     }
 
@@ -87,6 +105,12 @@ struct AppliedMutationOperator: Codable, Equatable {
         path = try container.decodeIfPresent(String.self, forKey: .path)
         key = try container.decodeIfPresent(String.self, forKey: .key)
         durationSeconds = try container.decodeIfPresent(Double.self, forKey: .durationSeconds)
+        propertyRerun = try container.decodeIfPresent(MutationTestOutcome.PropertyRerun.self, forKey: .propertyRerun)
+        propertySurvivorRerun = try container.decodeIfPresent(
+            MutationTestOutcome.PropertySurvivorRerun.self,
+            forKey: .propertySurvivorRerun
+        )
+        exampleRerun = try container.decodeIfPresent(MutationTestOutcome.ExampleRerun.self, forKey: .exampleRerun)
         triage = try container.decodeIfPresent(TriageMark.self, forKey: .triage)
     }
 
@@ -106,6 +130,9 @@ struct AppliedMutationOperator: Codable, Equatable {
         try container.encodeIfPresent(path, forKey: .path)
         try container.encodeIfPresent(key, forKey: .key)
         try container.encodeIfPresent(durationSeconds, forKey: .durationSeconds)
+        try container.encodeIfPresent(propertyRerun, forKey: .propertyRerun)
+        try container.encodeIfPresent(propertySurvivorRerun, forKey: .propertySurvivorRerun)
+        try container.encodeIfPresent(exampleRerun, forKey: .exampleRerun)
         try container.encodeIfPresent(triage, forKey: .triage)
     }
 

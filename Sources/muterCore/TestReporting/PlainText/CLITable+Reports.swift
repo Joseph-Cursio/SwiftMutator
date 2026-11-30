@@ -97,7 +97,7 @@ extension CLITable {
         for fileReport in fileReports {
             fileNames.append(Row(value: fileReport.relativePath))
             numberOfInsertedMutants.append(Row(value: "\(fileReport.appliedOperators.count)"))
-            mutationScores.append(Row(value: "\(fileReport.mutationScore)"))
+            mutationScores.append(Row(value: fileReport.scoreCell))
         }
 
         mutationScores = coloringFunction(mutationScores)

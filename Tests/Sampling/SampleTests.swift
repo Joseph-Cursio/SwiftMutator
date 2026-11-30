@@ -88,55 +88,103 @@ final class SampleTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(kept.intersection(keptAfter).count, 40)
     }
 
-    // 500 of 2,497 mutants, 76% killed: the issue's own estimate, without Agresti–Coull's 2 and 2, was ±3.4 points.
-    func test_theMargin_isTheIntervalsHalfWidth_narrowedForTheSampledPopulation() {
+    // 500 of 2,497 mutants, 76% killed. The values are the exact hypergeometric interval's, worked out apart with
+    // whole-number binomials; the symmetric margin it replaced gave 76 ± 3.3.
+    func test_theInterval_isTheExactOne_narrowedForTheSampledPopulation() {
         XCTAssertEqual(
-            SampleScope.marginOfError(killed: 380, scored: 500, sampled: 500, from: 2_497),
-            3.33,
-            accuracy: 0.02
+            ScoreInterval.of(killed: 380, scored: 500, sampled: 500, from: 2_497),
+            ScoreInterval(low: 72.4, high: 79.3)
         )
         // A larger sample of the same population narrows it.
-        XCTAssertLessThan(
-            SampleScope.marginOfError(killed: 760, scored: 1_000, sampled: 1_000, from: 2_497),
-            SampleScope.marginOfError(killed: 380, scored: 500, sampled: 500, from: 2_497)
+        XCTAssertEqual(
+            ScoreInterval.of(killed: 760, scored: 1_000, sampled: 1_000, from: 2_497),
+            ScoreInterval(low: 73.8, high: 78.1)
         )
         // Every mutant tested: no sampling error.
-        XCTAssertEqual(SampleScope.marginOfError(killed: 380, scored: 500, sampled: 500, from: 500), 0)
-        // All killed, or none, still has a margin.
-        XCTAssertGreaterThan(SampleScope.marginOfError(killed: 50, scored: 50, sampled: 50, from: 1_000), 0)
-        XCTAssertGreaterThan(SampleScope.marginOfError(killed: 0, scored: 50, sampled: 50, from: 1_000), 0)
+        XCTAssertEqual(
+            ScoreInterval.of(killed: 380, scored: 500, sampled: 500, from: 500),
+            ScoreInterval(low: 76, high: 76)
+        )
+        // All killed, or none, still has an interval, which stops at 100% or 0%.
+        XCTAssertEqual(
+            ScoreInterval.of(killed: 50, scored: 50, sampled: 50, from: 1_000),
+            ScoreInterval(low: 93.1, high: 100)
+        )
+        XCTAssertEqual(
+            ScoreInterval.of(killed: 0, scored: 50, sampled: 50, from: 1_000),
+            ScoreInterval(low: 0, high: 6.9)
+        )
+        // Build errors aren't scored: the whole run's scored mutants are taken to be the sample's share, 2401 of
+        // 2497.
+        XCTAssertEqual(
+            ScoreInterval.of(killed: 380, scored: 500, sampled: 520, from: 2_497),
+            ScoreInterval(low: 72.4, high: 79.3)
+        )
+        XCTAssertNil(ScoreInterval.of(killed: 0, scored: 0, sampled: 5, from: 100))
     }
 
-    func test_aPartialSample_saysWhatItTested_andTheMargin() throws {
+    // Whatever a whole run's score, the interval holds it at least 95% of the time: here every score a run of 60 scored
+    // mutants can have, against every sample of 15 it can give, weighted by its chance.
+    func test_theInterval_holdsTheWholeRunsScore_atLeast95PercentOfTheTime() throws {
+        let (population, sample) = (60, 15)
+        let intervals = try (0...sample).map {
+            try XCTUnwrap(ScoreInterval.of(killed: $0, scored: sample, sampled: sample, from: population))
+        }
+        for kills in 0...population {
+            let score = Double(kills * 100) / Double(population)
+            let held = (0...sample)
+                .filter { intervals[$0].low <= score && score <= intervals[$0].high }
+                .reduce(0.0) { $0 + Self.chance(of: $1, in: sample, from: population, withKills: kills) }
+            XCTAssertGreaterThanOrEqual(held, 0.95, "a whole run's score of \(kills) in \(population)")
+        }
+    }
+
+    // The old margin was symmetric, so near 100% it ran past it; the interval reaches further down than up.
+    func test_theInterval_isntSymmetric_nearAScoreOf100() throws {
+        let interval = try XCTUnwrap(ScoreInterval.of(killed: 49, scored: 50, sampled: 50, from: 1_000))
+        XCTAssertLessThanOrEqual(interval.high, 100)
+        XCTAssertGreaterThan(98 - interval.low, interval.high - 98)
+    }
+
+    func test_aPartialSample_saysWhatItTested_andTheInterval() throws {
         let selection = SampleSelection(size: 500, seed: 1_234, mutantsSampledFrom: 2_497, mutantsSampled: 500)
         let scope = try XCTUnwrap(SampleScope(selection, killed: 380, scored: 500, tested: 500, cutShort: false))
 
         XCTAssertEqual(
             scope.sentence,
-            "Only a sample of 500 of the 2497 mutants discovered was tested (seed 1234): a whole run's score is within "
-                + "3.3 points of this one, at 95% confidence."
+            "Only a sample of 500 of the 2497 mutants discovered was tested (seed 1234): a whole run's score is from "
+                + "72.4% to 79.3%, at 95% confidence."
         )
         XCTAssertEqual(scope.mutantsTested, 500)
     }
 
-    // A run stopped early has the first files' results, no random part of the sample: no margin.
-    func test_aSampleWithoutEveryResult_givesNoMargin() throws {
+    // A run stopped early has the first files' results, no random part of the sample: no interval.
+    func test_aSampleWithoutEveryResult_givesNoInterval() throws {
         let selection = SampleSelection(size: 500, seed: 1_234, mutantsSampledFrom: 2_497, mutantsSampled: 500)
         let stopped = try XCTUnwrap(SampleScope(selection, killed: 76, scored: 100, tested: 100, cutShort: true))
 
-        XCTAssertNil(stopped.marginOfError)
-        XCTAssertNil(stopped.margin)
+        XCTAssertNil(stopped.scoreInterval)
         XCTAssertEqual(
             stopped.sentence,
             "Only a sample of 500 of the 2497 mutants discovered was tested (seed 1234), and 100 of them have a "
-                + "result, so no margin is given: the others have none yet, so these are the first ones tested, not a "
-                + "random part of the sample."
+                + "result, so no interval is given: the others have none yet, so these are the first ones tested, not "
+                + "a random part of the sample."
         )
         let json = try XCTUnwrap(
             JSONSerialization.hashableObject(with: JSONEncoder().encode(stopped)) as? [String: Any]
         )
-        XCTAssertNil(json["marginOfError"])
+        XCTAssertNil(json["scoreInterval"])
         XCTAssertEqual(json["mutantsTested"] as? Int, 100)
+    }
+
+    /// The chance that a sample of `sample` drawn from `population`, `kills` of them kills, holds `count` kills.
+    private static func chance(of count: Int, in sample: Int, from population: Int, withKills kills: Int) -> Double {
+        guard count <= kills, sample - count <= population - kills else { return 0 }
+        return choose(kills, count) * choose(population - kills, sample - count) / choose(population, sample)
+    }
+
+    private static func choose(_ total: Int, _ count: Int) -> Double {
+        (0..<count).reduce(1.0) { $0 * Double(total - $1) / Double($1 + 1) }
     }
 
     private func keys(of mappings: [SchemataMutationMapping]) -> [MutantKey] {

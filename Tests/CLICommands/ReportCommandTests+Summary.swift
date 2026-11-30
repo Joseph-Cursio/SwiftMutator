@@ -115,7 +115,7 @@ extension ReportCommandTests {
         XCTAssertEqual(printer.linesPassed.count, 1)
         XCTAssertEqual(
             try parsedJSON(printer.linesPassed.first ?? ""),
-            try parsedJSON(JsonReporter().report(from: ran(MutationTestOutcome())))
+            try parsedJSON(JsonReporter().report(from: ran(MutationTestOutcome(coverageSkipped: true))))
         )
         XCTAssertEqual(
             standardError.linesPassed,

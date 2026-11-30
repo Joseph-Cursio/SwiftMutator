@@ -209,7 +209,13 @@ final class PerformMutationTestingTests: MuterTestCase {
         )
         XCTAssertEqual(ioDelegate.keptOutputs.map(\.output), ioDelegate.testLogs)
         XCTAssertEqual(ioDelegate.keptOutputs.first?.output, "/logs/running/baseline run")
-        XCTAssertEqual(fileManager.createdFiles["/logs/" + logs[1]], Data("second mutant's log".utf8))
+        XCTAssertEqual(
+            MutantLogHeading.output(of: fileManager.createdFiles["/logs/" + logs[1]]), "second mutant's log"
+        )
+        XCTAssertEqual(ioDelegate.headings.first, "", "the baseline's log has no heading")
+        XCTAssertTrue(
+            ioDelegate.headings.dropFirst().allSatisfy { $0.hasPrefix("Mutant:    ") }, "\(ioDelegate.headings)"
+        )
     }
 
     // As a state that bypasses the handler has: each run's output, in the current directory, is discarded.

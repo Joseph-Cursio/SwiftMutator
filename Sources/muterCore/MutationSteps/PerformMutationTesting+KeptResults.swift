@@ -3,7 +3,10 @@ extension PerformMutationTesting {
     /// Every discovered mutant, in job order: file by file as discovery mapped them, and in each file in its order.
     static func jobs(of state: AnyMutationTestState) -> [MutantJob] {
         state.mutationMapping.flatMap { mutationMap in
-            mutationMap.mutationSchemata.map { MutantJob(fileName: mutationMap.fileName, schema: $0) }
+            let relativePath = RepoRelativePath.of(mutationMap.filePath, under: state.mutatedProjectDirectoryURL)
+            return mutationMap.mutationSchemata.map {
+                MutantJob(fileName: mutationMap.fileName, schema: $0, relativePath: relativePath)
+            }
         }
     }
 

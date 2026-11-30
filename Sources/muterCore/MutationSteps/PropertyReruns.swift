@@ -214,7 +214,12 @@ extension PerformMutationTesting {
         write(record, in: context.session)
         context.session.outcomes[finished.index]?.propertyRerun = record.rerun
         fileManager.keepLog(
-            finished.run.testLog, writtenTo: finished.output, by: ioDelegate, named: keptLog, state: context.state
+            finished.run.testLog,
+            writtenTo: finished.output,
+            by: ioDelegate,
+            named: keptLog,
+            state: context.state,
+            heading: Self.heading(of: finished, run: .propertyTests, in: context)
         )
         tally.add(record.rerun)
     }

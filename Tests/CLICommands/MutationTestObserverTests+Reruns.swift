@@ -79,7 +79,11 @@ extension MutationTestObserverTests {
 
         runEvents.send(
             .timeoutRerunFinished(TimeoutRerun(
-                rerun: .make(testSuiteOutcome: .failed, point: point),
+                rerun: .make(
+                    testSuiteOutcome: .failed,
+                    point: point,
+                    mutatedProjectDirectoryURL: URL(fileURLWithPath: "/project", isDirectory: true)
+                ),
                 log: .make(
                     mutationPoint: point, testLog: "Executed 3 tests, with 1 failure", keptFileName: keptFileName
                 ),
@@ -90,7 +94,7 @@ extension MutationTestObserverTests {
         )
 
         XCTAssertFalse(fileManager.methodCalls.contains("createFile(atPath:contents:attributes:)"))
-        XCTAssertEqual(printer.linesPassed, ["🔁 1 of 1 killed at Sum.swift:3:3, in 12 s"])
+        XCTAssertEqual(printer.linesPassed, ["🔁 1 of 1 killed at Sources/Sum.swift:3:3, in 12 s"])
     }
 
     // The step keeps the first run's log beside the log of the run that replaced it, which the mutant's line names.
@@ -103,7 +107,11 @@ extension MutationTestObserverTests {
 
         runEvents.send(
             .runRepeatedAfterLaunchFailure(RepeatedRun(
-                mutant: .make(testSuiteOutcome: .failed, point: point),
+                mutant: .make(
+                    testSuiteOutcome: .failed,
+                    point: point,
+                    mutatedProjectDirectoryURL: URL(fileURLWithPath: "/project", isDirectory: true)
+                ),
                 worker: 1,
                 line: "Simulator device failed to launch com.example.App.",
                 log: .make(mutationPoint: point, testLog: "** TEST EXECUTE FAILED **", keptFileName: keptFileName)
@@ -112,7 +120,9 @@ extension MutationTestObserverTests {
 
         XCTAssertFalse(fileManager.methodCalls.contains("createFile(atPath:contents:attributes:)"))
         XCTAssertEqual(printer.linesPassed.count, 1)
-        XCTAssertTrue(printer.linesPassed[0].hasPrefix("🔁 The simulator didn't launch the tests for Sum.swift:3:3"))
+        XCTAssertTrue(
+            printer.linesPassed[0].hasPrefix("🔁 The simulator didn't launch the tests for Sources/Sum.swift:3:3")
+        )
     }
 
     // The step keeps the first run's log beside the log of the baseline that replaced it, before any progress.

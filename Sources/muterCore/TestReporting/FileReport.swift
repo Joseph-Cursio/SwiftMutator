@@ -5,7 +5,8 @@ struct FileReport: Codable, Comparable {
     /// Its path relative to the project, as every report shows it but the Xcode format; for a file outside the
     /// project, its absolute path. The JSON's `path`.
     let relativePath: String
-    let mutationScore: Int
+    /// The score of its mutants; nil, and left out of the JSON, when none was scored, as every one was a build error.
+    let mutationScore: Int?
     var appliedOperators: [AppliedMutationOperator]
 
     enum CodingKeys: String, CodingKey {
@@ -19,7 +20,7 @@ struct FileReport: Codable, Comparable {
     init(
         fileName: FileName,
         path: FilePath,
-        mutationScore: Int,
+        mutationScore: Int?,
         appliedOperators: [AppliedMutationOperator],
         relativePath: String? = nil
     ) {
@@ -33,7 +34,7 @@ struct FileReport: Codable, Comparable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         fileName = try container.decode(FileName.self, forKey: .fileName)
-        mutationScore = try container.decode(Int.self, forKey: .mutationScore)
+        mutationScore = try container.decodeIfPresent(Int.self, forKey: .mutationScore)
         appliedOperators = try container.decode([AppliedMutationOperator].self, forKey: .appliedOperators)
         path = ""
         // A report written before reports had it has the name alone.
@@ -44,13 +45,18 @@ struct FileReport: Codable, Comparable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(fileName, forKey: .fileName)
         try container.encode(relativePath, forKey: .relativePath)
-        try container.encode(mutationScore, forKey: .mutationScore)
+        try container.encodeIfPresent(mutationScore, forKey: .mutationScore)
         try container.encode(appliedOperators, forKey: .appliedOperators)
     }
 
     /// By path, as the run tests them.
     static func < (lhs: Self, rhs: Self) -> Bool {
         lhs.relativePath < rhs.relativePath
+    }
+
+    /// What the plain and HTML reports' Mutation Score column shows: the score, or "none" when there is none.
+    var scoreCell: String {
+        mutationScore.map(String.init) ?? "none"
     }
 }
 

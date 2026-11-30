@@ -77,16 +77,37 @@ final class MuterTestReportTests: MuterTestCase {
     }
 
     func test_mutationScore() {
-        let expectedMutationScores = [
+        let expectedMutationScores: [String: Int?] = [
             "/tmp/file1.swift": 66,
             "/tmp/file2.swift": 100,
             "/tmp/file3.swift": 33,
             "/tmp/file 4.swift": 0,
         ]
 
-        let actualMutationScores = mutationScoresOfFiles(from: exampleMutationTestResults)
+        let report = MuterTestReport(from: .make(mutations: exampleMutationTestResults))
+        let actualMutationScores = Dictionary(
+            uniqueKeysWithValues: report.fileReports.map { ($0.path, $0.mutationScore) }
+        )
 
         XCTAssertEqual(actualMutationScores, expectedMutationScores)
+    }
+
+    // Every mutant of the file was a build error, so none was scored: no score, rather than 0.
+    func test_aFileWhoseMutantsWereAllBuildErrors_hasNoScore() throws {
+        let buildError = MutationTestOutcome.Mutation.make(
+            testSuiteOutcome: .buildError,
+            point: MutationPoint(mutationOperatorId: .ror, filePath: "/tmp/Broken.swift", position: .firstPosition)
+        )
+        let report = MuterTestReport(from: .make(mutations: exampleMutationTestResults + [buildError, buildError]))
+
+        let broken = try XCTUnwrap(report.fileReports.first { $0.path == "/tmp/Broken.swift" })
+        XCTAssertNil(broken.mutationScore)
+        XCTAssertEqual(broken.scoreCell, "none")
+        let json = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(broken)) as? [String: Any]
+        )
+        XCTAssertNil(json["mutationScore"])
+        XCTAssertNil(try JSONDecoder().decode(FileReport.self, from: JSONEncoder().encode(broken)).mutationScore)
     }
 
     // The headline exactly, which `--fail-under` compares; the reports truncate it.

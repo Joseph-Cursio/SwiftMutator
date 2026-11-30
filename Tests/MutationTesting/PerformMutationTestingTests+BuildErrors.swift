@@ -82,7 +82,7 @@ extension PerformMutationTestingTests {
         )
     }
 
-    // A run that stops after its last mutant's result has every result, so its sample's score has a margin, as
+    // A run that stops after its last mutant's result has every result, so its sample's score has an interval, as
     // `report` of its file gives one. One that stops before it doesn't.
     func test_anEarlyEndsSample_isCutShort_onlyWhenAMutantHasNoResult() async throws {
         let sent = recordEvents(named: [.mutationTestingEndedEarly])

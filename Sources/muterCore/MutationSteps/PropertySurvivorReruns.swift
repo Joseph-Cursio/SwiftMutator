@@ -138,7 +138,12 @@ extension PerformMutationTesting {
             )
         let keptLog = keeps && !context.state.loggingDirectory.isEmpty ? name : nil
         fileManager.keepLog(
-            finished.run.testLog, writtenTo: finished.output, by: ioDelegate, named: keptLog, state: context.state
+            finished.run.testLog,
+            writtenTo: finished.output,
+            by: ioDelegate,
+            named: keptLog,
+            state: context.state,
+            heading: Self.heading(of: finished, run: .propertyTestsAgain(run: run, runs: runs), in: context)
         )
         guard !passed || run == runs else { return false }
 

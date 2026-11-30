@@ -32,7 +32,7 @@ Coverage skipped (--skip-coverage)
 | `Sources/File10.swift` | 1 | 100% |
 | `Sources/File11.swift` | 1 | 100% |
 | `Sources/File12.swift` | 1 | 100% |
-| `Sources/Broken.swift` | 1 | 0% |
+| `Sources/Broken.swift` | 1 | none |
 | `Sources/Unproven.swift` | 1 | 100% |
 
 ### Surviving mutants (1)

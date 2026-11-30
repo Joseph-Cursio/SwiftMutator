@@ -5,12 +5,16 @@ import Foundation
 /// left, and from the second on, what they came to and the mutant, as in this line, here split in two:
 ///
 ///     [13:13:25] 1103 of 2497 (44%) | 838 killed, 262 survived, 3 timed out | 47 min left
-///     | survived at Rules.swift:42:17 (changed == to !=)
+///     | survived at Sources/Foo/Rules.swift:42:17 (changed == to !=)
 ///
 /// While no mutant finishes for a minute, a line each minute names the mutants under way, so that a hung run doesn't
-/// look like a slow one (`Heartbeat`):
+/// look like a slow one (`Heartbeat`), as in this line, split in two too:
 ///
-///     [13:20:05] still testing | worker 1: Rules.swift:42:17 for 75 s | worker 2: Walker.swift:10:3 for 61 s
+///     [13:20:05] still testing | worker 1: Sources/Foo/Rules.swift:42:17 for 75 s
+///     | worker 2: Sources/Bar/Walker.swift:10:3 for 61 s
+///
+/// Each names a mutant by its file's path relative to the project, as the reports do, so that files of the same name
+/// in two modules differ.
 ///
 /// No number follows "killed", so no line matches a script's `killed [0-9]+`, which looks for the report's "your test
 /// suite killed 1520". No line starts with a file's place or says "warning:", which Xcode would take for an issue.
@@ -36,9 +40,8 @@ struct ProgressLines {
         let verdict = MutantVerdict(mutant.testSuiteOutcome)
         tested += 1
         counts[verdict, default: 0] += 1
-        let place = "\(mutant.point.fileName):\(mutant.point.position.line):\(mutant.point.position.column)"
         let change = mutant.snapshot.description.isEmpty ? "" : " (\(mutant.snapshot.description))"
-        return line(at: time, mutant: "\(verdict.words(1)) at \(place)\(change)")
+        return line(at: time, mutant: "\(verdict.words(1)) at \(mutant.place)\(change)")
     }
 
     /// The line that names the mutants under way, while none finishes: each one's place and how long it has run, and

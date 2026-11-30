@@ -1243,7 +1243,9 @@ mutant can be blamed, or 20 builds have failed:
 
 - **What it records.** Each one is a build error, in the results file and in every report, with a log
   of its own that gives the compiler's error. Its tests never ran, so it counts for neither the score
-  nor the 5 build errors in a row that stop a run. The run ends by saying how many there were.
+  nor the 5 build errors in a row that stop a run. The run ends by saying how many there were. A
+  file whose every mutant was a build error has no score in the reports' file tables, which show
+  "none", and the JSON report leaves out its `mutationScore`.
 - **Which mutants it blames.** An error in a mutant's own code takes out that mutant. An error on a
   list of mutants as a whole takes out the list. An error elsewhere, such as a missing `return`, takes
   out the mutants around it that remove a statement, and if it stays, the other mutants of the
@@ -1402,8 +1404,12 @@ the log with cursor movements. So SwiftMutator prints a line once the baseline p
 each mutant finishes instead, and flushes each line as it prints it:
 
 ```
-[13:13:25] 1103 of 2497 (44%) | 838 killed, 262 survived, 3 timed out | 47 min left | survived at Rules.swift:42:17 (changed < to !=)
+[13:13:25] 1103 of 2497 (44%) | 838 killed, 262 survived, 3 timed out | 47 min left | survived at Sources/Lint/Rules.swift:42:17 (changed < to !=)
 ```
+
+Each line names the mutant by its file's path relative to the project, as the reports do, so two
+files of the same name in different modules differ. So does the line printed each minute that no
+mutant finishes, which names the mutants still running.
 
 So `tail -f run.log` follows the run, and `grep 'survived at' run.log` lists the survivors so far,
 and `grep 'not covered at' run.log` the mutants [no test reached](#whether-a-mutants-code-ran).
@@ -1436,8 +1442,12 @@ mutant's switch, which shows it could have made the first. They sit in
 - **A survivor whose code never ran is _not covered_.** No test reached it, so nothing could have
   killed it. The reports list these apart from survivors, and the progress lines and counts say
   "not covered". The score counts them as it counts survivors, so they weigh against it, and a
-  survivor turning into one changes neither the score nor `--fail-under`. Its line in the results
-  file still says `passed`, with `activated: false`. A label in the triage file stays on it.
+  survivor turning into one changes neither the score nor `--fail-under`. That is by design: a
+  mutant no test reaches is as much a gap in the tests as one they reach and miss, so leaving it out
+  would raise the score for untested code. And since [not every run can show](#whether-a-mutants-code-ran)
+  whether a mutant's code ran, a score without them would differ between two runs of the same tests.
+  Its line in the results file still says `passed`, with `activated: false`. A label in the triage
+  file stays on it.
 - **A kill whose code never ran is tested again, by itself.** A flaky test or a crash at launch may
   have failed it, and what this run shows stands in its place: a kill if its code runs and its tests
   fail, a survivor if its code runs and they pass, not covered if neither. So a kill can turn out not
@@ -1832,6 +1842,7 @@ status and its log say why it stopped.
 | `mutantsByOutcome` | As the JSON report's |
 | `durationSeconds` | How long mutation testing took, over every session |
 | `codeCoverage` | The project's coverage, percent. Left out when it wasn't gathered. |
+| `codeCoverageNotGathered` | Why there is no `codeCoverage`: `skipped`, by `--skip-coverage` or a run of one mutant, or `failed`, when SwiftMutator couldn't gather it. Left out when there is coverage. |
 | `mutant` | For a run of one mutant (`--mutant`), its key. |
 | `shards` | When it covers only some shards of a `--shard` split, so its score isn't the whole run's: `indices`, `count` and `mutantsInAllShards`, as the JSON report's. |
 | `report` | The report `-o` saved, or a stopped run's partial report beside it. Left out when none was saved. |
@@ -2960,8 +2971,8 @@ swift-mutator run --sample 200
 ```
 
 On SwiftProjectLint, a sample of 200 of its 871 mutants took 16 minutes, stopped and resumed once,
-where the whole run takes 46. It scored 78%, and the whole run 77%; the report gave the margin as
-5.0 points. Every one of the 200 verdicts was the whole run's.
+where the whole run takes 46. It scored 78%, and the whole run 77%; the report, which then gave a
+symmetric margin, gave 5.0 points. Every one of the 200 verdicts was the whole run's.
 
 - **Which mutants** follows from the seed and where each mutant is, by a hash of the seed and the
   mutant's path, operator, line and column. The same seed takes the same sample on any machine, and
@@ -2970,12 +2981,18 @@ where the whole run takes 46. It scored 78%, and the whole run 77%; the report g
 - **About N:** a place's repeats are in the sample or out of it together, so it can hold a few more
   than N. With no more than N mutants, it holds them all, and is the whole run.
 - **The reports say how close the score is.** The plain and HTML reports say the score is from a
-  sample of N of M mutants, and give its 95% margin; the JSON report gives them as `sample`. The
-  margin narrows with the finite-population correction. A run that stopped before every mutant had
-  a result gets none: its results are the first files', not a random part of the sample. A shard's
-  hash doesn't depend on the seed, so a shard's mutants are a random part of the sample: its own
-  report, and a merge of some of the shards, give a margin from their results, unless a shard given
-  has some of its results but not all.
+  sample of N of M mutants, and give the range a whole run's score is in at 95% confidence: "a
+  whole run's score is from 72.4% to 79.3%". The JSON report gives them as `sample`, the range as
+  `scoreInterval`, `{"low": 72.4, "high": 79.3}`. It is the exact interval for a sample drawn
+  without replacement (Clopper–Pearson's, with the hypergeometric distribution), so it holds the
+  whole run's score at least 95% of the time, narrows as the sample takes more of the mutants, and
+  never runs below 0% or past 100%: near 100% it reaches further down than up. Each end is rounded
+  outward to one decimal. Build errors aren't scored, so the whole run's scored mutants are taken to
+  be the same share as the sample's. A run that stopped before every mutant had a result gets none:
+  its results are the first files', not a random part of the sample. A shard's hash doesn't depend
+  on the seed, so a shard's mutants are a random part of the sample: its own report, and a merge of
+  some of the shards, give an interval from their results, unless a shard given has some of its
+  results but not all.
 - **It combines** with `--since`, `--changed-lines`, `--files-to-mutate`, `--operators` and
   `--skip-operators`, which
   choose the mutants it is taken from, and with `--shard`, which splits the sample. A sampled split
@@ -3068,10 +3085,30 @@ When it removes none but leaves some, a first line says where they are instead:
   resumed or reused.
 
 A SwiftPM mutant's run adds `--quiet`, so Swift Testing prints no line for each test or suite that
-starts or passes. Its log keeps each recorded issue, the run's summary, your tests' own output and
-any crash; on SwiftProjectLint a survivor's log went from about 960 KB to about 2 KB. Put `-v` or
-`--verbose` in `arguments` for full logs. Baselines run with `arguments` as they are, and XCTest's
-output doesn't change.
+starts or passes. `--quiet` doesn't touch XCTest's, so SwiftMutator drops XCTest's
+`Test Case '…' started.` and `Test Case '…' passed (…)` lines from the log itself, once the run
+ends. Its log keeps each recorded issue and failed test, a skipped test's line, the suites' lines and
+counts, the run's summary, your tests' own output and any crash; on SwiftProjectLint a survivor's
+log went from about 960 KB to about 2 KB. Put `-v` or `--verbose` in `arguments` for full logs.
+Baselines run with `arguments` as they are, and keep every line.
+
+Each mutant's kept log starts with a heading that says what it is a run of, before the test
+command's output:
+
+```text
+Mutant:    Sources/Lint/Rules.swift:42:17
+Operator:  RelationalOperatorReplacement
+Change:    count < limit → count >= limit
+Run:       first
+Outcome:   mutant killed (test failure)
+Duration:  4.21 s
+────────────────────────────────────────
+```
+
+`Run:` says which of the mutant's runs it was: `first`, `again, after timing out`,
+`property tests alone` and so on. `Outcome:` is what that run came to, which a later run can
+change, as the results file then shows. The heading is added once the run is recorded, so nothing
+reads it as test output.
 
 `swift-mutator report` makes a run's report from its results file, in any format. The log folder
 is beside the project, not in it, so from the project's folder, where `run` is run or that

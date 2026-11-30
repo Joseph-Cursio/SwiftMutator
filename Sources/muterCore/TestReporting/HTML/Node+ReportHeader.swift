@@ -12,8 +12,8 @@ private extension Date {
 
 /// The HTML report's frame: its header of boxes, theme toggle, summary, section dividers and footer.
 extension Node where Context: HTML.BodyContext {
-    /// The report's header: the logo, then a box for the score, the score without suspect tests, the coverage, the
-    /// part of the project tested, and the operators applied.
+    /// The report's header: the logo, then a box for the score, the score without suspect tests, the coverage or why
+    /// there is none, the part of the project tested, and the operators applied.
     static func muterHeader(from testReport: MuterTestReport) -> Self {
         .header(
             .div(.class("logo"), .raw(muterLogo)),
@@ -38,6 +38,13 @@ extension Node where Context: HTML.BodyContext {
                     background: HTMLReporter.scoreColor(for: coverage),
                     .p(.class("small"), "Code Coverage"),
                     .h1("\(coverage)%")
+                )
+            },
+            .unwrap(testReport.coverageNotGathered) { reason in
+                .headerItem(
+                    background: "#7f8c8d",
+                    .p(.class("small"), "Code Coverage"),
+                    .h1(.text(reason == .skipped ? "Skipped" : "Not gathered"))
                 )
             },
             .scopeItems(of: testReport),
@@ -82,10 +89,11 @@ extension Node where Context: HTML.BodyContext {
                         .text("Sample tested, of \(sample.mutantsSampledFrom) mutants (seed \(sample.seed))")
                     ),
                     .h1(.text(
-                        (sample.margin != nil && sample.mutantsTested < sample.mutantsSampled
+                        (sample.scoreInterval != nil && sample.mutantsTested < sample.mutantsSampled
                             ? "\(sample.mutantsTested) of \(sample.mutantsSampled), "
                             : "\(sample.mutantsSampled), ")
-                            + (sample.margin.map { "score ± \($0)" } ?? "\(sample.mutantsTested) with a result")
+                            + (sample.scoreInterval.map { "score \($0.description)" }
+                                ?? "\(sample.mutantsTested) with a result")
                     ))
                 )
             },

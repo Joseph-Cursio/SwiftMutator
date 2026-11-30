@@ -105,7 +105,9 @@ extension PerformMutationTestingTests {
         // The first run's from its text, as the second wrote over its file; the second's from that file.
         let launchFailedLog = "/logs/" + MutationTestLog.launchFailedFileName(for: firstLog)
         XCTAssertEqual(fileManager.createdFiles[launchFailedLog], Data(launchFailed.utf8))
-        XCTAssertEqual(fileManager.createdFiles["/logs/" + firstLog], Data("the second run's log".utf8))
+        XCTAssertEqual(
+            MutantLogHeading.output(of: fileManager.createdFiles["/logs/" + firstLog]), "the second run's log"
+        )
         XCTAssertFalse(ioDelegate.keptOutputs.contains { $0.path == launchFailedLog })
     }
 

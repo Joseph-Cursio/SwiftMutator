@@ -163,7 +163,8 @@ extension PerformMutationTesting {
         context.session.outcomes[finished.index] = outcome
         // Before any event, so a log the console names, such as `--mutant`'s, is there.
         fileManager.keepLog(
-            finished.run.testLog, writtenTo: finished.output, by: ioDelegate, named: keptLog, state: context.state
+            finished.run.testLog, writtenTo: finished.output, by: ioDelegate, named: keptLog, state: context.state,
+            heading: Self.heading(of: finished, by: job, key: key, rerun: rerun, outcome: outcome.testSuiteOutcome)
         )
         sendingTheRunTheSimulatorFailedToLaunch(before: finished, of: outcome, logName: log, state: context.state)
 
@@ -175,6 +176,36 @@ extension PerformMutationTesting {
             keptFileName: log
         )
         return (outcome, mutationLog)
+    }
+
+    /// The heading of the kept log of `finished`, the run of `job`'s mutant keyed `key`, or of its `rerun`, which came
+    /// to `outcome` (`MutantLogHeading`).
+    private static func heading(
+        of finished: FinishedRun,
+        by job: MutantJob,
+        key: MutantKey,
+        rerun: MutantResult.Rerun?,
+        outcome: TestSuiteOutcome
+    ) -> String {
+        MutantLogHeading.text(
+            key: key,
+            snapshot: job.schema.snapshot,
+            run: rerun.map { .again(because: $0.because) } ?? .first,
+            outcome: outcome,
+            seconds: finished.seconds
+        )
+    }
+
+    /// The heading of the kept log of `finished`, a later `run` of a mutant this session recorded, whose change its
+    /// outcome keeps (`MutantLogHeading`).
+    static func heading(of finished: FinishedRun, run: MutantLogHeading.Run, in context: RunContext) -> String {
+        MutantLogHeading.text(
+            key: context.session.keys[finished.index],
+            snapshot: context.session.outcomes[finished.index]?.snapshot,
+            run: run,
+            outcome: finished.run.outcome,
+            seconds: finished.seconds
+        )
     }
 
     /// The name the log of the run of the mutant keyed `key`, or of its `rerun`, is kept under, if its line keeps one.

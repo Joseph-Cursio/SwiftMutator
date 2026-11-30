@@ -57,14 +57,14 @@ final class ReportsOfMutantsNotTestedTests: MuterTestCase {
         XCTAssertNil(summary.mutationScore)
     }
 
-    func test_aSampleWithNothingScored_hasNoMargin_andSaysSo() throws {
+    func test_aSampleWithNothingScored_hasNoInterval_andSaysSo() throws {
         let selection = SampleSelection(size: 1, seed: 3, mutantsSampledFrom: 4, mutantsSampled: 1)
 
         let scope = try XCTUnwrap(SampleScope(selection, killed: 0, scored: 0, tested: 1, cutShort: false))
 
-        XCTAssertNil(scope.marginOfError)
+        XCTAssertNil(scope.scoreInterval)
         XCTAssertTrue(scope.sentence.contains("every one with a result was a build error"), scope.sentence)
-        XCTAssertFalse(scope.sentence.contains("within"), scope.sentence)
+        XCTAssertFalse(scope.sentence.contains("at 95% confidence"), scope.sentence)
     }
 
     func test_aMergedReportsDetails_comeFromTheFirstShardThatTestedAny() throws {

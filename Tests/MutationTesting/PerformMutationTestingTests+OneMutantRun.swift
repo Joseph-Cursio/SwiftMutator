@@ -91,7 +91,10 @@ extension PerformMutationTestingTests {
         let run = try XCTUnwrap(sent().first?.object as? OneMutantRun)
         XCTAssertEqual(run.outcome, .failed)
         XCTAssertEqual(run.logPath, "/logs/" + MutationTestLog.keptFileName(for: key))
-        XCTAssertEqual(fileManager.createdFiles["/logs/" + MutationTestLog.keptFileName(for: key)], Data(killing.utf8))
+        XCTAssertEqual(
+            MutantLogHeading.output(of: fileManager.createdFiles["/logs/" + MutationTestLog.keptFileName(for: key)]),
+            killing
+        )
         let record = try XCTUnwrap(resultsFiles.records(MutantResult.self).first)
         XCTAssertEqual(record.killedBy?.map(\.name), ["sum()"])
         XCTAssertEqual(record.log, MutationTestLog.keptFileName(for: key))

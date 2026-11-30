@@ -34,7 +34,7 @@ extension Node where Context: HTML.BodyContext {
                     .tr(
                         .td(.class("left-aligned"), .text(report.relativePath)),
                         .td(.class("right-aligned"), "\(report.appliedOperators.count)"),
-                        .td(.class("right-aligned"), .style("color: \(report.scoreColor)"), "\(report.mutationScore)")
+                        .td(.class("right-aligned"), .style("color: \(report.scoreColor)"), .text(report.scoreCell))
                     )
                 }
             )

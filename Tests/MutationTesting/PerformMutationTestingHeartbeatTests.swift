@@ -42,7 +42,7 @@ final class PerformMutationTestingHeartbeatTests: MuterTestCase {
         _ = try await sut.run(with: state)
 
         XCTAssertEqual(sent.value, [
-            StillTesting(runs: [.init(worker: 0, place: "Sum.swift:3:5", seconds: 75)], workers: 1),
+            StillTesting(runs: [.init(worker: 0, place: "Sources/Sum.swift:3:5", seconds: 75)], workers: 1),
         ])
     }
 
@@ -59,8 +59,8 @@ final class PerformMutationTestingHeartbeatTests: MuterTestCase {
         XCTAssertEqual(sent.value, [
             StillTesting(
                 runs: [
-                    .init(worker: 0, place: "Sum.swift:3:5", seconds: 75),
-                    .init(worker: 1, place: "Sum.swift:7:5", seconds: 75),
+                    .init(worker: 0, place: "Sources/Sum.swift:3:5", seconds: 75),
+                    .init(worker: 1, place: "Sources/Sum.swift:7:5", seconds: 75),
                 ],
                 workers: 2
             ),

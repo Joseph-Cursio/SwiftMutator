@@ -111,8 +111,8 @@ extension TestSuiteOutcome {
 }
 
 extension FileReport {
-    /// Its score's color in the HTML report.
-    var scoreColor: String { HTMLReporter.scoreColor(for: mutationScore) }
+    /// Its score's color in the HTML report; grey when it has none.
+    var scoreColor: String { mutationScore.map(HTMLReporter.scoreColor) ?? "#7f8c8d" }
 }
 
 extension MuterTestReport {
