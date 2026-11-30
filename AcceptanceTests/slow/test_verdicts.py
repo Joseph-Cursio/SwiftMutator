@@ -76,6 +76,48 @@ class VerdictsTests(unittest.TestCase):
     def full(self, name="full.jsonl"):
         return self.write(name, header(), mutant(1), mutant(2, "passed"), mutant(3, "timeout"), end())
 
+    def shard(self, name, index, *records, count=2):
+        return self.write(name, header(shard={"index": index, "count": count}), *records, end())
+
+    # Together the shards are a whole run: every mutant once, each with the reference's verdict.
+    def test_theShardsOfASplit_together_areTheReferences(self):
+        _, _, reference = self.reference(self.full("a.jsonl"), self.full("b.jsonl"))
+        first = self.shard("s1.jsonl", 1, mutant(1), mutant(3, "timeout"))
+        second = self.shard("s2.jsonl", 2, mutant(2, "passed"))
+        code, output = self.run_command("expect-shards", second, first, "--reference", reference)
+        self.assertEqual(code, 0, output)
+        self.assertIn("3 mutants", output)
+
+    def test_shardsThatArentTheWholeSplit_orOverlap_fail(self):
+        _, _, reference = self.reference(self.full("a.jsonl"), self.full("b.jsonl"))
+        first = self.shard("s1.jsonl", 1, mutant(1), mutant(3, "timeout"))
+        code, output = self.run_command("expect-shards", first, "--reference", reference)
+        self.assertEqual(code, 1, output)
+        self.assertIn("not every shard of the split once", output)
+        self.assertIn("not discovered", output)
+        both = self.shard("s2.jsonl", 2, mutant(2, "passed"), mutant(1))
+        code, output = self.run_command("expect-shards", first, both, "--reference", reference)
+        self.assertEqual(code, 1, output)
+        self.assertIn("a result in more than one shard's file", output)
+        whole = self.full("whole.jsonl")
+        code, output = self.run_command("expect-shards", first, whole, "--reference", reference)
+        self.assertEqual(code, 1, output)
+        self.assertIn("not a shard's results file", output)
+
+    # A reuse of both shards' files keeps what a reuse of a whole run's would: all but the timeout.
+    def test_aReuseOfEveryShard_keepsWhatAReuseOfTheWholeRunKeeps(self):
+        first = self.shard("s1.jsonl", 1, mutant(1), mutant(3, "timeout"))
+        second = self.shard("s2.jsonl", 2, mutant(2, "passed"))
+        origin = {"resultsFile": first, "session": 1}
+        reuse = self.write("reuse.jsonl", header(discovered=3, to_test=1, reused=2),
+                           mutant(1, reusedFrom=origin), mutant(2, "passed", reusedFrom={**origin, "resultsFile": second}),
+                           mutant(3, "timeout"), end())
+        code, output = self.run_command("expect-reuse", first, reuse, "--also-full", second)
+        self.assertEqual(code, 0, output)
+        code, output = self.run_command("expect-reuse", first, reuse)
+        self.assertEqual(code, 1, output)
+        self.assertIn("kept, though it should be tested again", output)
+
     # A retired line drops the results it lists, as SwiftMutator's reader does.
     def test_aRetiredResult_isNoLongerStoodBy(self):
         path = self.write("r.jsonl", header(), mutant(1), mutant(2), end(reason="interrupted"),

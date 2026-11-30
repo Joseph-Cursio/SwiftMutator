@@ -31,6 +31,10 @@ struct LoadResumeState: MutationStep {
 
     func run(with state: AnyMutationTestState) async throws -> [MutationTestState.Change] {
         guard let continuedURL = state.runOptions.continuedFrom else { return [] }
+        if state.runOptions.isReuse, state.runOptions.reuseURLs.count > 1 {
+            let paths = try state.runOptions.reuseURLs.map { try ResultsFile.find(at: $0.path, using: fileManager) }
+            return try await [.resumeStateLoaded(reuse(paths, against: state))]
+        }
         let path = try ResultsFile.find(at: continuedURL.path, using: fileManager)
         if state.runOptions.isReuse {
             return try await [.resumeStateLoaded(check(nil, at: path, against: state))]
@@ -72,6 +76,94 @@ struct LoadResumeState: MutationStep {
             file.close()
             throw error
         }
+    }
+
+    /// The reuse of the results files at `paths`, shards of one split (`--reuse` given more than once), once they are
+    /// checked as `report` checks the shards it merges (`MergedShards.shards(of:)`), so that their results could be a
+    /// whole run's, and each is checked against `state`'s run as a reuse of it alone would be. Refused, for the first
+    /// file that is, unless this run would reproduce every file's results. Their results are combined as one file's
+    /// (`RecordedResults.combining(_:)`), the lowest shard's first, and the lowest shard's file stands for them where
+    /// a reuse names one.
+    private func reuse(_ paths: [String], against state: AnyMutationTestState) async throws -> ResumeState {
+        let read = try paths.map { path in (path: path, recorded: try readForReuse(at: path)) }
+        let parts: [MergedShards.Part]
+        do {
+            parts = try MergedShards.shards(of: read)
+            if let testedTwice = MergedShards.results(of: parts).testedTwice {
+                throw MergeRefused(reasons: [testedTwice])
+            }
+        } catch let refused as MergeRefused {
+            throw ResumeRefused(
+                path: paths[0],
+                reasons: refused.reasons.map(ResumeRefusal.notShardsOfOneSplit),
+                beforeTheCopy: true,
+                isReuse: true,
+                otherPaths: Array(paths.dropFirst())
+            )
+        }
+        let current = await provenance(state.muterConfiguration)
+        try Task.checkCancellation()
+        let (forced, notices) = try Self.check(parts, against: state, provenance: current)
+        let combined = RecordedResults.combining(parts.map(\.recorded))
+        let reference = parts[0]
+        return ResumeState(
+            path: reference.path,
+            file: nil,
+            recorded: combined.recorded,
+            lastHeader: reference.header,
+            provenance: current,
+            forced: forced,
+            notices: notices,
+            reusedFolders: ReusedFolders(holding: parts.map { part in
+                (folders: [part.path.deletingLastPathComponent] + part.recorded.headers.map(\.logDirectory),
+                 resultsFile: part.path)
+            }),
+            files: parts.map { ResumeState.StartingFile(path: $0.path, recorded: $0.recorded, lastHeader: $0.header) },
+            origins: combined.origins
+        )
+    }
+
+    /// What the results file at `path`, which a reuse of several files names, recorded: refused, as a reuse of it
+    /// alone would be, when its run stopped before its first mutant.
+    private func readForReuse(at path: String) throws -> RecordedResults {
+        guard let data = fileManager.contents(atPath: path) else {
+            throw ResultsFileError.unreadable(path: path)
+        }
+        do {
+            return try RecordedResults.read(data, path: path)
+        } catch let ResultsFileError.stoppedBeforeFirstMutant(_, stopped) {
+            throw ResumeRefused(
+                path: path, reasons: [.stoppedBeforeFirstMutant(stopped)], beforeTheCopy: true, isReuse: true
+            )
+        }
+    }
+
+    /// Each of `parts`, shards' files, compared with `state`'s run, whose build and toolchain are `provenance`, as a
+    /// reuse of it alone would be: refused for the first that can't be reused, and otherwise every difference
+    /// `--force-reuse` let through, and every notice, each once.
+    private static func check(
+        _ parts: [MergedShards.Part],
+        against state: AnyMutationTestState,
+        provenance: Provenance
+    ) throws -> (forced: [String], notices: [String]) {
+        var forced: [String] = []
+        var notices: [String] = []
+        for part in parts {
+            let verdict = ResumeCheck.compare(
+                part.header,
+                with: ResumeCheck.Current(state: state, provenance: provenance),
+                forcing: state.runOptions.forceResume,
+                for: .reuse,
+                longestLimit: longestLimit(of: part.recorded)
+            )
+            let reasons = verdict.refusals + filesReplacing(part.path, state: state)
+            guard reasons.isEmpty else {
+                throw ResumeRefused(path: part.path, reasons: reasons, beforeTheCopy: true, isReuse: true)
+            }
+            forced += verdict.forced.filter { !forced.contains($0) }
+            notices += verdict.notices.filter { !notices.contains($0) }
+        }
+        return (forced, notices)
     }
 
     /// The resume of the run that `file`, at `path`, recorded, once it is checked against `state`'s run: refused unless

@@ -94,11 +94,11 @@ struct Run: RunCommand {
         help: ArgumentHelp(
             "Start a new run from an earlier run's results file, or the log folder of any of its sessions, "
                 + "finished or not. Only mutants without a result that still holds are tested, and the new run "
-                + "writes a results file of its own.",
+                + "writes a results file of its own. Repeat it to start from several shards' files of one split.",
             valueName: "results"
         )
     )
-    var reuse: URL?
+    var reuse: [URL] = []
 
     @Option(
         name: .customLong("reuse-ignoring"),
@@ -159,7 +159,7 @@ struct Run: RunCommand {
             propertyTests: reportOptions.propertyTestGlobs,
             keyFlags: KeyFlags(from: [selection, options, copying, testing, reruns]),
             resumeURL: resuming.resume,
-            reuseURL: reuse,
+            reuseURLs: reuse,
             // Only one of each pair can be given: `validate()` ties each to its own option.
             resumeIgnoring: resuming.resume == nil ? reuseIgnoring : resuming.resumeIgnoring,
             forceResume: resuming.resume == nil ? forceReuse : resuming.forceResume,
@@ -195,10 +195,10 @@ struct Run: RunCommand {
         }
         try validateSample()
         try validateMutant()
-        if resuming.resume != nil, reuse != nil {
+        if resuming.resume != nil, !reuse.isEmpty {
             throw ValidationError("--resume and --reuse can't be given together.")
         }
-        if reuse == nil {
+        if reuse.isEmpty {
             if !reuseIgnoring.isEmpty {
                 throw ValidationError("--reuse-ignoring only applies with --reuse.")
             }
@@ -237,7 +237,7 @@ struct Run: RunCommand {
             ("--shard", (shard?.count ?? 1) > 1),
             ("--sample", sample != nil),
             ("--resume", resuming.resume != nil),
-            ("--reuse", reuse != nil),
+            ("--reuse", !reuse.isEmpty),
         ]
         if let other = others.first(where: \.isGiven) {
             throw ValidationError("--mutant can't be given with \(other.option).")

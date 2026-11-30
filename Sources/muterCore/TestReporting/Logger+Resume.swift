@@ -15,7 +15,7 @@ extension Logger {
     /// "♻️ Resuming the run in …": how many results still hold, and how many mutants are left to test and why.
     private func printResumedResults(_ summary: ResumeSummary) {
         let resuming = summary.isReuse
-            ? "♻️ Reusing the results in \(summary.path.bold): "
+            ? "♻️ Reusing the results in \(Self.listed(([summary.path] + summary.otherPaths).map(\.bold))): "
             : "♻️ Resuming the run in \(summary.path.bold): "
         let reused = summary.reused == 1 ? "1 result still holds" : "\(summary.reused) results still hold"
         if summary.toTest == 0 {

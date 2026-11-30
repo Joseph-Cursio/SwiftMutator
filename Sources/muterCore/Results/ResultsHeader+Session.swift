@@ -7,10 +7,10 @@ extension ResultsHeader {
     /// `--force-resume` let through. It records its project tree as what changed since the last session's, in
     /// `ResultsCoding.projectDeltaFormatVersion`, or, when that session recorded none, in full, in
     /// `resumedFormatVersion`. A session that reuses an earlier run's results is a first session, which says the same,
-    /// and the file it reused from. A session whose `mutant` lines may have no `log` is in `omittedLogsFormatVersion`,
-    /// whichever session it is: one that tests mutants, but for `--mutant`'s one, without `keepAllLogs`, and one that
-    /// copies reused results with no `log`, `copyingLinesWithoutLogs`. `workersOnOwnSimulators` says where an
-    /// xcodebuild session's workers tested.
+    /// and the file it reused from, or the files. A session whose `mutant` lines may have no `log` is in
+    /// `omittedLogsFormatVersion`, whichever session it is: one that tests mutants, but for `--mutant`'s one, without
+    /// `keepAllLogs`, and one that copies reused results with no `log`, `copyingLinesWithoutLogs`.
+    /// `workersOnOwnSimulators` says where an xcodebuild session's workers tested.
     init(
         session: Int,
         startedAt: Date,
@@ -27,6 +27,7 @@ extension ResultsHeader {
         waived: [String]? = nil,
         forced: [String]? = nil,
         reusedFrom: String? = nil,
+        alsoReusedFrom: [String]? = nil,
         copyingLinesWithoutLogs: Bool = false,
         workersOnOwnSimulators: WorkerDestination = .notRecorded
     ) {
@@ -72,6 +73,7 @@ extension ResultsHeader {
             testBundlesRunDirectly: configuration.directTestRun != nil,
             configurationWorkedOut: state.muterConfiguration.workedOut,
             reusedFrom: reusedFrom,
+            alsoReusedFrom: alsoReusedFrom,
             since: state.changeSelection,
             shard: state.shardSelection,
             sample: state.sampleSelection,
