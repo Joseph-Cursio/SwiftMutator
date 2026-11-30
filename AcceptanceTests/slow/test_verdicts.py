@@ -73,6 +73,24 @@ class VerdictsTests(unittest.TestCase):
         code, output = self.run_command(*args, *(["--allowlist", allowlist] if allowlist else []))
         return code, output, out
 
+    def targets(self):
+        """A describe of a package with libraries A, in Sources/A, and B, in Sources/B, each with a test target, in
+        Tests/ATests and Tests/BTests, and a local package, Kit, that B depends on by its product."""
+        def target(name, kind, path, sources, targets=(), products=()):
+            return {"name": name, "type": kind, "path": path, "sources": list(sources),
+                    "target_dependencies": list(targets), "product_dependencies": list(products)}
+        root = {"targets": [target("A", "library", "Sources/A", ["A.swift"]),
+                            target("B", "library", "Sources/B", ["B.swift", "Other.swift"], products=["Kit"]),
+                            target("ATests", "test", "Tests/ATests", ["ATests.swift"], targets=["A"]),
+                            target("BTests", "test", "Tests/BTests", ["BTests.swift"], targets=["B"])],
+                "products": [{"name": "A", "targets": ["A"]}]}
+        kit = {"targets": [target("Kit", "library", "Sources/Kit", ["Kit.swift"])],
+               "products": [{"name": "Kit", "targets": ["Kit"]}]}
+        path = os.path.join(self.folder, "targets.json")
+        with open(path, "w") as file:
+            json.dump([{"folder": "", "description": root}, {"folder": "Packages/Kit", "description": kit}], file)
+        return path
+
     def full(self, name="full.jsonl"):
         return self.write(name, header(), mutant(1), mutant(2, "passed"), mutant(3, "timeout"), end())
 
@@ -333,10 +351,38 @@ class VerdictsTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("kept, though it should be tested again", output)
 
-    def test_expectNoneReused_failsOnAPlanThatKeepsAny(self):
-        self.assertEqual(self.run_command("expect-none-reused", self.write("a.jsonl", header()))[0], 0)
-        code, _ = self.run_command("expect-none-reused", self.write("b.jsonl", header(to_test=2, reused=1)))
+    # The graph SwiftMutator's TargetGraph documents: a change reaches a mutant only through a test target or the
+    # mutant's own dependencies, and any file no narrowing target lists alone reaches every mutant.
+    def test_theTargetGraph_reachesThroughDependenciesAndTestTargetsOnly(self):
+        graph = verdicts.target_graph(self.targets())
+        self.assertFalse(graph.can_affect("Sources/A/A.swift", "Sources/B/B.swift"))
+        self.assertFalse(graph.can_affect("Sources/B/B.swift", "Tests/ATests/ATests.swift"))
+        self.assertTrue(graph.can_affect("Sources/B/B.swift", "Packages/Kit/Sources/Kit/Kit.swift"))
+        self.assertFalse(graph.can_affect("Sources/A/A.swift", "Packages/Kit/Sources/Kit/Kit.swift"))
+        self.assertTrue(graph.can_affect("Sources/B/B.swift", "Tests/BTests/BTests.swift"))
+        for changed in ("Package.swift", "Sources/B/Gone.swift"):
+            self.assertTrue(graph.can_affect("Sources/A/A.swift", changed), changed)
+        self.assertTrue(graph.can_affect("Sources/Elsewhere.swift", "Sources/B/B.swift"))
+
+    # After a change to a file other than a test, a plain reuse plans to keep only the results out of the change's reach
+    # by the targets, and nothing without them.
+    def test_expectNarrowed_keepsOnlyWhatTheChangeCantReach(self):
+        full = self.write("full.jsonl", header(), mutant(1, path="Sources/A/A.swift"),
+                          mutant(2, "passed", path="Sources/B/B.swift"), mutant(3, "timeout", path="Sources/A/A.swift"),
+                          end())
+        kept = {"reusedFrom": {"resultsFile": full, "session": 1}}
+        targets = ["--changed-path", "Sources/B/Other.swift", "--targets", self.targets()]
+        good = self.write("good.jsonl", header(to_test=2, reused=1), mutant(1, path="Sources/A/A.swift", **kept))
+        self.assertEqual(self.run_command("expect-narrowed", full, good, *targets)[0], 0)
+        over = self.write("over.jsonl", header(to_test=1, reused=2), mutant(1, path="Sources/A/A.swift", **kept),
+                          mutant(2, "passed", path="Sources/B/B.swift", **kept))
+        code, output = self.run_command("expect-narrowed", full, over, *targets)
         self.assertEqual(code, 1)
+        self.assertIn("B.swift:2:5:RelationalOperatorReplacement:0: kept, though the change can reach it", output)
+        # Without targets, as for xcodebuild, a plan that keeps any fails.
+        none = ["--changed-path", "Sources/B/Other.swift"]
+        self.assertEqual(self.run_command("expect-narrowed", full, self.write("a.jsonl", header()), *none)[0], 0)
+        self.assertEqual(self.run_command("expect-narrowed", full, good, *none)[0], 1)
 
     def test_expectTestChange_failsOnAKeptKillOnlyTheChangedFileMade(self):
         only = [{"name": "t()", "location": "ATests.swift:3:5"}]
@@ -361,40 +407,75 @@ class VerdictsTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("only ATests.swift's tests killed it", output)
 
-    # XCTest's test names carry no file, so SwiftMutator keeps no kill once a test file changes: every kill is tested
-    # again, and the reuse's verdicts are still the edited tree's.
-    def test_expectTestChange_killsNeverHold_failsOnAnyKeptKill(self):
+    # A survivor out of the changed test file's reach by the package's targets may be kept; one in reach, or any without
+    # the targets, may not.
+    def test_expectTestChange_keepsOnlySurvivorsOutOfTheChangedFilesReach(self):
+        other = [{"name": "u()", "location": "BTests.swift:9:5"}]
+        full = self.write("full.jsonl", header(), mutant(1, "passed", path="Sources/A/A.swift"),
+                          mutant(2, killed_by=other, path="Sources/B/B.swift"),
+                          mutant(3, "passed", path="Sources/B/B.swift"), end())
+        fresh = self.write("fresh.jsonl", header(), mutant(1, "passed", path="Sources/A/A.swift"),
+                           mutant(2, killed_by=other, path="Sources/B/B.swift"),
+                           mutant(3, "passed", path="Sources/B/B.swift"), end())
+        kept = {"reusedFrom": {"resultsFile": full, "session": 1}}
+        args = ["--test-file", "Tests/BTests/BTests.swift", "--targets", self.targets()]
+        good = self.write("good.jsonl", header(reused=2, reusedFrom=full), mutant(1, "passed", path="Sources/A/A.swift", **kept),
+                          mutant(2, killed_by=other, path="Sources/B/B.swift", **kept),
+                          mutant(3, "passed", path="Sources/B/B.swift"), end())
+        code, output = self.run_command("expect-test-change", full, good, fresh, *args)
+        self.assertNotIn("a survivor kept", output)
+        bad = self.write("bad.jsonl", header(reused=3, reusedFrom=full), mutant(1, "passed", path="Sources/A/A.swift", **kept),
+                         mutant(2, killed_by=other, path="Sources/B/B.swift", **kept),
+                         mutant(3, "passed", path="Sources/B/B.swift", **kept), end())
+        code, output = self.run_command("expect-test-change", full, bad, fresh, *args)
+        self.assertEqual(code, 1)
+        self.assertIn("B.swift:3:5:RelationalOperatorReplacement:0: a survivor kept", output)
+        code, output = self.run_command("expect-test-change", full, good, fresh, "--test-file", "Tests/BTests/BTests.swift")
+        self.assertIn("A.swift:1:5:RelationalOperatorReplacement:0: a survivor kept", output)
+
+    # XCTest's names carry no file: a kill's file is the test file declaring its class, so a kill only the changed
+    # file's class made is tested again, and another file's may be kept.
+    def test_expectTestChange_xctest_mapsKillsToTheirClassesFiles(self):
+        clone = os.path.join(self.folder, "clone")
+        os.makedirs(os.path.join(clone, "Tests", "YamsTests"))
+        for name, text in [("ATests.swift", "final class ATests: XCTestCase {}"),
+                           ("BTests.swift", "final class BTests: XCTestCase {}")]:
+            with open(os.path.join(clone, "Tests", "YamsTests", name), "w") as file:
+                file.write(text)
         a = [{"name": "-[YamsTests.ATests testA]"}]
         b = [{"name": "-[YamsTests.BTests testB]"}]
         full = self.write("full.jsonl", header(), mutant(1, killed_by=a), mutant(2, killed_by=b), mutant(3, "passed"), end())
         fresh = self.write("fresh.jsonl", header(), mutant(1, "passed"), mutant(2, killed_by=b), mutant(3, "passed"), end())
-        good = self.write("good.jsonl", header(reused=0, reusedFrom=full), mutant(1, "passed"), mutant(2, killed_by=b),
-                          mutant(3, "passed"), end())
-        args = ["--test-file", "Tests/YamsTests/ATests.swift", "--kills-never-hold"]
+        kept = {"reusedFrom": {"resultsFile": full, "session": 1}}
+        args = ["--test-file", "Tests/YamsTests/ATests.swift", "--xctest", clone]
+        good = self.write("good.jsonl", header(reused=1, reusedFrom=full), mutant(1, "passed"),
+                          mutant(2, killed_by=b, **kept), mutant(3, "passed"), end())
         code, output = self.run_command("expect-test-change", full, good, fresh, *args)
         self.assertEqual(code, 0, output)
-        kept = {"reusedFrom": {"resultsFile": full, "session": 1}}
-        bad = self.write("bad.jsonl", header(reused=1, reusedFrom=full), mutant(1, "passed"),
+        bad = self.write("bad.jsonl", header(reused=2, reusedFrom=full), mutant(1, killed_by=a, **kept),
                          mutant(2, killed_by=b, **kept), mutant(3, "passed"), end())
         code, output = self.run_command("expect-test-change", full, bad, fresh, *args)
         self.assertEqual(code, 1, output)
-        self.assertIn("A.swift:2:5:RelationalOperatorReplacement:0: kept, though no kill holds", output)
+        self.assertIn("A.swift:1:5:RelationalOperatorReplacement:0: kept, though only ATests.swift's tests killed it", output)
 
-    # Keeping nothing passes only for a reuse of `full` that saw a test file change: one that took the edit for another
-    # kind of change, reused other results, or never reused, keeps nothing too.
+    # Only a reuse of `full` that saw a test file change passes: one that took the edit for another kind of change,
+    # reused other results, or never reused, fails.
     def test_expectTestChange_needsAReuseThatSawATestFileChange(self):
-        b = [{"name": "-[YamsTests.BTests testB]"}]
-        full = self.write("full.jsonl", header(), mutant(1, killed_by=b), mutant(2, "passed"), mutant(3, "passed"), end())
-        fresh = self.write("fresh.jsonl", header(), mutant(1, "passed"), mutant(2, "passed"), mutant(3, "passed"), end())
-        reuse = self.write("reuse.jsonl", header(reused=0, reusedFrom=full), mutant(1, "passed"), mutant(2, "passed"),
-                           mutant(3, "passed"), end())
-        plain = self.write("plain.jsonl", header(), mutant(1, "passed"), mutant(2, "passed"), mutant(3, "passed"), end())
-        elsewhere = self.write("elsewhere.jsonl", header(reused=0, reusedFrom=os.path.join(self.folder, "old.jsonl")),
-                               mutant(1, "passed"), mutant(2, "passed"), mutant(3, "passed"), end())
+        a = [{"name": "a()", "location": "ATests.swift:3:5"}]
+        b = [{"name": "b()", "location": "BTests.swift:3:5"}]
+        full = self.write("full.jsonl", header(), mutant(1, killed_by=b), mutant(2, killed_by=a), mutant(3, "passed"), end())
+        fresh = self.write("fresh.jsonl", header(), mutant(1, killed_by=b), mutant(2, "passed"), mutant(3, "passed"), end())
+        kept = {"reusedFrom": {"resultsFile": full, "session": 1}}
+        reuse = self.write("reuse.jsonl", header(reused=1, reusedFrom=full), mutant(1, killed_by=b, **kept),
+                           mutant(2, "passed"), mutant(3, "passed"), end())
+        plain = self.write("plain.jsonl", header(), mutant(1, killed_by=b), mutant(2, "passed"), mutant(3, "passed"), end())
+        elsewhere = self.write("elsewhere.jsonl", header(reused=1, reusedFrom=os.path.join(self.folder, "old.jsonl")),
+                               mutant(1, killed_by=b, **kept), mutant(2, "passed"), mutant(3, "passed"), end())
         tests = self.write_text("tests.console", "Tested again: 3 as test files changed")
         other = self.write_text("other.console", "Tested again: 3 as other project files changed")
-        args = ["--test-file", "Tests/YamsTests/ATests.swift", "--kills-never-hold"]
-        self.assertEqual(self.run_command("expect-test-change", full, reuse, fresh, *args, "--console", tests)[0], 0)
+        args = ["--test-file", "Tests/X/ATests.swift"]
+        code, output = self.run_command("expect-test-change", full, reuse, fresh, *args, "--console", tests)
+        self.assertEqual(code, 0, output)
         code, output = self.run_command("expect-test-change", full, plain, fresh, *args, "--console", tests)
         self.assertEqual(code, 1, output)
         self.assertIn("the run's header names no results it reused", output)
