@@ -3749,7 +3749,10 @@ changes that can reach its mutant's target (see **The package's targets** below)
 - **What it saved on SwiftProjectLint**, with 4 workers: with nothing changed, 4.2 min against
   27.3 min for a full run; after one test file changed, 19.0 min against 26.6 min, as it tests every
   survivor again. Every result it kept matched a full run's
-  ([Docs/reuse-2026-10.md](Docs/reuse-2026-10.md)).
+  ([Docs/reuse-2026-10.md](Docs/reuse-2026-10.md)). On the slow tier's 1,128 mutants, the package's
+  targets cut a reuse after a test change from 98.2 min to 77.8 min, keeping 891 results instead of
+  633, and kept 365 after a change to the CLI's source, where every result was tested again before
+  ([Docs/reuse-targets-2026-11.md](Docs/reuse-targets-2026-11.md)).
 - **Another machine's results.** A results file from another Mac or a CI runner can be reused. Paths
   into the project in the configuration, such as an `executable` that is a script in it, are compared
   as moved with the project, as for a resume (see
