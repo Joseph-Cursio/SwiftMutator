@@ -75,11 +75,15 @@ extension PerformMutationTesting {
     /// `maxDoubtfulKills`, which needs no file; the run's scope, which a baseline file records, as `report` of the
     /// results file has it from their header; and its `--files-to-mutate`, of which no file is written; and the
     /// mutants of code no test ran, which a baseline file records as survivors. With a baseline file, the mutants the
-    /// run left out, which its entries for them are paired with.
+    /// run left out, which its entries for them are paired with, unless a test plan's selection left them out.
     static func addBaseline(of state: AnyMutationTestState, to outcome: inout MutationTestOutcome) {
         outcome.baseline = state.baselineFile
         if state.baselineFile != nil {
-            outcome.unselectedMutants = state.unselectedMutants
+            // A test plan doesn't record the mutants its `--sample` or `--changed-lines` left out, so a run of it
+            // doesn't know them, as `report` of a results file doesn't (`MutationTestOutcome.leavesOutUnknownMutants`).
+            let planLeftSomeOut = state.testPlan != nil
+                && (state.sampleSelection != nil || state.changeSelection?.changedLines == true)
+            outcome.unselectedMutants = planLeftSomeOut ? nil : state.unselectedMutants
         }
         // With `--skip-coverage` every mutant is made, so none is left for not being covered.
         outcome.uncoveredMutants = state.uncoveredMutants ?? (state.runOptions.skipCoverage ? [] : nil)

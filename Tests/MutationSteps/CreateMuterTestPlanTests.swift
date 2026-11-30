@@ -99,6 +99,27 @@ final class CreateMuterTestPlanTests: MuterTestCase {
         XCTAssertEqual(file.filesToMutate, ["Sources/Check.swift"])
     }
 
+    // What `--since` and `--sample` chose, which a run of the plan records as its own; the plan is then format 3.
+    func test_recordsTheChangeAndTheSampleTheMutantsWereChosenBy() throws {
+        let state = makeState()
+        let since = ChangeSelection(
+            ref: "main",
+            commit: String(repeating: "1", count: 40),
+            mergeBase: String(repeating: "2", count: 40),
+            changedLines: false,
+            files: [ChangedFile(path: "Sources/Check.swift", sha256: "d")]
+        )
+        let sample = SampleSelection(size: 1, seed: 7, mutantsSampledFrom: 2, mutantsSampled: 1)
+        state.apply([.changesSelected(since), .sampleSelected(sample)])
+
+        _ = try sut.run(with: state)
+
+        let file = try JSONDecoder().decode(TestPlanFile.self, from: Data(try XCTUnwrap(writeFile.contentPassed).utf8))
+        XCTAssertEqual(file.formatVersion, TestPlanCoding.selectionFormatVersion)
+        XCTAssertEqual(file.since, since)
+        XCTAssertEqual(file.sample, sample)
+    }
+
     func test_withoutAChoice_everyOperatorAndNoFileIsRecorded() throws {
         let state = makeState()
 
@@ -107,6 +128,9 @@ final class CreateMuterTestPlanTests: MuterTestCase {
         let file = try JSONDecoder().decode(TestPlanFile.self, from: Data(try XCTUnwrap(writeFile.contentPassed).utf8))
         XCTAssertEqual(file.operators, MutationOperatorList.allOperators.map(\.rawValue).sorted())
         XCTAssertEqual(file.filesToMutate, [])
+        XCTAssertEqual(file.formatVersion, TestPlanCoding.formatVersion)
+        XCTAssertNil(file.since)
+        XCTAssertNil(file.sample)
     }
 
     // The message names the operators only when they aren't all of them.

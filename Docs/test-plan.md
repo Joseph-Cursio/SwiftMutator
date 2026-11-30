@@ -2,7 +2,7 @@
 
 `swift-mutator mutate-without-running` copies the project to `<project>_mutated.noindex` beside it, as `run` does, puts every mutant's switch into the copy, and writes the test plan, `muter-mappings.json`, in the project folder. It tests nothing. `swift-mutator run-without-mutating muter-mappings.json` then tests the copy's mutants. In between you can fix the copy by hand, for example code that the rewriting left unable to compile.
 
-`mutate-without-running` takes `--files-to-mutate`, `--exclude`, `--operators` and `--skip-operators`, and follows the `operators` and `skipOperators` keys, as `run` does, to choose which mutants the plan holds:
+`mutate-without-running` takes `--files-to-mutate`, `--exclude`, `--operators`, `--skip-operators`, `--since`, `--changed-lines`, `--sample` and `--seed`, and follows the `operators` and `skipOperators` keys, as `run` does, to choose which mutants the plan holds:
 
 ```
 swift-mutator mutate-without-running --files-to-mutate Sources/Foo/Bar.swift --operators SwapTernary
@@ -15,6 +15,13 @@ The plan records them, and a run of the plan records them in its results file, a
 ✏️ You can fix its copy, ../Foo_mutated.noindex, by hand before testing it.
 ▶️ Test it: swift-mutator run-without-mutating /Users/me/Foo/muter-mappings.json
 ⚠️ A later `swift-mutator run` or `mutate-without-running` of this project removes that copy, and any fix in it.
+```
+
+With `--since` or `--sample`, the plan holds only the mutants they choose: those of the code a branch changed, or a sample, which leaves fewer switches in the copy to fix by hand. The plan records what they chose, as `since` and `sample`, and a run of the plan records them in its results file's header, as a run given those options does, so its reports say which ref the code changed since, or give the sample's margin. Such a plan is in format 3 (see [Compatibility](#compatibility)). It doesn't record the mutants the sample or `--changed-lines` left out, so with `--baseline` its run compares each of the baseline file's entries only at its own key, as `report` of a sample's results file does. A change with nothing to mutate writes no plan, and leaves the last plan and its copy as they were, as `run --since` leaves the last run's.
+
+```
+swift-mutator mutate-without-running --since origin/main --changed-lines
+swift-mutator mutate-without-running --sample 200 --seed 157871
 ```
 
 Made with `--project-folder`, from another folder than the project's, the copy is named in full, and the command that tests the plan takes the same flag: `swift-mutator run-without-mutating --project-folder /Users/me/Foo /Users/me/Foo/muter-mappings.json`.
@@ -97,12 +104,14 @@ The plan is one JSON object, pretty-printed with two spaces, its keys sorted, it
 
 | Key | Type | What it is |
 |---|---|---|
-| `formatVersion` | Int | The plan's format: 2. See [Compatibility](#compatibility). |
+| `formatVersion` | Int | The plan's format: 2, or 3 for a plan with `since` or `sample`. See [Compatibility](#compatibility). |
 | `swiftMutatorVersion` | String | The version of the SwiftMutator that made the plan. It is for you to read; SwiftMutator doesn't compare it. |
 | `mutatedProject` | String | The copy, relative to the folder the plan was made in. |
 | `projectCoverage` | Int | The project's code coverage, as a percentage. Left out when coverage wasn't gathered, as with `--skip-coverage`. |
 | `operators` | [String] | The operators the mutants were chosen by, sorted: what `--operators`, `--skip-operators` and the `operators` and `skipOperators` keys left, or every one. |
 | `filesToMutate` | [String] | The files the mutants were chosen from, as `--files-to-mutate` gave them; empty when it wasn't given. |
+| `since` | Object | What `--since` chose, with `--changed-lines`, as a results file's header records it (see [The results file](results-file.md)): the ref, its commit, the merge base, and the changed files by their paths relative to the project. Left out without `--since`. |
+| `sample` | Object | What `--sample` took, as a results file's header records it: `size`, `seed`, `mutantsSampledFrom` and `mutantsSampled`. Left out without `--sample`. |
 | `sources` | Object | The project's own files when the plan was made, before any was rewritten, which a run of the plan checks the project against: `files`, each file's SHA-256 by its path relative to the project; `excluded`, the paths left out, such as `muter.conf.yml`; `listedBy`, `git`, or `walk` outside a repository; and `treeSHA256`, over them all. They are found as a run's results file records them (see [The results file](results-file.md)). |
 | `mutatedFiles` | Object | The SHA-256 of each file with mutants as the plan left it in the copy, by its path relative to the copy. A run of the plan names the files that differ, as after a fix by hand, and tests them as they are; it never refuses them. |
 | `linkedFiles` | Object | The SHA-256 of what each file with mutants that is a symbolic link in the project held when the plan was made, by its path relative to the project: `sources` records only where such a link points. Left out when no file with mutants is a link. |
@@ -126,6 +135,7 @@ The hashes are shortened here. The plan holds no date, host name, absolute path 
 - A format changes only for a change that a reader of the earlier one would misread. A new key needs none: readers ignore keys they don't know.
 - **Format 0** is the plan SwiftMutators wrote before format 1: no `formatVersion`, `mutatedProjectPath` in place of `mutatedProject`, absolute paths throughout, a `projectCoverage` of -1 when coverage wasn't gathered, no `operators`, `filesToMutate`, `sources` or `mutatedFiles`, and, from before the path hash, mutants without an `id`. This SwiftMutator still reads it. Its absolute paths are used as they are, wherever the command runs, and a run of it records every operator and no `--files-to-mutate`, as before. With no `sources`, the project isn't checked against it: the run says so, and goes ahead. A `swift test` plan made before the active-mutant file is refused, as before: make it again.
 - **Format 1** has format 2's keys. Its copy is named as SwiftMutators named it before the `.noindex` names, normally `../<project>_mutated`. This SwiftMutator reads it as before, and locks `<project>_mutated.lock` for its copy, the file the SwiftMutator that made it locks.
+- **Format 3** is format 2 with `since` and `sample`, and is written only for a plan that `--since` or `--sample` chose; any other plan is still format 2. A SwiftMutator that reads only format 2 refuses it as a newer format, with exit status 7: it would test the plan's mutants as a whole run's, and its reports would give a sample's score as a whole run's.
 - **Format 2** names a copy whose name ends in `.noindex`, normally `../<project>_mutated.noindex`. The lock keeps the name it had, `<project>_mutated.lock`, but a SwiftMutator from before the `.noindex` names would lock `<project>_mutated.noindex.lock` for that copy, and a later `run` would then remove the copy while it tested in it. So such a SwiftMutator refuses a format-2 plan as a newer format, with exit status 7, before it locks anything.
 - A plan in a **newer format** than this SwiftMutator reads is refused, with exit status 7.
 - A SwiftMutator from **before format 1** can't read a format-1 or format-2 plan: it stops on the missing `mutatedProjectPath` before it locks, builds or tests anything. Test a plan with the SwiftMutator that made it, or a newer one.
@@ -187,6 +197,7 @@ The hashes are shortened here. The plan holds no date, host name, absolute path 
   ```
 - Only the copy's own changes count. Its files are the ones the plan recorded and the last session tested, not the ones your project lists now, so a file you `git rm` in the project, or that another branch doesn't have, is still the copy's as it was. What SwiftMutator's build writes in the copy, which keeps it from one session to the next, is left out: for xcodebuild, its `-derivedDataPath` and `TestContents`. A `Package.resolved` the project didn't have when the plan was made, as one it ignores, is written by the copy's build: a change to it is only said, and the results are reused. Start the run again without `--resume` to test every mutant with the dependencies as they are resolved now.
 - `run --resume` with the results file of a run of a plan is refused for that alone: it doesn't compare your project with the plan's copy.
+- A run of a plan made with `--sample` resumes without `--seed`: the plan holds the sample, and the resume compares it with the run's.
 - `--force-resume` works as it does for `run`. `--reuse` isn't offered for a plan.
 - `run` can't resume a run of a plan, and `run-without-mutating` can't resume a run without one. Nor can a run of a plan by an earlier SwiftMutator, which recorded neither the plan nor its copy, be resumed.
 
@@ -201,5 +212,5 @@ swift-mutator run-without-mutating muter-mappings.json --mutant 'Bar.swift:12:9'
 - It takes the mutant as `run --mutant` does, and prints its change, its tests' log, its verdict, and the command that runs its tests in the copy with it on (see [Testing one mutant](../README.md#testing-one-mutant)).
 - It tests the plan's copy as it is, under the plan's lock, and never rewrites it: only the plan's list of mutants is narrowed to that one.
 - The project is checked against the plan as for a whole run, but only that mutant's file can refuse it. Its change is shown from your project's file, or, when that file changed since the plan was made and `--plan-ignoring` let it through, or the plan doesn't record it, as a plan in format 0 doesn't, as the mutant records it.
-- Its results file is a run of one mutant: no whole run resumes or reuses it, and `--resume` can't be given with `--mutant`.
+- Its results file is a run of one mutant: no whole run resumes or reuses it, and `--resume` can't be given with `--mutant`. It records neither the plan's `since` nor its `sample`.
 - `run --mutant` makes a copy of its own, `<project>_mutant.noindex`, so it never removes the plan's copy or a fix in it.

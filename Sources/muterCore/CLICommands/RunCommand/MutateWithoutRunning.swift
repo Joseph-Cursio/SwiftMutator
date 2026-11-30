@@ -8,6 +8,10 @@ struct MutateWithoutRunning: RunCommand {
 
     // First, as in `run`'s help. The plan records what they chose, and a run that tests the plan records it too.
     @OptionGroup var selection: MutantSelectionArguments
+    // As in `run`'s help. The plan holds only the mutants they choose, and records what they chose, which a run that
+    // tests the plan records in its results file.
+    @OptionGroup var changed: ChangedCodeArguments
+    @OptionGroup var sampling: SampleArguments
     @OptionGroup var options: RunArguments
     @OptionGroup var copying: ProjectCopyArguments
 
@@ -15,7 +19,8 @@ struct MutateWithoutRunning: RunCommand {
         // ArgumentParser sets the properties from the command line.
     }
 
-    /// The options the command line gives the run.
+    /// The options the command line gives the run. Without `--seed`, a `--sample` gets a seed chosen afresh each time,
+    /// so `run()` asks once.
     var runOptions: Run.Options {
         Run.Options(
             skipCoverage: options.skipCoverage,
@@ -24,6 +29,9 @@ struct MutateWithoutRunning: RunCommand {
             projectFolder: options.projectFolder,
             filesToMutate: selection.filesToMutate,
             exclude: selection.exclude,
+            since: changed.since,
+            changedLinesOnly: changed.changedLines,
+            sample: sampling.chosenSample,
             mutationOperatorsList: selection.mutationOperatorsList,
             operatorsAreNamed: selection.operatorsAreNamed,
             skipOperators: selection.skippedOperators,
@@ -38,5 +46,12 @@ struct MutateWithoutRunning: RunCommand {
 
     func run() async throws {
         try await run(with: runOptions)
+    }
+
+    /// As for `run`: `--since` chooses the files itself, `--changed-lines` narrows its choice, and `--seed` only says
+    /// which sample `--sample` takes.
+    func validate() throws {
+        try changed.validate(filesToMutate: selection.filesToMutate)
+        try sampling.validateSeed()
     }
 }

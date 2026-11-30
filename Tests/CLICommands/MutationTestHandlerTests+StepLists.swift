@@ -201,6 +201,21 @@ extension MutationTestHandlerTests {
         XCTAssertTypeEqual(sut.steps[safe: 15], CreateMuterTestPlan.self)
     }
 
+    // As in a run: git is asked before anything is copied, and the change checked against the targets before the
+    // coverage run.
+    func test_steps_whenMutateWithoutRunning_since() {
+        sut = MutationTestHandler(options: .make(since: "main", createTestPlan: true))
+
+        XCTAssertEqual(sut.steps.count, 18)
+        XCTAssertTypeEqual(sut.steps[safe: 1], LoadConfiguration.self)
+        XCTAssertTypeEqual(sut.steps[safe: 2], SelectChangedCode.self)
+        XCTAssertTypeEqual(sut.steps[safe: 3], CreateMutatedProjectDirectoryURL.self)
+        XCTAssertTypeEqual(sut.steps[safe: 8], TurnOffSwiftLintPhases.self)
+        XCTAssertTypeEqual(sut.steps[safe: 9], ListChangedSources.self)
+        XCTAssertTypeEqual(sut.steps[safe: 10], DiscoverProjectCoverage.self)
+        XCTAssertTypeEqual(sut.steps[safe: 17], CreateMuterTestPlan.self)
+    }
+
     func assertStepsDoesNotContain(
         _ steps: [MutationStep],
         _ step: MutationStep.Type,

@@ -10,21 +10,8 @@ struct Run: RunCommand {
     // First, so the help lists --files-to-mutate and --operators before the rest.
     @OptionGroup var selection: MutantSelectionArguments
 
-    @Option(
-        name: .customLong("since"),
-        help: ArgumentHelp(
-            "Only mutate the Swift files changed since the merge base of this git ref and HEAD: committed, "
-                + "uncommitted, and new files git doesn't ignore. The excludes and the coverage filter still apply.",
-            valueName: "ref"
-        )
-    )
-    var since: String?
-
-    @Flag(
-        name: .customLong("changed-lines"),
-        help: "With --since, only mutate code on the lines the change added or changed."
-    )
-    var changedLines = false
+    // After the files, as they narrow what discovery finds.
+    @OptionGroup var changed: ChangedCodeArguments
 
     @Option(
         name: .customLong("shard"),
@@ -44,37 +31,7 @@ struct Run: RunCommand {
     )
     var shard: Shard?
 
-    @Option(
-        name: .customLong("sample"),
-        help: ArgumentHelp(
-            "Only test a sample of about N of the mutants discovered, as for a trend between whole runs. "
-                + "The reports give how far the score may be from a whole run's.",
-            valueName: "N"
-        ),
-        transform: { text in
-            guard text.allSatisfy({ ("0"..."9").contains($0) }), let size = Int(text), size >= 1 else {
-                throw ValidationError("give a whole number of mutants, 1 or more, such as 500.")
-            }
-            return size
-        }
-    )
-    var sample: Int?
-
-    @Option(
-        name: .customLong("seed"),
-        help: ArgumentHelp(
-            "With --sample, the seed that chooses the sample: the same seed chooses the same mutants anywhere. "
-                + "Without it, SwiftMutator chooses one and says which.",
-            valueName: "S"
-        ),
-        transform: { text in
-            guard text.allSatisfy({ ("0"..."9").contains($0) }), let parsedSeed = UInt64(text) else {
-                throw ValidationError("give a whole number, 0 or more, such as 1234.")
-            }
-            return parsedSeed
-        }
-    )
-    var seed: UInt64?
+    @OptionGroup var sampling: SampleArguments
 
     // After the options that choose mutants, of which it is the narrowest.
     @OptionGroup var lone: MutantArguments
@@ -133,11 +90,11 @@ struct Run: RunCommand {
             projectFolder: options.projectFolder,
             filesToMutate: selection.filesToMutate,
             exclude: selection.exclude,
-            since: since,
-            changedLinesOnly: changedLines,
+            since: changed.since,
+            changedLinesOnly: changed.changedLines,
             // 1/1 is the whole run.
             shard: shard?.count == 1 ? nil : shard,
-            sample: sample.map { Sample(size: $0, seed: seed ?? Sample.chooseSeed(), seedIsChosen: seed == nil) },
+            sample: sampling.chosenSample,
             reportFormat: reportOptions.reportFormat,
             reportURL: reportOptions.reportURL,
             reports: reportOptions.reportRequests,
@@ -183,16 +140,7 @@ struct Run: RunCommand {
     func validate() throws {
         try reportOptions.validateForARun()
         try validateWriteBaseline()
-        if since != nil, !selection.filesToMutate.isEmpty {
-            throw ValidationError("--since and --files-to-mutate can't be given together.")
-        }
-        if since == nil, changedLines {
-            throw ValidationError("--changed-lines only applies with --since.")
-        }
-        // No ref starts with a dash, and git would read one that did as an option.
-        if since?.hasPrefix("-") == true {
-            throw ValidationError("--since takes a git ref, such as main or origin/main, not an option.")
-        }
+        try changed.validate(filesToMutate: selection.filesToMutate)
         try validateSample()
         try validateMutant()
         if resuming.resume != nil, !reuse.isEmpty {
@@ -214,8 +162,8 @@ struct Run: RunCommand {
             ("--mutant", lone.mutant != nil),
             // 1/1 is the whole run.
             ("--shard", (shard?.count ?? 1) > 1),
-            ("--sample", sample != nil),
-            ("--since", since != nil),
+            ("--sample", sampling.sample != nil),
+            ("--since", changed.since != nil),
             ("--files-to-mutate", !selection.filesToMutate.isEmpty),
         ]
         if let limit = limits.first(where: \.isGiven) {
@@ -232,10 +180,10 @@ struct Run: RunCommand {
             ("--skip-operators", !selection.skipOperators.isEmpty),
             ("--files-to-mutate", !selection.filesToMutate.isEmpty),
             ("--exclude", !selection.exclude.isEmpty),
-            ("--since", since != nil),
+            ("--since", changed.since != nil),
             // 1/1 is the whole run.
             ("--shard", (shard?.count ?? 1) > 1),
-            ("--sample", sample != nil),
+            ("--sample", sampling.sample != nil),
             ("--resume", resuming.resume != nil),
             ("--reuse", !reuse.isEmpty),
         ]
@@ -245,10 +193,8 @@ struct Run: RunCommand {
     }
 
     private func validateSample() throws {
-        if seed != nil, sample == nil {
-            throw ValidationError("--seed only applies with --sample.")
-        }
-        guard sample != nil, seed == nil else { return }
+        try sampling.validateSeed()
+        guard sampling.sample != nil, sampling.seed == nil else { return }
         if let shard, shard.count > 1 {
             throw ValidationError("--sample with --shard needs --seed, so that every shard takes the same sample.")
         }
