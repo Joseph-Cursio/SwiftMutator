@@ -216,6 +216,20 @@ extension MutationTestHandlerTests {
         XCTAssertTypeEqual(sut.steps[safe: 17], CreateMuterTestPlan.self)
     }
 
+    // Right after the plan is read: a shard with none of its mutants ends the run before anything is checked or locked.
+    func test_steps_whenRunWithoutMutating_aShard() {
+        sut = MutationTestHandler(
+            options: .make(shard: Shard(index: 1, count: 2), testPlanURL: URL(fileURLWithPath: "/path/to/testplan"))
+        )
+
+        XCTAssertEqual(sut.steps.count, 15)
+        XCTAssertTypeEqual(sut.steps[safe: 2], LoadMuterTestPlan.self)
+        XCTAssertTypeEqual(sut.steps[safe: 3], SelectPlanShard.self)
+        XCTAssertTypeEqual(sut.steps[safe: 4], LoadBaselineFile.self)
+        let run = MutationTestHandler(options: .make(shard: Shard(index: 1, count: 2)))
+        assertStepsDoesNotContain(run.steps, SelectPlanShard.self)
+    }
+
     func assertStepsDoesNotContain(
         _ steps: [MutationStep],
         _ step: MutationStep.Type,

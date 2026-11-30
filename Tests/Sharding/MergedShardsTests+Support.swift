@@ -47,7 +47,8 @@ extension MergedShardsTests {
         mutantsInAllShards: Int = 3,
         mutantsPerShard: [Int]? = nil,
         allKeysSHA256: String = "a11",
-        sample: SampleSelection? = nil
+        sample: SampleSelection? = nil,
+        testPlan: TestPlanRecord? = nil
     ) -> ResultsHeader {
         let shard = ShardSelection.make(
             index: index,
@@ -67,9 +68,11 @@ extension MergedShardsTests {
             project: project,
             provenance: provenance,
             operators: operators,
+            usingTestPlan: testPlan != nil,
             forced: forced,
             shard: shard,
-            sample: sample
+            sample: sample,
+            testPlan: testPlan
         )
     }
 

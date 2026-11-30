@@ -81,8 +81,10 @@ extension RunCommandTests {
             help.contains("Test only this mutant, and print its change, its tests' log and its verdict:"),
             help
         )
+        // After --shard, as in run's help.
         let options = RunWithoutMutating.helpMessage(columns: 200).components(separatedBy: "OPTIONS:\n").last ?? ""
-        XCTAssertTrue(options.hasPrefix("  --mutant <mutant>"), options)
+        XCTAssertTrue(options.hasPrefix("  --shard <k/n>"), options)
+        XCTAssertTrue(options.contains("\n  --mutant <mutant>"), options)
     }
 
     // Repeatable, and only on the command that tests a plan.
