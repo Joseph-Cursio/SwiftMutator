@@ -3684,8 +3684,10 @@ each result by what changed since the session that tested it:
     same, unchanged, in both runs (Swift Testing names it, by its name alone, which must be the only
     file of that name), that file still declares the test, no changed test file names the test, and
     the file doesn't name the type of a changed test file, by its file's name up to any `+`, as
-    `ParsingTests+Helpers.swift` extends `ParsingTests`. A kill by XCTest
-    tests, whose lines name no file, is tested again.
+    `ParsingTests+Helpers.swift` extends `ParsingTests`. An XCTest test's line names its class and
+    method, not a file, so its file is the only test file that declares both (the class, or an
+    extension of it, and the method), and it holds by the same rules, and only if no changed test
+    file names its class, which may hold its `setUp`.
   - Anything else is kept.
 - **Test files** are the Swift files that import Testing or XCTest, in a folder named `Tests` or
   ending in `Tests`, such as `MyAppTests`, or outside them if their names end in `Tests.swift`. A

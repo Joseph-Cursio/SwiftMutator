@@ -215,8 +215,9 @@ final class ReuseChangesTests: XCTestCase {
         XCTAssertFalse(changes.killHolds(kill(by: ("\"Subtracts\"", "SumTests.swift:2:5"))))
     }
 
-    func test_aKillWithoutNamedTestsWithFiles_doesntHold() {
-        // XCTest's names carry no file, a crash may name none, and an unreliable session records no list.
+    func test_aKillWithoutNamedTests_doesntHold() {
+        // A crash may name none, and an unreliable session records no list. An XCTest name whose class no test file
+        // declares has no file either.
         let changes = changedTest("Tests/SumTests/ProductTests.swift", now: "")
 
         XCTAssertFalse(changes.killHolds(kill(by: ("-[SumTests.SumTests testAdds]", nil))))

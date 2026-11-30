@@ -89,27 +89,50 @@ struct ReuseChanges: Equatable {
     /// A test holds if its issue's file, by its name alone, is one and the same unchanged file in both trees, and that
     /// file still declares it; if no changed or added test file names it; and if that file names no changed, added or
     /// removed test file's type, by the file's name. A test whose issues are recorded in a helper that doesn't declare
-    /// it doesn't hold. Without named tests, as from XCTest, whose names carry no file, or from a run whose failed-test
-    /// lines weren't reliable, a kill doesn't hold.
+    /// it doesn't hold. An XCTest test, whose name carries no file, is in the only test file that declares its class,
+    /// or an extension of it, and its method, and holds only if no changed test file names its class either. Without
+    /// named tests, as from a run whose failed-test lines weren't reliable, a kill doesn't hold.
     func killHolds(_ record: MutantResult) -> Bool {
         guard let killers = record.killedBy else { return false }
         return killers.contains(where: holds)
     }
 
     private func holds(_ test: FailedTestLine.FailedTest) -> Bool {
-        guard let file = FailedTestLine.TestIdentity(test).file,
-              let path = Self.onlyPath(named: file, in: recordedPathsByName),
+        guard let file = FailedTestLine.TestIdentity(test).file else {
+            return XCTestName(test.name).map(holds) ?? false
+        }
+        guard let path = Self.onlyPath(named: file, in: recordedPathsByName),
               Self.onlyPath(named: file, in: currentPathsByName) == path,
-              recordedFiles[path] == currentFiles[path],
               let text = testSources[path],
               let name = Searched(test.name),
               name.isDeclared(in: text)
         else {
             return false
         }
+        return isUnchanged(path, text: text, naming: [name])
+    }
+
+    /// Whether an XCTest test still holds. Its line names its class and method, not its file, so its file is the only
+    /// test file that declares both, the class or an extension of it, and the method; then it holds as a Swift Testing
+    /// test does, and, as its class's `setUp` or base class may be anywhere, only if no changed test file names the
+    /// class either.
+    private func holds(_ test: XCTestName) -> Bool {
+        let declaring = testSources.filter { _, source in
+            test.typeDeclaration.isDeclared(in: source) && test.method.isDeclared(in: source)
+        }
+        guard declaring.count == 1, let file = declaring.first else { return false }
+        return isUnchanged(file.key, text: file.value, naming: [test.method, test.type])
+    }
+
+    /// Whether the test file at `path`, whose text is `text`, is the same in both trees, no changed or added test file
+    /// names any of `names`, and `text` names no changed, added or removed test file's type, by the file's name.
+    private func isUnchanged(_ path: String, text: String, naming names: [Searched]) -> Bool {
+        guard let recorded = recordedFiles[path], recorded == currentFiles[path] else { return false }
         let changedTexts = testFiles.filter { $0.kind != .removed }.map { testSources[$0.path] }
         // One that couldn't be read could name it.
-        if changedTexts.contains(where: { $0.map { name.isNamed(in: $0) } ?? true }) {
+        if changedTexts.contains(where: { changed in
+            changed.map { changedText in names.contains { $0.isNamed(in: changedText) } } ?? true
+        }) {
             return false
         }
         // A file's type is its name's, up to a `+`: `ParsingTests+Helpers.swift` extends `ParsingTests`.
@@ -117,6 +140,35 @@ struct ReuseChanges: Equatable {
             String(change.path.lastPathComponent.prefix { $0 != "+" && $0 != "." })
         }
         return !changedTypes.contains { Searched.containsIdentifier($0, in: text) }
+    }
+
+    /// An XCTest test as a failed-test line names it: `-[AppTests.ParserTests testParsesEmptyInput]` from XCTest on
+    /// macOS, `ParserTests.testParsesEmptyInput()` from xcodebuild's parallel testing, or
+    /// `ParserTests.testParsesEmptyInput` on Linux, by its class's and its method's names.
+    private struct XCTestName {
+        let type: Searched
+        let typeDeclaration: Searched
+        let method: Searched
+
+        init?(_ name: String) {
+            let parts: [Substring]
+            if name.hasPrefix("-["), name.hasSuffix("]") {
+                let words = name.dropFirst(2).dropLast().split(separator: " ")
+                guard words.count == 2, let className = words[0].split(separator: ".").last else { return nil }
+                parts = [className, words[1]]
+            } else {
+                let unqualified = name.hasSuffix("()") ? name.dropLast(2) : Substring(name)
+                parts = Array(unqualified.split(separator: ".", omittingEmptySubsequences: false).suffix(2))
+            }
+            guard parts.count == 2,
+                  parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(Searched.isIdentifierCharacter) })
+            else {
+                return nil
+            }
+            type = .type(String(parts[0]))
+            typeDeclaration = .typeDeclaration(String(parts[0]))
+            method = .function(String(parts[1]))
+        }
     }
 
     /// Whether some folder of `path`, but its last component, is a test folder.
@@ -140,6 +192,8 @@ struct ReuseChanges: Equatable {
         case displayName(String)
         case function(String)
         case type(String)
+        /// A class's own declaration, or an extension of it: what an XCTest test's file holds.
+        case typeDeclaration(String)
 
         init?(_ name: String) {
             var remaining = Substring(name)
@@ -168,6 +222,10 @@ struct ReuseChanges: Equatable {
 
             case let .type(name):
                 return Self.containsIdentifier(name, in: text)
+
+            case let .typeDeclaration(name):
+                let declaration = #"\b(class|extension)\s+"# + NSRegularExpression.escapedPattern(for: name) + #"\b"#
+                return text.range(of: declaration, options: .regularExpression) != nil
             }
         }
 
@@ -177,7 +235,7 @@ struct ReuseChanges: Equatable {
             case let .displayName(quoted):
                 return text.contains(quoted)
 
-            case let .function(name), let .type(name):
+            case let .function(name), let .type(name), let .typeDeclaration(name):
                 return Self.containsIdentifier(name, in: text)
             }
         }
