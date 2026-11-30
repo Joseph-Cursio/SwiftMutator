@@ -1,5 +1,4 @@
 import Foundation
-@testable import muterCore
 import XCTest
 
 /// A run of a test plan starts from an earlier run of a plan with `--reuse`, as after the plan is made again of changed
