@@ -3604,6 +3604,7 @@ SwiftMutator copies the project is refused after the copy, so that message doesn
 |---|---|
 | A configuration key changed, by its flag too (`exclude` by `--exclude`, compared as a set), other than `mutationTestWorkers`, `workersShareBuild`, `stopAtFirstFailure`, `buildTimeout`, `oneWorkerSimulator`, `suspectTestFilePercent`, `suspectTestMinimumFiles`, `controlRunEvery`, `suspectKillReruns`, `keepAllLogs`, `keepLogFolders`, `keepSwiftLintPhases`, `failUnder`, `baseline`, `maxNewSurvivors`, `maxScoreDrop`, `maxDoubtfulKills`, `propertyTests`, `propertyTestFilter`, `propertySurvivorReruns`, `propertySurvivorRerunLimit` and `reports`; `operators` and `skipOperators` are compared by the operators they choose, in the next rows | Refused: start a new run |
 | `mutationTestTimeout` (or `--timeout`) is at least as long as every session's `timeoutSeconds` | Goes ahead, says so, and tests the timeouts under a shorter limit again |
+| The project's folder moved, as for a results file from another Mac or a CI runner, and only that changed a key's paths into it, such as an `executable` that is a script in the project | Goes ahead, and says so: `ℹ️ executable names the project's folder, which was /Users/runner/work/App and is /Users/me/App now: it is compared as moved with it.` A path outside the project, such as a toolchain in another user's home, is compared as it is |
 | The operators chosen, by `--operators`, `--skip-operators`, `operators` or `skipOperators`, `--files-to-mutate` or `--skip-coverage` changed | Refused: start a new run |
 | `--since`'s merge base or `--changed-lines` changed, or `--since` given in one session only | Refused: start a new run. `--reuse` doesn't compare them |
 | `--shard` changed, or given in one session only | Refused: start a new run. `--reuse` doesn't compare it |
@@ -3720,8 +3721,14 @@ each result by what changed since the session that tested it:
   27.3 min for a full run; after one test file changed, 19.0 min against 26.6 min, as it tests every
   survivor again. Every result it kept matched a full run's
   ([Docs/reuse-2026-10.md](Docs/reuse-2026-10.md)).
-- **Same machine.** The configuration's `executable` and `arguments` are compared exactly, as for a
-  resume, so a results file from another Mac, with other paths, is refused.
+- **Another machine's results.** A results file from another Mac or a CI runner can be reused. Paths
+  into the project in the configuration, such as an `executable` that is a script in it, are compared
+  as moved with the project, as for a resume (see
+  [When a resume is refused](#when-a-resume-is-refused)); a path outside it, such as a toolchain in
+  another user's home, still refuses. A SwiftMutator built at another path has another SHA-256, so it
+  needs `--force-reuse`. The logs are copied from the log folders the file's header names, or else
+  from folders of the same names beside the results file's own, where a copy of the whole
+  `_muter_logs` folder puts them.
 
 ## Running in CI
 

@@ -25,7 +25,8 @@ extension ResumeCheckTests {
         since: ChangeSelection? = nil,
         shard: Shard? = nil,
         sample: Sample? = nil,
-        mutant: String? = nil
+        mutant: String? = nil,
+        projectPath: String? = nil
     ) -> ResumeCheck.Current {
         ResumeCheck.Current(
             configuration: configuration ?? swift,
@@ -38,16 +39,19 @@ extension ResumeCheckTests {
             since: since,
             shard: shard,
             sample: sample,
-            mutant: mutant
+            mutant: mutant,
+            projectPath: projectPath
         )
     }
 
     /// The header a session of `current` wrote.
     func header(
         of current: ResumeCheck.Current,
-        project: ProjectTree? = ResumeCheckTests.tree
+        project: ProjectTree? = ResumeCheckTests.tree,
+        projectPath: String = "/project"
     ) -> ResultsHeader {
         ResultsHeader.make(
+            projectPath: projectPath,
             project: project,
             provenance: current.provenance,
             configuration: current.configuration,

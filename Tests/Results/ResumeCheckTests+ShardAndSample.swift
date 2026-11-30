@@ -46,7 +46,10 @@ extension ResumeCheckTests {
             check(current(operators: ["SwapTernary"], since: moved), recorded: first, for: .merge).refusals.count,
             2
         )
-        XCTAssertEqual(ResumeCheck.Current(header: first), current(shard: Shard(index: 1, count: 2)))
+        XCTAssertEqual(
+            ResumeCheck.Current(header: first),
+            current(shard: Shard(index: 1, count: 2), projectPath: "/project")
+        )
     }
 
     // A reuse keeps a result only for a mutant this shard holds, which holds whatever else is tested.
@@ -121,7 +124,10 @@ extension ResumeCheckTests {
             ).refusals,
             [.selectionChanged(.init(name: "sample", was: #""500, seed 1234""#, isNow: #""500, seed 7""#))]
         )
-        XCTAssertEqual(ResumeCheck.Current(header: first), current(shard: Shard(index: 1, count: 2), sample: sample))
+        XCTAssertEqual(
+            ResumeCheck.Current(header: first),
+            current(shard: Shard(index: 1, count: 2), sample: sample, projectPath: "/project")
+        )
     }
 
     // A reuse keeps a result only for a mutant this sample holds, which holds whatever else is tested.

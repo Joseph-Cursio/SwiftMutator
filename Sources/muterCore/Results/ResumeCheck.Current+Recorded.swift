@@ -12,7 +12,8 @@ extension ResumeCheck.Current {
             since: state.changeSelection,
             shard: state.runOptions.shard,
             sample: state.runOptions.sample,
-            mutant: state.selectedMutant?.description
+            mutant: state.selectedMutant?.description,
+            projectPath: state.projectDirectoryURL.path
         )
     }
 
@@ -29,7 +30,8 @@ extension ResumeCheck.Current {
             since: header.since,
             shard: header.shard?.shard,
             sample: header.sample.map { Sample(size: $0.size, seed: $0.seed, seedIsChosen: false) },
-            mutant: header.mutant
+            mutant: header.mutant,
+            projectPath: header.projectPath
         )
     }
 }
