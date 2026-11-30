@@ -56,6 +56,28 @@ final class KeepOutputTests: MuterTestCase {
         XCTAssertFalse(sut.keepOutput(at: file, as: outputFolderURL.appendingPathComponent("mutant.log").path))
     }
 
+    // A mutant's log starts with its heading, then the run's output, in the file the run wrote.
+    func test_keepOutput_withAHeading_writesItFirst() throws {
+        let output = try writeOutput("running/mutant.log", "Executed 3 tests, with 1 failure")
+        let kept = outputFolderURL.appendingPathComponent("mutant kept.log").path
+
+        XCTAssertTrue(sut.keepOutput(at: output, as: kept, heading: "Mutant:    Sum.swift:3:5\n"))
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: output))
+        XCTAssertEqual(
+            try String(contentsOfFile: kept, encoding: .utf8),
+            "Mutant:    Sum.swift:3:5\nExecuted 3 tests, with 1 failure"
+        )
+    }
+
+    func test_keepOutput_withAHeadingButNoKeptName_removesTheRunsFile() throws {
+        let output = try writeOutput("running/mutant.log", "this run's log")
+
+        XCTAssertFalse(sut.keepOutput(at: output, as: nil, heading: "Mutant:    Sum.swift:3:5\n"))
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: output))
+    }
+
     func test_keepOutput_replacesAFileAlreadyAtTheKeptName() throws {
         let output = try writeOutput("running/mutant.log", "this run's log")
         let kept = try writeOutput("mutant kept.log", "an earlier log")

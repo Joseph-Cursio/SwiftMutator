@@ -246,7 +246,10 @@ extension PerformMutationTesting {
                 writtenTo: finished.output,
                 by: ioDelegate,
                 named: context.state.loggingDirectory.isEmpty ? nil : name,
-                state: context.state
+                state: context.state,
+                heading: Self.heading(
+                    of: finished, run: .again(because: MutantResult.Rerun.onlySuspectTestsFailed), in: context
+                )
             )
             tally.add(finished.run.outcome)
             return

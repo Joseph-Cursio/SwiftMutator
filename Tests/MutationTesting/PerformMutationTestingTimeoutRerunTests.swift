@@ -51,6 +51,9 @@ final class PerformMutationTestingTimeoutRerunTests: MuterTestCase {
         XCTAssertEqual(rerun.outcome, .failed)
         XCTAssertEqual(timeout.log, MutationTestLog.keptFileName(for: timeout.key))
         XCTAssertEqual(rerun.log, MutationTestLog.rerunFileName(for: timeout.key))
+        let rerunHeading = try XCTUnwrap(ioDelegate.headings.last)
+        XCTAssertTrue(rerunHeading.contains("\nRun:       again, after timing out\n"), rerunHeading)
+        XCTAssertTrue(rerunHeading.contains("\nOutcome:   mutant killed (test failure)\n"), rerunHeading)
         XCTAssertEqual(
             ioDelegate.testLogs.last,
             "/logs/running/\(timeout.line - 1)_rerun_Sum.swift_RelationalOperatorReplacement_\(timeout.line * 10)"

@@ -3036,10 +3036,30 @@ When it removes none but leaves some, a first line says where they are instead:
   resumed or reused.
 
 A SwiftPM mutant's run adds `--quiet`, so Swift Testing prints no line for each test or suite that
-starts or passes. Its log keeps each recorded issue, the run's summary, your tests' own output and
-any crash; on SwiftProjectLint a survivor's log went from about 960 KB to about 2 KB. Put `-v` or
-`--verbose` in `arguments` for full logs. Baselines run with `arguments` as they are, and XCTest's
-output doesn't change.
+starts or passes. `--quiet` doesn't touch XCTest's, so SwiftMutator drops XCTest's
+`Test Case '…' started.` and `Test Case '…' passed (…)` lines from the log itself, once the run
+ends. Its log keeps each recorded issue and failed test, a skipped test's line, the suites' lines and
+counts, the run's summary, your tests' own output and any crash; on SwiftProjectLint a survivor's
+log went from about 960 KB to about 2 KB. Put `-v` or `--verbose` in `arguments` for full logs.
+Baselines run with `arguments` as they are, and keep every line.
+
+Each mutant's kept log starts with a heading that says what it is a run of, before the test
+command's output:
+
+```text
+Mutant:    Sources/Lint/Rules.swift:42:17
+Operator:  RelationalOperatorReplacement
+Change:    count < limit → count >= limit
+Run:       first
+Outcome:   mutant killed (test failure)
+Duration:  4.21 s
+────────────────────────────────────────
+```
+
+`Run:` says which of the mutant's runs it was: `first`, `again, after timing out`,
+`property tests alone` and so on. `Outcome:` is what that run came to, which a later run can
+change, as the results file then shows. The heading is added once the run is recorded, so nothing
+reads it as test output.
 
 `swift-mutator report` makes a run's report from its results file, in any format. The log folder
 is beside the project, not in it, so from the project's folder, where `run` is run or that

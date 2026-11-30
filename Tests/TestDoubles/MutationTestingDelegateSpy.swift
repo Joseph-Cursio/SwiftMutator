@@ -90,6 +90,8 @@ final class MutationTestingDelegateSpy: MutationTestingIODelegate, @unchecked Se
     var switchOnFails: (MutationSchema) -> Bool = { _ in true }
     /// Each run's output `keepOutput` was asked to move, and where to, nil to remove it, in order.
     private(set) var keptOutputs: [(output: String, path: String?)] = []
+    /// The heading `keepOutput` was given with each of `keptOutputs`, empty for none.
+    private(set) var headings: [String] = []
     private var mutantRunCount = 0
 
     func runTestSuite(
@@ -260,8 +262,11 @@ final class MutationTestingDelegateSpy: MutationTestingIODelegate, @unchecked Se
 
     /// Moves nothing, as if the run had left no file, so a kept log is written from its text, as `createFile` shows.
     /// Called concurrently by parallel workers' recording, so it takes the lock.
-    func keepOutput(at output: String, as path: String?) -> Bool {
-        lock.withLock { keptOutputs.append((output, path)) }
+    func keepOutput(at output: String, as path: String?, heading: String) -> Bool {
+        lock.withLock {
+            keptOutputs.append((output, path))
+            headings.append(heading)
+        }
         return false
     }
 }

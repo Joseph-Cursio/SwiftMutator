@@ -181,6 +181,8 @@ struct MutationTestingDelegate: MutationTestingIODelegate {
                 following: follower,
                 failedTestLinesAreReliable: configuration.failedTestLinesAreReliable
             )
+            let quiet = (alwaysSkippingBuild || schemata != .null) && configuration.runsWithoutBuildingQuietly
+            if quiet { run = Self.withoutXCTestProgressLines(run, in: testLogUrl) }
             if schemata != .null {
                 run.activated = readActivation(
                     of: marker(of: schemata, using: configuration, workingDirectory: workingDirectory)
@@ -218,6 +220,16 @@ struct MutationTestingDelegate: MutationTestingIODelegate {
         }
     }
 
+    /// `run`, a quiet run's, without XCTest's lines for each test that starts or passes (`XCTestProgressLines`), in its
+    /// log and in the file at `url` it is kept from. Its outcome, read from the whole log, stays. A file that can't be
+    /// written keeps them, as the log is kept by moving it.
+    static func withoutXCTestProgressLines(_ run: TestRun, in url: URL) -> TestRun {
+        let log = XCTestProgressLines.removed(from: run.testLog)
+        guard log != run.testLog else { return run }
+        try? Data(log.utf8).write(to: url)
+        return TestRun(outcome: run.outcome, testLog: log, ending: run.ending, exitStatus: run.exitStatus)
+    }
+
     func switchOn(
         schemata: MutationSchema,
         for testRun: XCTestRun,
@@ -242,11 +254,15 @@ struct MutationTestingDelegate: MutationTestingIODelegate {
         )
     }
 
-    func keepOutput(at output: String, as path: String?) -> Bool {
+    func keepOutput(at output: String, as path: String?, heading: String) -> Bool {
         let source = outputUrl(for: output).path
         var status = stat()
         // Never a folder, such as the mutated project that an empty name would resolve to, nor a link's target.
         guard lstat(source, &status) == 0, status.st_mode & S_IFMT == S_IFREG else { return false }
+        if path != nil, !heading.isEmpty, let contents = FileManager.default.contents(atPath: source) {
+            // Written in place, before the move: nothing writes to the file once its run is recorded.
+            try? (Data(heading.utf8) + contents).write(to: URL(fileURLWithPath: source))
+        }
         // Atomic within a volume, and `running/` is in the log folder the log is kept in.
         if let path, rename(source, outputUrl(for: path).path) == 0 {
             return true

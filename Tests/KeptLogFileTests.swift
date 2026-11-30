@@ -72,8 +72,10 @@ final class KeptLogFileTests: MuterTestCase {
         let (firstLog, repeatedLog) = try (log(first), log(repeated))
         XCTAssertTrue(firstLog.hasSuffix("in project_mutated\n"), firstLog)
         XCTAssertTrue(repeatedLog.hasSuffix("in project_mutated_worker1\n"), repeatedLog)
+        XCTAssertTrue(firstLog.hasPrefix("Mutant:    "), firstLog)
         for name in [MutationTestLog.baselineFileName, "baseline run worker 1.log", first, repeated] {
-            let printed = try XCTUnwrap(try log(name).split(separator: "\n").first, name)
+            let output = MutantLogHeading.withoutHeading(try log(name))
+            let printed = try XCTUnwrap(output.split(separator: "\n").first, name)
             XCTAssertEqual(printed, "inode \(try inode(of: name))", "\(name) is the file its run wrote")
         }
     }

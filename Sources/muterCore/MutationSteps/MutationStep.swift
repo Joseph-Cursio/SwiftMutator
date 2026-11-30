@@ -18,14 +18,16 @@ extension FileSystemManager {
 
     /// Keeps the log of a run that wrote its output to `output` as `name` in the run's log folder, by moving that file,
     /// or, with no file to move, by writing `log`, and gives its path. A nil `name` keeps nothing and discards the
-    /// output, as does a state with no log folder. Either way the run's file is gone from where it ran.
+    /// output, as does a state with no log folder. Either way the run's file is gone from where it ran. A mutant's log
+    /// starts with `heading` (`MutantLogHeading`).
     @discardableResult
     func keepLog(
         _ log: String,
         writtenTo output: String?,
         by ioDelegate: MutationTestingIODelegate,
         named name: String?,
-        state: AnyMutationTestState
+        state: AnyMutationTestState,
+        heading: String = ""
     ) -> String? {
         guard !state.loggingDirectory.isEmpty, let name else {
             if let output {
@@ -35,10 +37,10 @@ extension FileSystemManager {
         }
         let path = state.loggingDirectory.appendingPathComponent(name)
         // Never `fileExists` first: the move says whether there was a file.
-        if let output, ioDelegate.keepOutput(at: output, as: path) {
+        if let output, ioDelegate.keepOutput(at: output, as: path, heading: heading) {
             return path
         }
-        _ = createFile(atPath: path, contents: Data(log.utf8), attributes: nil)
+        _ = createFile(atPath: path, contents: Data((heading + log).utf8), attributes: nil)
         return path
     }
 }

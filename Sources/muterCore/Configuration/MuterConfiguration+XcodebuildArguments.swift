@@ -96,6 +96,14 @@ extension MuterConfiguration {
         }
     }
 
+    /// Whether a run on the baseline's build prints quietly, with the `--quiet` or `-q` that its arguments
+    /// (`testWithoutBuildArguments(with:)`) give `swift test`, as they do unless `arguments` set another verbosity. Its
+    /// log then leaves out XCTest's lines for each test that starts or passes too (`XCTestProgressLines`), which
+    /// `--quiet` doesn't touch.
+    var runsWithoutBuildingQuietly: Bool {
+        buildSystem == .swift && testWithoutBuildArguments(with: "").contains { $0 == "--quiet" || $0 == "-q" }
+    }
+
     /// The value of the test command's first `-destination`, or nil if it gives none.
     var firstDestination: String? {
         indexOfArgument("-destination").flatMap { index in

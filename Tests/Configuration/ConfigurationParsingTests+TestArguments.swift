@@ -106,4 +106,20 @@ extension ConfigurationParsingTests {
         )
         XCTAssertFalse(xcode.testWithoutBuildArguments(with: "run.xctestrun").contains("--quiet"))
     }
+
+    // A quiet run's log leaves out XCTest's lines for each test that starts or passes too, as `--quiet` doesn't.
+    func test_runsWithoutBuildingQuietly_whenItsArgumentsAreQuiet() {
+        let swift = { (arguments: [String]) in
+            MuterConfiguration(executable: "/usr/bin/swift", arguments: arguments).runsWithoutBuildingQuietly
+        }
+
+        XCTAssertTrue(swift(["test"]))
+        XCTAssertTrue(swift(["test", "-q"]))
+        XCTAssertTrue(swift(["test", "--quiet"]))
+        for verbosity in ["-v", "--verbose", "--very-verbose", "--vv"] {
+            XCTAssertFalse(swift(["test", verbosity]), verbosity)
+        }
+        let xcode = MuterConfiguration(executable: "/usr/bin/xcodebuild", arguments: ["test", "-quiet"])
+        XCTAssertFalse(xcode.runsWithoutBuildingQuietly)
+    }
 }

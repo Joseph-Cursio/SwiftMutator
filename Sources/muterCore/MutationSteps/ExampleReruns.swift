@@ -165,7 +165,12 @@ extension PerformMutationTesting {
         write(record, in: context.session)
         context.session.outcomes[finished.index]?.exampleRerun = record.rerun
         fileManager.keepLog(
-            finished.run.testLog, writtenTo: finished.output, by: ioDelegate, named: keptLog, state: context.state
+            finished.run.testLog,
+            writtenTo: finished.output,
+            by: ioDelegate,
+            named: keptLog,
+            state: context.state,
+            heading: Self.heading(of: finished, run: .exampleTests, in: context)
         )
         return record.rerun
     }
