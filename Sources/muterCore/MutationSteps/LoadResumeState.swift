@@ -20,6 +20,8 @@ import Foundation
 /// `FingerprintProjectTree` compares once the copy is locked, and `CheckTestPlanSources` has already checked the
 /// project's own files against the plan, as it does in every session.
 struct LoadResumeState: MutationStep {
+    @Dependency(\.events)
+    private var events: RunEvents
     @Dependency(\.fileManager)
     private var fileManager: FileSystemManager
     @Dependency(\.resultsFiles)
@@ -33,11 +35,15 @@ struct LoadResumeState: MutationStep {
         guard let continuedURL = state.runOptions.continuedFrom else { return [] }
         if state.runOptions.isReuse, state.runOptions.reuseURLs.count > 1 {
             let paths = try state.runOptions.reuseURLs.map { try ResultsFile.find(at: $0.path, using: fileManager) }
-            return try await [.resumeStateLoaded(reuse(paths, against: state))]
+            let reuse = try await reuse(paths, against: state)
+            events.send(.reuseAccepted([reuse.path] + (reuse.alsoReusedFrom ?? [])))
+            return [.resumeStateLoaded(reuse)]
         }
         let path = try ResultsFile.find(at: continuedURL.path, using: fileManager)
         if state.runOptions.isReuse {
-            return try await [.resumeStateLoaded(check(nil, at: path, against: state))]
+            let reuse = try await check(nil, at: path, against: state)
+            events.send(.reuseAccepted([path]))
+            return [.resumeStateLoaded(reuse)]
         }
         let file: ResultsRecording
         do {

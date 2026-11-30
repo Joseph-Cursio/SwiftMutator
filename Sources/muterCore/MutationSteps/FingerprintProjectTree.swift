@@ -31,6 +31,10 @@ struct FingerprintProjectTree: MutationStep {
     private var events: RunEvents
     @Dependency(\.listProjectFiles)
     private var listProjectFiles: ProjectFileListing
+    @Dependency(\.process)
+    private var process: ProcessFactory
+    @Dependency(\.fileManager)
+    private var fileManager: FileSystemManager
 
     func run(with state: AnyMutationTestState) async throws -> [MutationTestState.Change] {
         let lastSession = state.resumeState?.lastHeader.project
@@ -58,7 +62,16 @@ struct FingerprintProjectTree: MutationStep {
             return [.projectTreeFingerprinted(tree)]
         }
         if resume.isReuse {
-            return Self.reuseChanges(to: tree, since: resume, state: state)
+            var changes = Self.reuseChanges(to: tree, since: resume, state: state)
+            if changes.values.contains(where: { !$0.otherFiles.isEmpty || !$0.testFiles.isEmpty }) {
+                let targets = await targetGraph(of: state)
+                try Task.checkCancellation()
+                for session in changes.keys {
+                    changes[session]?.targets = targets
+                }
+            }
+            let waived = Set(changes.values.flatMap(\.waived)).sorted()
+            return [.projectTreeFingerprinted(tree), .projectChangesWaived(waived), .reuseChangesFound(changes)]
         }
         return try resumeChanges(to: tree, since: recorded, of: resume, state: state)
     }
@@ -110,13 +123,33 @@ struct FingerprintProjectTree: MutationStep {
         }
     }
 
+    /// The targets of the SwiftPM package in the copy, which narrow what a reuse's changes can change (`TargetGraph`),
+    /// as `swift package describe` gives them, run in the copy as discovery runs it; nil for another build system, or
+    /// when describe fails, as every change then counts for every result.
+    private func targetGraph(of state: AnyMutationTestState) async -> TargetGraph? {
+        guard state.muterConfiguration.buildSystem == .swift, !state.runOptions.isUsingTestPlan else { return nil }
+        let root = state.mutatedProjectDirectoryURL.path
+        let currentDirectoryPath = fileManager.currentDirectoryPath
+        // A relative `executable` or `--package-path` is relative to the copy, where the tests run.
+        fileManager.changeCurrentDirectoryPath(root)
+        defer {
+            fileManager.changeCurrentDirectoryPath(currentDirectoryPath)
+        }
+        let described = await SwiftPackageSources.packages(
+            inProjectAt: root,
+            testedBy: state.muterConfiguration,
+            process: process
+        )
+        return (try? described.get()).flatMap(TargetGraph.init)
+    }
+
     /// For a reuse of `resume`'s results, every change from each of its sessions' files to `tree`, the copy's, split by
-    /// what it can make wrong (`ReuseChanges`), with those `--resume-ignoring` lets through.
+    /// what it can make wrong (`ReuseChanges`), with those `--resume-ignoring` lets through, by session.
     private static func reuseChanges(
         to tree: ProjectTree,
         since resume: ResumeState,
         state: AnyMutationTestState
-    ) -> [MutationTestState.Change] {
+    ) -> [Int: ReuseChanges] {
         var sources: [String: String?] = [:]
         let readSource = { (path: String) -> String? in
             if let read = sources[path] {
@@ -138,8 +171,7 @@ struct FingerprintProjectTree: MutationStep {
                 readSource: readSource
             )
         }
-        let waived = Set(changes.values.flatMap(\.waived)).sorted()
-        return [.projectTreeFingerprinted(tree), .projectChangesWaived(waived), .reuseChangesFound(changes)]
+        return changes
     }
 
     /// For a resume of `resume`, the changes from `recorded`, its last session's files, to `tree`, the copy's, that

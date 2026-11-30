@@ -43,6 +43,8 @@ final class FileManagerSpy: FileSystemManager, @unchecked Sendable {
     var createDirectoryErrorsToThrow: [Error?] = []
     var subpathsToReturn: [String]?
     var fileExistsToReturn: [Bool] = []
+    /// Sources that `copyItem` fails to copy, as files that aren't there.
+    var missingCopySources: Set<String> = []
     /// The paths `isDirectory(atPath:)` says are folders.
     var directoriesToReturn: Set<String> = []
     /// Whether `createFile` succeeds, as it returns; what it wrote is recorded either way.
@@ -98,6 +100,9 @@ final class FileManagerSpy: FileSystemManager, @unchecked Sendable {
         delegateDuringCopy = delegate
         if let error = errorToThrow {
             throw error
+        }
+        if missingCopySources.contains(srcPath) {
+            throw NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoSuchFileError)
         }
         for path in pathsVanishingDuringCopy {
             let vanished = NSError(domain: NSPOSIXErrorDomain, code: Int(ENOENT))

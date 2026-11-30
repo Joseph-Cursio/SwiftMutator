@@ -45,7 +45,9 @@ applies the changes the step returns. The steps are in
 9. `FingerprintProjectTree`: records the SHA-256 of each of the project's files, so a later
    resume or reuse can tell what changed, and says what the build uses from outside the project,
    which gets no mutants, and what in it an absolute path makes the copy build unmutated
-   (`OutsideProjectCode`).
+   (`OutsideProjectCode`). For a reuse of a SwiftPM package with changes, it also asks
+   `swift package describe` for the targets, which narrow what each change can change
+   (`TargetGraph`).
 10. `TurnOffSwiftLintPhases`: xcodebuild only. Turns off the commands that run SwiftLint in the
     build phases of the copy's Xcode projects, unless `keepSwiftLintPhases` is set
     ([`BuildSystems/Xcode/SwiftLintPhases.swift`](../Sources/muterCore/BuildSystems/Xcode/SwiftLintPhases.swift)).
@@ -202,7 +204,8 @@ written, `ResultsHeader.swift`, `ResultsRetired.swift`, `MutantResult.swift` and
 [`Results/PropertyRerunResult.swift`](../Sources/muterCore/Results/PropertyRerunResult.swift) for
 `propertyRerun`).
 [results-file.md](results-file.md) documents the format. `--resume` and `--reuse` read it back
-(`RecordedResults*.swift`, `ResumeCheck.swift`, `ResumePlan.swift`, `ReuseChanges.swift` in
+(`RecordedResults*.swift`, `ResumeCheck.swift`, `ProjectMove.swift`, `ResumePlan.swift`,
+`ReuseChanges.swift`, `TargetGraph.swift` in
 [`Results`](../Sources/muterCore/Results)). `Provenance.swift` records the SwiftMutator build and
 the toolchain that tested. A run that ends after its baseline passed also writes `summary.json`
 beside it ([`TestReporting/RunSummary.swift`](../Sources/muterCore/TestReporting/RunSummary.swift)).

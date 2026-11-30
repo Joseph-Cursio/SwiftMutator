@@ -51,6 +51,9 @@ struct ResumeSummary: Equatable {
     var otherFilesChanged: [ProjectTree.FileChange] = []
     /// How many test files a reuse found changed, added or removed.
     var testFilesChanged = 0
+    /// Whether a reuse judged each result only by the changes the SwiftPM package's targets show can change it
+    /// (`TargetGraph`), so the changed files make it test only some results again.
+    var narrowedByTargets = false
     /// Only in a reuse whose `--since` choice, `--shard` or `--sample` differs from the earlier run's: why the two
     /// discover other mutants, which is then said in place of a warning that they do.
     var selectionChange: String?

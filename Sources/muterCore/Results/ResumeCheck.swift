@@ -77,6 +77,9 @@ enum ResumeCheck {
         var sample: Sample?
         /// The key of the mutant `--mutant` chose, as its description; nil without it, and until it is chosen.
         var mutant: String?
+        /// The project's folder, which the configuration's paths into the project are compared under
+        /// (`ProjectMove`); nil compares them as they are.
+        var projectPath: String?
     }
 
     /// A value the recorded session had and this run has, each as sorted-keys JSON. nil is a configuration key that
@@ -184,9 +187,17 @@ enum ResumeCheck {
         longestLimit: Double? = nil
     ) -> Verdict {
         var verdict = Verdict()
-        let differences = configurationDifferences(recorded.configuration, current.configuration)
+        let move = current.projectPath.flatMap { ProjectMove(from: recorded.projectPath, to: $0) }
+        let differences = configurationDifferences(recorded.configuration, current.configuration, moving: move)
         for difference in differences where !keysComparedByTheirSelection.contains(difference.name) {
             judge(difference, into: &verdict, for: purpose, longestLimit: longestLimit)
+        }
+        if let move {
+            let movedKeys = Set(configurationDifferences(recorded.configuration, current.configuration).map(\.name))
+                .subtracting(differences.map(\.name))
+            if !movedKeys.isEmpty {
+                verdict.notices.append(move.notice(keys: movedKeys.sorted()))
+            }
         }
         let selection = selectionDifferences(recorded, current)
         if purpose != .merge {
@@ -227,17 +238,21 @@ enum ResumeCheck {
 
     /// Each key's value as sorted-keys JSON, both sides encoded through MuterConfiguration (whose decoder turns an Int
     /// timeout into a Double), over the union of the keys either side has: a new key is compared by default. Sorted
-    /// by key.
+    /// by key. With a `move`, the recorded side's paths into its project's folder are compared as paths into this
+    /// run's, so a results file from another Mac, or from before the project moved, isn't refused for them; a
+    /// difference still shows the recorded value as it was.
     static func configurationDifferences(
         _ recorded: MuterConfiguration,
-        _ current: MuterConfiguration
+        _ current: MuterConfiguration,
+        moving move: ProjectMove? = nil
     ) -> [Difference] {
         // A side that can't be encoded has no keys, so every key the other has differs. `exclude`'s entries choose the
         // same files in any order, as `--exclude`'s come after the file's, and `excludeCalls`' the same calls.
         let was = values(of: recorded.withExcludesInOrder)
+        let wasMoved = move.map { values(of: recorded.withExcludesInOrder, moving: $0) } ?? was
         let isNow = values(of: current.withExcludesInOrder)
         return Set(was.keys).union(isNow.keys).sorted().compactMap { name in
-            was[name] == isNow[name] ? nil : Difference(name: name, was: was[name], isNow: isNow[name])
+            wasMoved[name] == isNow[name] ? nil : Difference(name: name, was: was[name], isNow: isNow[name])
         }
     }
 

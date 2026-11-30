@@ -47,6 +47,7 @@ extension ResumeSummary {
             notices: resume.notices,
             otherFilesChanged: otherFiles.values.sorted { $0.path < $1.path },
             testFilesChanged: testFiles.count,
+            narrowedByTargets: all.contains { $0.targets != nil },
             selectionChange: resume.isReuse
                 ? Self.selectionChange(
                     from: Selection(

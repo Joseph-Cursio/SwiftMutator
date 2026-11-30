@@ -133,4 +133,38 @@ final class XcodeReporterTests: ReporterTestCase {
             "\(printer.linesPassed)"
         )
     }
+
+    // A survivor that --reuse kept says so, as the plain and HTML reports' Reused column does (#285).
+    func test_aReusedSurvivor_saysItWasReused_andWhetherDespiteChanges() {
+        let survivor = { (reusedFrom: ReusedFrom?) in
+            MutationTestOutcome.Mutation.make(
+                testSuiteOutcome: .passed,
+                point: MutationPoint(
+                    mutationOperatorId: .ror,
+                    filePath: "/tmp/project/file.swift",
+                    position: .firstPosition
+                ),
+                snapshot: .make(before: "==", after: "!=", description: "changed from == to !="),
+                originalProjectDirectoryUrl: URL(string: "/user/project")!,
+                reusedFrom: reusedFrom
+            )
+        }
+        let reused = ReusedFrom(resultsFile: "/logs/results.jsonl", session: 1, despiteChanges: false)
+        let despite = ReusedFrom(resultsFile: "/logs/results.jsonl", session: 2, despiteChanges: true)
+
+        for mutation in [survivor(nil), survivor(reused), survivor(despite)] {
+            XcodeReporter().newMutationTestOutcomeAvailable(
+                outcomeWithFlush: MutationOutcomeWithFlush(mutation: mutation) {}
+            )
+        }
+
+        XCTAssertEqual(
+            printer.linesPassed.map { String($0.drop { $0 != " " }) },
+            [
+                " warning: Your test suite did not kill this mutant: changed from == to !=",
+                " warning: Your test suite did not kill this mutant: changed from == to != (reused)",
+                " warning: Your test suite did not kill this mutant: changed from == to != (reused, despite changes)",
+            ]
+        )
+    }
 }

@@ -3,7 +3,7 @@ extension MutationTestObserver {
     func handle(_ event: RunEvent) {
         switch event {
         case .muterLaunched, .updateCheckStarted, .updateCheckFinished, .configurationKeysUnknown,
-             .configurationWorkedOut, .changesSelected, .logFoldersPruned, .projectCopyStarted:
+             .configurationWorkedOut, .changesSelected, .logFoldersPruned, .reuseAccepted, .projectCopyStarted:
             handleLaunchEvent(event)
 
         case .projectCopySkippedVanishedFiles, .projectCopyFinished, .codeOutsideTheProjectBuilt,
@@ -76,6 +76,9 @@ extension MutationTestObserver {
 
         case let .logFoldersPruned(pruning):
             logger.logFoldersPruned(pruning)
+
+        case let .reuseAccepted(paths):
+            logger.reuseAccepted(paths)
 
         case .projectCopyStarted:
             logger.projectCopyStarted()
