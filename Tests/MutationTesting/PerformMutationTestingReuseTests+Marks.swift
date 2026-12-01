@@ -13,6 +13,8 @@ extension PerformMutationTestingReuseTests {
                 return ResultsHeader.fixedStart.addingTimeInterval(count * 2.5)
             }
         }
+        let ticks = Locked<UInt64>(0)
+        current.instant = { DispatchTime(uptimeNanoseconds: ticks.change { $0 += 2_500_000_000; return $0 }) }
 
         let changes = try await sut.run(with: state)
 

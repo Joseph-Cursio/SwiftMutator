@@ -7,6 +7,10 @@ struct BuildForTesting: MutationStep {
     private var process: ProcessFactory
     @Dependency(\.events)
     private var events: RunEvents
+    @Dependency(\.instant)
+    private var instant: Instant
+    @Dependency(\.sleep)
+    private var sleep: Sleep
 
     /// The folder in the project's copy that the build is copied to, which the tests run from.
     static let testContentsFolder = "TestContents"
@@ -99,16 +103,21 @@ struct BuildForTesting: MutationStep {
         var timedOutAfter: TimeInterval?
     }
 
-    /// Runs the build, for at most `buildTimeout` seconds, and says how it failed, if it did.
+    /// Runs the build, for at most `buildTimeout` seconds, and says how it failed, if it did. While it runs, the
+    /// heartbeat names it once nothing has printed for a while: without `buildTimeout`, one that hangs would be silent.
     private func runBuildForTestingCommand(
         _ configuration: MuterConfiguration,
         _ arguments: [String]
     ) async throws -> FailedBuild? {
-        let build = await process().runCommand(
-            url: configuration.testCommandExecutable,
-            arguments: arguments,
-            timeLimit: configuration.buildTimeout
-        )
+        let build = await Heartbeat.naming(
+            [Heartbeat.buildForTesting], sending: events, sleep: sleep, instant: instant
+        ) { _ in
+            await process().runCommand(
+                url: configuration.testCommandExecutable,
+                arguments: arguments,
+                timeLimit: configuration.buildTimeout
+            )
+        }
         guard let build else {
             throw MuterError.literal(reason: "Could not run test with -build-for-testing argument")
         }

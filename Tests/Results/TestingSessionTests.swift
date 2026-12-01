@@ -38,7 +38,10 @@ private final class SlowFile: ResultsRecording, @unchecked Sendable { // `writte
 final class TestingSessionTests: XCTestCase {
     private let file = SlowFile()
     private lazy var session: TestingSession = {
-        let made = TestingSession(startedAt: Date(timeIntervalSince1970: 0))
+        let made = TestingSession(
+            startedAt: Date(timeIntervalSince1970: 0),
+            startInstant: DispatchTime(uptimeNanoseconds: 1)
+        )
         _ = made.startResults(in: file, writing: [])
         return made
     }()
@@ -93,7 +96,11 @@ final class TestingSessionTests: XCTestCase {
     // A resumed session's header and its `retired` line: an end line between them would end the session before it
     // retired the results it doesn't keep.
     func test_theEndLineAtOnce_comesAfterTheFirstLines_neverBetweenThem() throws {
-        let secondSession = TestingSession(startedAt: Date(timeIntervalSince1970: 0), number: 2)
+        let secondSession = TestingSession(
+            startedAt: Date(timeIntervalSince1970: 0),
+            startInstant: DispatchTime(uptimeNanoseconds: 1),
+            number: 2
+        )
         let header = ResultsHeader.make(formatVersion: ResultsCoding.resumedFormatVersion, session: 2)
         let retired = ResultsRetired(session: 2, keys: [MutantResult.make().key])
         let starting = Thread.detach { [file] in _ = secondSession.startResults(in: file, writing: [header, retired]) }
@@ -119,7 +126,10 @@ final class TestingSessionTests: XCTestCase {
 
     // Before its first lines, a session has no file, and a stop at once ends nothing: the process exits next.
     func test_theEndLineAtOnce_beforeTheFirstLines_writesNothing() throws {
-        let newSession = TestingSession(startedAt: Date(timeIntervalSince1970: 0))
+        let newSession = TestingSession(
+            startedAt: Date(timeIntervalSince1970: 0),
+            startInstant: DispatchTime(uptimeNanoseconds: 1)
+        )
 
         newSession.end(waitingAtMost: 1) { Self.endLine(recorded: $0) }
 

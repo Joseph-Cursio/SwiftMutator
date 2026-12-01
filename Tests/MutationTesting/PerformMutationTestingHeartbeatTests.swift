@@ -67,6 +67,106 @@ final class PerformMutationTestingHeartbeatTests: MuterTestCase {
         ])
     }
 
+    // Without `buildTimeout`, a baseline that hangs would print nothing at all.
+    func test_aBaselineThatRunsAMinute_isNamed() async throws {
+        state.muterConfiguration = MuterConfiguration(executable: "/usr/bin/swift", arguments: ["test"])
+        ioDelegate.testSuiteOutcomes = [.passed, .failed, .passed]
+        let sent = Locked<[StillTesting]>([])
+        whenSent(.stillTesting) { event in
+            (event.object as? StillTesting).map { still in sent.change { $0.append(still) } }
+        }
+        ioDelegate.whileRunningBaseline = { [clock] _ in
+            clock.change { $0 += 75 }
+            let deadline = Date().addingTimeInterval(5)
+            while sent.value.isEmpty, Date() < deadline {
+                usleep(1_000)
+            }
+        }
+
+        _ = try await sut.run(with: state)
+
+        XCTAssertEqual(sent.value, [
+            StillTesting(runs: [.init(worker: 0, place: "the baseline run", seconds: 75)], workers: 1),
+        ])
+    }
+
+    // Each clone's baseline, by the worker its log and an abort name it by: they run at once, with no line otherwise.
+    func test_aWorkerClonesBaselineThatRunsAMinute_isNamedByItsWorker() async throws {
+        state.muterConfiguration = MuterConfiguration(
+            executable: "/usr/bin/swift", arguments: ["test"], mutationTestWorkers: 2
+        )
+        ioDelegate.testSuiteOutcomes = [.passed, .passed, .failed, .passed]
+        let sent = recordLines()
+        ioDelegate.whileRunningBaseline = { [clock] worker in
+            guard worker == 1 else { return }
+            clock.change { $0 += 75 }
+            Self.wait { !sent.value.isEmpty }
+        }
+
+        _ = try await sut.run(with: state)
+
+        XCTAssertEqual(sent.value.first, StillTesting(
+            runs: [.init(worker: 0, place: "worker 1's baseline run", seconds: 75)], workers: 1
+        ))
+    }
+
+    // A clone's baseline that ends prints nothing, so it neither puts the line off nor is named in it: the hung one is
+    // named a minute after they started, though the other ended at 59 s.
+    func test_aWorkerClonesBaselineThatEnds_neitherPutsTheLineOff_norIsNamed() async throws {
+        state.muterConfiguration = MuterConfiguration(
+            executable: "/usr/bin/swift", arguments: ["test"], mutationTestWorkers: 3
+        )
+        // Three mutants, as there are never more workers than mutants: the baseline, two clones', then the mutants.
+        state.mutationMapping = try [makeSchemataMapping(lines: [3, 7, 11])]
+        ioDelegate.testSuiteOutcomes = [.passed, .passed, .passed, .failed, .passed, .failed]
+        let sent = recordLines()
+        let firstEnded = Locked(false)
+        ioDelegate.whileRunningBaseline = { [clock] worker in
+            switch worker {
+            case 1:
+                clock.change { $0 += 59 }
+                firstEnded.change { $0 = true }
+
+            case 2:
+                Self.wait { firstEnded.value }
+                // Time for the first clone's run to return and end.
+                usleep(100_000)
+                clock.change { $0 += 16 }
+                Self.wait { !sent.value.isEmpty }
+
+            default:
+                return
+            }
+        }
+
+        _ = try await sut.run(with: state)
+
+        let line = try XCTUnwrap(sent.value.first, "the hung clone wasn't named a minute after the start")
+        XCTAssertEqual(line.runs.map(\.seconds), [75])
+        XCTAssertTrue(
+            ["worker 1's baseline run", "worker 2's baseline run"].contains(line.runs.first?.place ?? ""),
+            "\(line)"
+        )
+    }
+
+    // The run that sets the mutants' default time limit, after the baseline.
+    func test_aTimedTestRunThatRunsAMinute_isNamed() async throws {
+        state.muterConfiguration = MuterConfiguration(executable: "/usr/bin/swift", arguments: ["test"])
+        ioDelegate.testSuiteOutcomes = [.passed, .failed, .passed]
+        let sent = recordLines()
+        ioDelegate.whileRunningTestsWithoutBuilding = { [clock] in
+            clock.change { $0 += 75 }
+            Self.wait { !sent.value.isEmpty }
+        }
+
+        _ = try await sut.run(with: state)
+
+        XCTAssertEqual(ioDelegate.testLogs.filter { $0.contains("timed test run") }.count, 1)
+        XCTAssertEqual(sent.value.first, StillTesting(
+            runs: [.init(worker: 0, place: "the timed test run", seconds: 75)], workers: 1
+        ))
+    }
+
     func test_mutantsThatFinishWithinAMinute_areNeverNamed() async throws {
         state.muterConfiguration = MuterConfiguration(executable: "/usr/bin/swift", arguments: ["test"])
         ioDelegate.testSuiteOutcomes = [.passed, .failed, .passed]
@@ -103,6 +203,23 @@ final class PerformMutationTestingHeartbeatTests: MuterTestCase {
             }
         }
         return sent
+    }
+
+    /// The lines sent, as they are sent.
+    private func recordLines() -> Locked<[StillTesting]> {
+        let sent = Locked<[StillTesting]>([])
+        whenSent(.stillTesting) { event in
+            (event.object as? StillTesting).map { still in sent.change { $0.append(still) } }
+        }
+        return sent
+    }
+
+    /// Waits until `condition` holds, or 5 seconds have passed.
+    private static func wait(until condition: () -> Bool) {
+        let deadline = Date().addingTimeInterval(5)
+        while !condition(), Date() < deadline {
+            usleep(1_000)
+        }
     }
 
     /// Calls `handler` with each event sent with `name`, from the task that sends it, until the test ends.

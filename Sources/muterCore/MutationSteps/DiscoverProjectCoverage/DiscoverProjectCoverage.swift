@@ -20,6 +20,10 @@ final class DiscoverProjectCoverage: MutationStep {
     private var fileManager: FileSystemManager
     @Dependency(\.projectCoverage)
     private var projectCoverage: ProjectCoverage
+    @Dependency(\.instant)
+    private var instant: Instant
+    @Dependency(\.sleep)
+    private var sleep: Sleep
 
     /// The name the coverage run's output is kept under in the run's log folder.
     static let logFileName = "coverage run.log"
@@ -43,7 +47,12 @@ final class DiscoverProjectCoverage: MutationStep {
             fileManager.changeCurrentDirectoryPath(currentDirectoryPath)
         }
 
-        let result = await coverage.run(with: state.muterConfiguration)
+        // Named once nothing has printed for a while: without `buildTimeout`, one that hangs would be silent.
+        let result = await Heartbeat.naming(
+            [Heartbeat.coverageRun], sending: events, sleep: sleep, instant: instant
+        ) { _ in
+            await coverage.run(with: state.muterConfiguration)
+        }
         // Kept as the baseline's output is, even from a stopped run: what it printed can show which test hung.
         let log = coverage.coverageRunOutput.flatMap { fileManager.keepLog($0, named: Self.logFileName, state: state) }
         // Stopping the run kills the coverage run, which then fails, but mutation testing won't go on without it.

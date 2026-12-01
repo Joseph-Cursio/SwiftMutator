@@ -80,6 +80,7 @@ struct PerformMutationTesting: MutationStep {
         let resumed = resume.flatMap { $0.isReuse ? nil : $0 }
         let session = TestingSession(
             startedAt: now(),
+            startInstant: instant(),
             number: (resumed?.lastSession ?? 0) + 1,
             earlierTestDuration: resumed?.recorded.testDuration ?? 0
         )
@@ -94,9 +95,9 @@ struct PerformMutationTesting: MutationStep {
         // Before its results start, a stop at once records it as stopped before its first mutant, which a stop after
         // doesn't.
         // The values the closures use, not the dependencies' wrappers, which are `var`s.
-        let recorder = stoppedRun, signals = interruption, clock = now
-        interruption.beforeStoppingAtOnce { [recorder, signals, clock] in
-            Self.endResultsAtOnce(of: session, stoppedBy: signals, now: clock)
+        let recorder = stoppedRun, signals = interruption, clock = now, ticks = instant
+        interruption.beforeStoppingAtOnce { [recorder, signals, clock, ticks] in
+            Self.endResultsAtOnce(of: session, stoppedBy: signals, now: clock, instant: ticks)
             if let signal = signals.signal {
                 recorder.record(.interrupted(signal: signal), at: clock())
             }
@@ -118,7 +119,7 @@ struct PerformMutationTesting: MutationStep {
             throw error
         }
 
-        let thisSession = now().timeIntervalSince(session.startedAt)
+        let thisSession = session.testDuration(at: instant())
         endResults(of: session, .finished, testDuration: thisSession)
 
         let mutationTestOutcome = Self.mutationTestOutcome(
@@ -140,7 +141,7 @@ struct PerformMutationTesting: MutationStep {
         let detail = reason == .interrupted
             ? interruption.signal.map(InterruptionRecord.name(of:))
             : ResultsEnd.detail(for: error)
-        let thisSession = now().timeIntervalSince(session.startedAt)
+        let thisSession = session.testDuration(at: instant())
         endResults(of: session, reason, testDuration: thisSession, detail: detail)
         sendEarlyEnd(
             of: session,

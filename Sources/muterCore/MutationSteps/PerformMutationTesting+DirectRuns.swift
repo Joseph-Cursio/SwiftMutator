@@ -67,11 +67,16 @@ extension PerformMutationTesting {
         let filesBefore = watchingFiles ? projectFiles(state.mutatedProjectDirectoryURL) : nil
         let start = instant()
         let output = testOutput(named: "direct test run", state: state)
-        let run = await ioDelegate.runTestsWithoutBuilding(
-            using: directConfiguration,
-            timeLimit: timeLimit,
-            savingResultsIntoFileNamed: output
-        )
+        // Named once nothing has printed for a while, as the baseline is.
+        let run = await Heartbeat.naming(
+            [Heartbeat.directTestRun], sending: events, sleep: sleep, instant: instant
+        ) { _ in
+            await ioDelegate.runTestsWithoutBuilding(
+                using: directConfiguration,
+                timeLimit: timeLimit,
+                savingResultsIntoFileNamed: output
+            )
+        }
         let testLog = run.testLog
         // Stopping the run kills this run too, which then fails, but that says nothing about the project's tests.
         try Task.checkCancellation()

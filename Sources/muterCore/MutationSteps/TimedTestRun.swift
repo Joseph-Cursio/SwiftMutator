@@ -11,6 +11,8 @@ struct TimedTestRun {
     private var instant: Instant
     @Dependency(\.events)
     private var events: RunEvents
+    @Dependency(\.sleep)
+    private var sleep: Sleep
 
     static let logName = "timed test run.log"
 
@@ -40,17 +42,22 @@ struct TimedTestRun {
             }
         }
         var start = instant()
-        let (run, launchFailure) = await TestRun.launchedOnceMore(
-            ifNeededWith: configuration,
-            relaunching: { start = instant() },
-            running: {
-                await ioDelegate.runTestsWithoutBuilding(
-                    using: configuration,
-                    timeLimit: timeLimit,
-                    savingResultsIntoFileNamed: testOutput
-                )
-            }
-        )
+        // Named once nothing has printed for a while, as the baseline is.
+        let (run, launchFailure) = await Heartbeat.naming(
+            [Heartbeat.timedTestRun], sending: events, sleep: sleep, instant: instant
+        ) { _ in
+            await TestRun.launchedOnceMore(
+                ifNeededWith: configuration,
+                relaunching: { start = instant() },
+                running: {
+                    await ioDelegate.runTestsWithoutBuilding(
+                        using: configuration,
+                        timeLimit: timeLimit,
+                        savingResultsIntoFileNamed: testOutput
+                    )
+                }
+            )
+        }
         // Stopping the run kills this run too, which then fails, but that says nothing about the project's tests.
         try Task.checkCancellation()
         let passed = run.outcome == .passed && run.ending == .exited

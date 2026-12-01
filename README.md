@@ -1409,7 +1409,12 @@ each mutant finishes instead, and flushes each line as it prints it:
 
 Each line names the mutant by its file's path relative to the project, as the reports do, so two
 files of the same name in different modules differ. So does the line printed each minute that no
-mutant finishes, which names the mutants still running.
+mutant finishes, which names the mutants still running. The runs before the mutants' get the same
+line once they have run for a minute, and each minute after, as `still testing | the coverage run
+for 75 s`, there and on a terminal, before the bar starts: the coverage run, xcodebuild's build for
+testing, the baseline, each worker clone's baseline or each xcodebuild worker's run with no mutant
+on, named by its worker as its log is (`worker 1's baseline run`), the direct test run and the
+timed test run. Without `buildTimeout`, nothing else would show that one hangs.
 
 So `tail -f run.log` follows the run, and `grep 'survived at' run.log` lists the survivors so far,
 and `grep 'not covered at' run.log` the mutants [no test reached](#whether-a-mutants-code-ran).
@@ -1427,7 +1432,7 @@ the test command a run without a configuration file uses, the seed it chose for 
 plan's lines, the 📝 line that says where a stopped run's record is, and the summary at the end,
 with the report and the checks' verdicts. Off a terminal, the line that names the mutants under
 way still prints once no mutant has finished for a minute, and each minute after, so a log still
-shows a hung run. A run whose mutants keep finishing prints nothing between the baseline and the
+shows a hung run, and so does the one for the runs before the mutants'. A run whose mutants keep finishing prints nothing between the baseline and the
 summary, so leave `--quiet` off on a CI service that stops a job after some minutes without
 output. Like `--verbose`, it has no configuration key, and the two can't be given together.
 
@@ -1840,7 +1845,7 @@ status and its log say why it stopped.
 | `mutationScoreWithoutSuspectTests` and `scoreWithoutSuspectsIsALowerBound` | When there are suspect tests: the score without them, and whether it is a lower bound. |
 | `mutants` | How many mutants have a result |
 | `mutantsByOutcome` | As the JSON report's |
-| `durationSeconds` | How long mutation testing took, over every session |
+| `durationSeconds` | How long mutation testing took, over every session, less any time the Mac slept or SwiftMutator was suspended. A session with no end line, as one that was killed, counts from its start to its last mutant's finish, sleep included. |
 | `codeCoverage` | The project's coverage, percent. Left out when it wasn't gathered. |
 | `codeCoverageNotGathered` | Why there is no `codeCoverage`: `skipped`, by `--skip-coverage` or a run of one mutant, or `failed`, when SwiftMutator couldn't gather it. Left out when there is coverage. |
 | `mutant` | For a run of one mutant (`--mutant`), its key. |

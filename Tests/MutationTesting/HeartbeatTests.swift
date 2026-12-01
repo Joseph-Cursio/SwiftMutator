@@ -20,6 +20,20 @@ final class HeartbeatTests: XCTestCase {
         ))
     }
 
+    // The coverage run or the baseline: one run, on one worker, which the line names without a worker's number.
+    func test_aLoneRun_isNamedAMinuteAfterItStarts_untilItFinishes() {
+        let sut = Heartbeat()
+        sut.beginAlone(Heartbeat.baselineRun, at: at(5))
+
+        XCTAssertNil(sut.due(at: at(64)))
+        XCTAssertEqual(
+            sut.due(at: at(65)),
+            StillTesting(runs: [.init(worker: 0, place: "the baseline run", seconds: 60)], workers: 1)
+        )
+        sut.finished(on: 0, at: at(70))
+        XCTAssertNil(sut.due(at: at(200)))
+    }
+
     func test_whileNoneFinishes_aLineIsDueEachMinute() {
         let sut = heartbeat(workers: 1, startingAt: at(0))
         sut.started("Rules.swift:42:17", on: 0, at: at(0))

@@ -35,7 +35,8 @@ final class RecordedOutcomeTests: MuterTestCase, RecordedOutcomeTesting {
     override func setUp() {
         super.setUp()
 
-        // Each mutant finishes at a time of its own, and the test duration isn't a whole number of milliseconds.
+        // Each mutant finishes at a time of its own, and the test duration, timed on the monotonic clock, isn't a whole
+        // number of milliseconds.
         let calls = Locked(0.0)
         current.now = {
             calls.change { count in
@@ -43,6 +44,8 @@ final class RecordedOutcomeTests: MuterTestCase, RecordedOutcomeTesting {
                 return ResultsHeader.fixedStart.addingTimeInterval(count * 1.234567)
             }
         }
+        let ticks = Locked<UInt64>(0)
+        current.instant = { DispatchTime(uptimeNanoseconds: ticks.change { $0 += 1_234_567_000; return $0 }) }
     }
 
     func test_theReportFromTheFile_equalsTheRunsReport_inEveryFormat_serially() async throws {

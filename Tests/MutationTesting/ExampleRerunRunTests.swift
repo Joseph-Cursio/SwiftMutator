@@ -105,7 +105,7 @@ final class ExampleRerunRunTests: MuterTestCase {
         testedAgain.exampleRerun = .init(outcome: .passed, killingTests: nil)
         var didNotRun = kill([property])
         didNotRun.activated = .didNotRun
-        let session = TestingSession(startedAt: Date())
+        let session = TestingSession(startedAt: Date(), startInstant: DispatchTime(uptimeNanoseconds: 1))
         session.outcomes = [
             0: kill([property]),
             1: crash,

@@ -106,6 +106,39 @@ final class BuildForTestingTests: MuterTestCase {
         )
     }
 
+    // Only `buildTimeout` limits it, so without one a build that hangs would be silent.
+    func test_aBuildForTestingThatRunsAMinute_isNamed() async throws {
+        state.muterConfiguration = MuterConfiguration(
+            executable: "/path/to/xcodebuild",
+            arguments: ["some", "commands", "test"]
+        )
+        state.mutatedProjectDirectoryURL = URL(fileURLWithPath: "/path/to/temp")
+        let clock = Locked<UInt64>(0)
+        current.instant = { DispatchTime(uptimeNanoseconds: 1 + clock.value * 1_000_000_000) }
+        current.sleep = { _ in try await Task.sleep(nanoseconds: 1_000_000) }
+        let sent = Locked<[StillTesting]>([])
+        let observer = runEvents.observe(.stillTesting) { event in
+            (event.object as? StillTesting).map { still in sent.change { $0.append(still) } }
+        }
+        defer { observer.cancel() }
+        let failed = built(xcodebuildBuildForTestingFailedOutput(), status: 65)
+        process.commandResult = { command in
+            guard !command.contains("-help") else { return nil }
+            clock.change { $0 += 75 }
+            let deadline = Date().addingTimeInterval(5)
+            while sent.value.isEmpty, Date() < deadline {
+                usleep(1_000)
+            }
+            return failed
+        }
+
+        _ = try? await sut.run(with: state)
+
+        XCTAssertEqual(sent.value.first, StillTesting(
+            runs: [.init(worker: 0, place: "the build for testing", seconds: 75)], workers: 1
+        ))
+    }
+
     func test_buildForTestingFails_thenReportXcodebuildErrors() async throws {
         state.muterConfiguration = MuterConfiguration(
             executable: "/path/to/xcodebuild",
