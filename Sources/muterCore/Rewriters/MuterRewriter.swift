@@ -124,13 +124,14 @@ final class MuterRewriter: SyntaxRewriter {
                 effects: .init(throws: node.throwsInItsClosure, awaits: node.awaitsInItsClosure)
             )
         }
+        let guardsWritten = guards.count
         if !schemataMappings.switchesInAChain(node),
            let switched = MutationSwitch.inClosures(
                mutationSchemata: mutationSchemata,
                of: node,
                with: childrenRewritten,
                readingEnvironmentFrom: environmentCacheName,
-               guardName: { [guards] in MutationSwitch.guardName(guards.count + $0) }
+               guardName: { MutationSwitch.guardName(guardsWritten + $0) }
            ) {
             guards += switched.guards
             return switched.code
