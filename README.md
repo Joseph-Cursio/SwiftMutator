@@ -1208,11 +1208,27 @@ and says so. Without `buildTimeout`, none of these steps has a limit, as before.
 
 ## When the baseline crashes
 
+A function's mutants no longer grow its stack frame where SwiftMutator can put each copy of its code in a
+closure of its own. That covers the body of a function or a getter, and a block in one that ends in
+`return`. Elsewhere, a deep recursion can still overflow its thread's stack in the baseline, and so can one
+with a mutant on: the mutant's copy then takes a frame beside the function's.
+
 Every mutant is compiled into one build, so a function's code is there once for each mutant in it. A
-debug build gives each copy's local variables their own stack space. On SwiftProjectLint, one file's 44
-mutants took a function's frame from 3,408 to 12,928 bytes, and another's from 4,064 to 46,112, so a
-recursion that fit its thread's stack no longer did. The test process then crashes in the baseline, with
-no mutant on, and the run stops with exit status 3.
+debug build gives each copy's local variables their own stack space. On SwiftProjectLint, one file's 97
+mutants took a function's frame from 4,016 to 91,344 bytes, so a recursion that fit its thread's stack no
+longer did. The test process then crashed in the baseline, with no mutant on, and the run stopped with
+exit status 3.
+
+So where it can, SwiftMutator writes each mutant's copy, and the code as it was, in a closure called on the
+spot, behind a check of whether any of the list's mutants is on. Only the closure that runs takes a frame,
+the size of the code's own, and the function's own frame holds the checks and the calls: that function's
+went from 91,344 bytes to 448, and the baseline with the file's 97 mutants passed. The closures stand only
+where the code alone shows they run as the function did: the body of a function, a `get` or a subscript's
+getter, or a block in one that ends in `return`, with no `await`, task, `consume` or `consuming` parameter,
+no opaque (`some`) or `sending` result, no `break` or `continue` that leaves it, and no result builder.
+Initializers, observers, closures, top-level code, `async` functions and an actor's own methods keep the
+`if`/`else if` chain, whose copies all share the frame: a closure there could run with another isolation
+than the function's, which a call that takes `#isolation` would see.
 
 SwiftMutator says when a baseline's log shows a crash that could be this: a test process ended by SIGBUS
 or SIGSEGV under `swift test`, and more doubtfully, xcodebuild's `Restarting after unexpected exit,
@@ -1266,6 +1282,17 @@ mutant can be blamed, or 20 builds have failed:
 
   A closure of more than one expression, or one that reads `$0`, can't be switched that way, so its
   mutants are taken out.
+- **Copies in closures that don't compile.** What the code can't show, such as a value a call sends to
+  another isolation domain from a closure, is a compile error in the closures that hold a list's copies
+  (see [When the baseline crashes](#when-the-baseline-crashes)). An error in the closure that holds the
+  code as it was, around the function, or in at least half of the copies, switches that list in an
+  `if`/`else if` chain instead, and the build runs again with its mutants still in:
+
+  ```
+  🔁 The build failed in the closures that held copies of mutated code, so SwiftMutator is building again with 2 mutants switched in an if/else chain instead.
+  ```
+
+  An error in fewer of the copies is those mutants' own, and takes them out.
 - **What still stops a run.** An error in a file with no mutants left, in a file SwiftMutator didn't
   rewrite, or in an `import`, is your project's own: the run stops as it would have, exiting with 3,
   with the log of the last build. Earlier SwiftMutators exited with 255 for xcodebuild. An error in the code SwiftMutator adds

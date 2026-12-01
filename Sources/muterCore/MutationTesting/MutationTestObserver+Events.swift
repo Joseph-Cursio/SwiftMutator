@@ -23,7 +23,7 @@ extension MutationTestObserver {
 
         case .timedTestRunStopped, .stoppedRunRecorded, .workersShareUserDefaults, .testBundlesWroteInTheProject,
              .propertyRerunsKeepClones,
-             .buildingAgainWithoutMutants, .buildingAgainWithSwitchesInAClosure, .stoppedTakingOutMutants,
+             .buildingAgainWithoutMutants, .buildingAgainWithSwitchesMoved, .stoppedTakingOutMutants,
              .mutantsLeftOutOfTheBuild:
             handleRunEvent(event)
 
@@ -208,8 +208,8 @@ extension MutationTestObserver {
         case let .buildingAgainWithoutMutants(count):
             logger.buildingAgainWithoutMutants(count: count)
 
-        case let .buildingAgainWithSwitchesInAClosure(count):
-            logger.buildingAgainWithSwitchesInAClosure(count: count)
+        case let .buildingAgainWithSwitchesMoved(inAClosure, inAChain):
+            logger.buildingAgainWithSwitchesMoved(inAClosure: inAClosure, inAChain: inAChain)
 
         case let .stoppedTakingOutMutants(builds):
             logger.stoppedTakingOutMutants(afterBuilds: builds)

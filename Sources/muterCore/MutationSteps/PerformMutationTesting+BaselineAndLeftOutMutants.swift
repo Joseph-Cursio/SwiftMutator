@@ -43,8 +43,10 @@ extension PerformMutationTesting {
             recovery = trying
             fileManager.keepLog(testLog, named: buildLog, state: state)
             if count > 0 { events.send(.buildingAgainWithoutMutants(count: count)) }
-            if trying.switchedInAClosure > 0 {
-                events.send(.buildingAgainWithSwitchesInAClosure(count: trying.switchedInAClosure))
+            if trying.switchedInAClosure > 0 || trying.switchedInAChain > 0 {
+                events.send(.buildingAgainWithSwitchesMoved(
+                    inAClosure: trying.switchedInAClosure, inAChain: trying.switchedInAChain
+                ))
             }
             started = instant()
             heartbeat.beginAlone(Heartbeat.baselineRun, at: started)
