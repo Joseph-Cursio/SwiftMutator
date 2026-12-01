@@ -5,6 +5,8 @@ import Foundation
 final class MutatedProjectLockerSpy: MutatedProjectLocking, @unchecked Sendable {
     /// Thrown by `lock` instead of taking the lock.
     var errorToThrow: Error?
+    /// The test processes an earlier run left running that each lock says were killed as it was taken.
+    var earlierRunsTestProcesses: [Int32] = []
     /// The mutated projects a lock was asked for, in order.
     private(set) var mutatedProjects: [URL] = []
     /// Each lock taken, in order.
@@ -18,7 +20,11 @@ final class MutatedProjectLockerSpy: MutatedProjectLocking, @unchecked Sendable 
         if let errorToThrow {
             throw errorToThrow
         }
-        let lock = MutatedProjectLock(descriptor: -1, path: MutatedProjectLock.path(for: mutatedProject))
+        let lock = MutatedProjectLock(
+            descriptor: -1,
+            path: MutatedProjectLock.path(for: mutatedProject),
+            earlierRunsTestProcesses: earlierRunsTestProcesses
+        )
         locks.append(lock)
         return lock
     }

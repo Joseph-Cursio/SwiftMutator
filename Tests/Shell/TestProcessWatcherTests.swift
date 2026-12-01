@@ -36,6 +36,40 @@ final class TestProcessWatcherTests: XCTestCase {
         XCTAssertTrue(waitUntil(within: 2) { tree.everyProcess.allSatisfy(self.isGone) }, "still running")
     }
 
+    // A process whose parent had ended, as one the shell was starting as SwiftMutator died, is one listing the tree
+    // can't find. It is still in the test process's group, which the watcher kills too.
+    func test_theWatcherKillsWhatIsLeftOfEachTestProcesssGroup() throws {
+        let (sut, watching) = try watchInThisProcess()
+        let root = try XCTUnwrap(MuterProcessFactory.makeProcess() as? Foundation.Process)
+        root.executableURL = URL(fileURLWithPath: "/bin/sh")
+        // Named only once the subshell has ended, as until then a listing still finds the sleep through it.
+        root.arguments = [
+            "-c",
+            "(/bin/sleep 61.53 & echo $! > escaped.tmp); mv escaped.tmp escaped; exec /bin/sleep 61.54",
+        ]
+        root.currentDirectoryURL = directory
+        try root.run()
+        launched.append(root)
+        var escaped: Int32?
+        _ = waitUntil(within: 2) {
+            escaped = (try? String(contentsOf: self.directory.appendingPathComponent("escaped"), encoding: .utf8))
+                .flatMap { Int32($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            return escaped != nil
+        }
+        let stray = try XCTUnwrap(escaped)
+        unconfirmedGone.insert(stray)
+        XCTAssertFalse(
+            ProcessTree.descendants(of: root.processIdentifier).contains(stray),
+            "the tree's listing finds it, so this tests nothing"
+        )
+        sut.started(try XCTUnwrap(RecordedProcess(root.processIdentifier)))
+
+        sut.close()
+
+        XCTAssertEqual(watching.wait(timeout: .now() + 5), .success, "the watcher didn't end")
+        XCTAssertTrue(waitUntil(within: 2) { self.isGone(stray) }, "still running")
+    }
+
     // Its ID may have gone to another process. Here it is still running, so that killing it would show.
     func test_aTestProcessThatHasEnded_isLeftAlone() throws {
         let (sut, watching) = try watchInThisProcess()

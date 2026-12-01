@@ -108,6 +108,7 @@ final class MutatedProjectLockTestProcessTests: XCTestCase {
 
         let everyProcess = [tree.root.id, tree.sleeper, other.root.id, other.sleeper]
         XCTAssertTrue(waitUntilGone(everyProcess), "still running")
+        XCTAssertEqual(lock.earlierRunsTestProcesses, [tree.root.id, other.root.id])
         let start = try XCTUnwrap(MutatedProjectLock.startTime(of: getpid()))
         XCTAssertEqual(
             try String(contentsOfFile: lock.path, encoding: .utf8),
@@ -120,9 +121,34 @@ final class MutatedProjectLockTestProcessTests: XCTestCase {
         let sleeper = try spawnSleeper()
         try writeRecord("99999999 1\ntest \(sleeper.id) \(sleeper.started - 1)\n")
 
-        _ = try locker.lock(mutatedProject)
+        let lock = try locker.lock(mutatedProject)
 
         XCTAssertTrue(staysRunning([sleeper.id]), "another process was killed")
+        XCTAssertEqual(lock.earlierRunsTestProcesses, [], "a process that wasn't killed is named")
+    }
+
+    // A process whose parent had ended, as one the shell was starting as the earlier run died: listing the tree can't
+    // find it, but it is still in the listed test process's group.
+    func test_aRunThatTakesTheLock_killsWhatIsLeftOfEachListedProcesssGroup() throws {
+        let tree = try spawnTreeWithAnEscapedProcess()
+        try writeRecord("99999999 1\ntest \(tree.root.id) \(tree.root.started)\n")
+
+        let lock = try locker.lock(mutatedProject)
+
+        XCTAssertTrue(waitUntilGone([tree.root.id, tree.escaped]), "still running")
+        XCTAssertEqual(lock.earlierRunsTestProcesses, [tree.root.id])
+    }
+
+    // An ID is named only for a process killed: none listed that has ended.
+    func test_aRunThatTakesTheLock_namesNoProcessThatHadEnded() throws {
+        let sleeper = try spawnSleeper()
+        try writeRecord("99999999 1\ntest \(sleeper.id) \(sleeper.started)\n")
+        kill(sleeper.id, SIGKILL)
+        XCTAssertTrue(waitUntilGone([sleeper.id]), "still running")
+
+        let lock = try locker.lock(mutatedProject)
+
+        XCTAssertEqual(lock.earlierRunsTestProcesses, [])
     }
 
     // Its processes are gone, and on Linux a process started since could seem to be one of them.
@@ -199,6 +225,39 @@ final class MutatedProjectLockTestProcessTests: XCTestCase {
         addTeardownBlock {
             if MutatedProjectLock.startTime(of: pid) != nil { kill(pid, SIGKILL) }
         }
+        return (try XCTUnwrap(RecordedProcess(root)), pid)
+    }
+
+    /// A test command whose shell started a `sleep` from a subshell that has ended, so that listing the shell's tree
+    /// can't find it, then became a `sleep` itself, the root. Both are killed when the test ends if they still run, and
+    /// the root reaped.
+    private func spawnTreeWithAnEscapedProcess() throws -> (root: RecordedProcess, escaped: Int32) {
+        let file = "\(directory)/escaped-\(UUID().uuidString)"
+        // Named only once the subshell has ended, as until then a listing still finds the sleep through it.
+        let root = try spawn(
+            "/bin/sh",
+            "-c",
+            "(/bin/sleep 61.63 & echo $! > \(file).tmp); mv \(file).tmp \(file); exec /bin/sleep 61.64"
+        )
+        addTeardownBlock {
+            kill(root, SIGKILL)
+            waitpid(root, nil, 0)
+        }
+        var escaped: Int32?
+        let deadline = Date().addingTimeInterval(2)
+        while escaped == nil, Date() < deadline {
+            escaped = (try? String(contentsOfFile: file, encoding: .utf8))
+                .flatMap { Int32($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            Thread.sleep(forTimeInterval: 0.01)
+        }
+        let pid = try XCTUnwrap(escaped, "the shell didn't start its sleep")
+        addTeardownBlock {
+            if MutatedProjectLock.startTime(of: pid) != nil { kill(pid, SIGKILL) }
+        }
+        XCTAssertFalse(
+            ProcessTree.descendants(of: root).contains(pid),
+            "the tree's listing finds it, so this tests nothing"
+        )
         return (try XCTUnwrap(RecordedProcess(root)), pid)
     }
 

@@ -17,13 +17,28 @@ struct RecordedProcess: Hashable {
         self.init(id: id, started: startTime)
     }
 
-    /// Stops and kills the process and every process it started, as `MuterProcess.terminateTree()` does, if it still
-    /// runs. A process that has ended is left alone, and so is whatever process its ID went to.
-    func terminateIfRunning() {
-        guard MutatedProjectLock.startTime(of: id) == started else { return }
+    /// Stops and kills the process and every process it started, as `MuterProcess.terminateTree()` does, then what is
+    /// left of the process group it leads, as `MuterProcess.killProcessGroup()` does, if it still runs. Returns whether
+    /// it was running and has now ended: not for one the kills couldn't reach, as another user's. A process that has
+    /// ended is left alone, and so is whatever process its ID went to.
+    @discardableResult
+    func terminateIfRunning() -> Bool {
+        // No test process is init: `kill(-1, …)` would signal every process this one may signal.
+        guard id > 1, MutatedProjectLock.startTime(of: id) == started else { return false }
+        // Asked while it runs: once it has ended, its ID, and a group of that ID, can be another's.
+        let leadsItsGroup = getpgid(id) == id
+        // The tree first: a helper that leads a group of its own, as `swift test`'s do, is found only through it, and
+        // killing the group first would end the parent that leads there.
         ProcessTree.terminate(root: id, descendants: ProcessTree.descendants(of:)) { pid, signal in
             kill(pid, signal)
         }
+        // The listing misses a process whose parent had ended, and one the shell was starting as the stop came: each
+        // is still in the group, unless it was in a group of its own, as under a helper of `swift test`. A group with
+        // a process left keeps its ID from going to a new process, and an empty one is no group, so nothing else is
+        // signalled.
+        if leadsItsGroup { kill(-id, SIGKILL) }
+        // The tree's kill waits for the process to end, so one still running is one the kills couldn't reach.
+        return MutatedProjectLock.startTime(of: id) != started
     }
 }
 
@@ -33,8 +48,8 @@ struct RecordedProcess: Hashable {
 /// The watcher is SwiftMutator's own executable, run as `swift-mutator watch-test-processes`. It reads a pipe that only
 /// SwiftMutator writes to: `+<pid> <start>` as a test process starts, and `-<pid>` once it has ended. When the pipe
 /// closes, as it does when SwiftMutator exits however it ends, the watcher kills each test process still listed, with
-/// every process that one started, and exits. A stop kills the watcher with every other process SwiftMutator started:
-/// SwiftMutator then kills its test processes itself.
+/// every process that one started and what is left of its process group, and exits. A stop kills the watcher with
+/// every other process SwiftMutator started: SwiftMutator then kills its test processes itself.
 final class TestProcessWatcher: @unchecked Sendable { // `descriptor` is behind `lock`
     private let lock = NSLock()
     /// The pipe's end SwiftMutator writes to, or -1 once it's closed.

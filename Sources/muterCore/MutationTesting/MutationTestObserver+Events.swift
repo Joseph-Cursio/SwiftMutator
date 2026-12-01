@@ -8,7 +8,7 @@ extension MutationTestObserver {
 
         case .projectCopySkippedVanishedFiles, .projectCopyFinished, .codeOutsideTheProjectBuilt,
              .projectCodeNamedByAbsolutePath, .swiftLintPhasesTurnedOff, .projectCoverageDiscoveryStarted,
-             .projectCoverageDiscoveryFinished, .projectCoverageTestsFailed:
+             .projectCoverageDiscoveryFinished, .projectCoverageTestsFailed, .earlierRunsTestProcessesKilled:
             handleProjectCopyEvent(event)
 
         case .sourceFileDiscoveryStarted, .sourceFileDiscoveryFinished, .mutationsDiscoveryStarted,
@@ -88,10 +88,12 @@ extension MutationTestObserver {
         }
     }
 
-    /// What the events about the project's copy say, once it is made (`LoggerProjectCopyNotices.swift`), and those
-    /// about its coverage.
+    /// What the events about the project's copy, as it is locked or made, and about its coverage say.
     private func handleProjectCopyEvent(_ event: RunEvent) {
         switch event {
+        case let .earlierRunsTestProcessesKilled(processes):
+            logger.earlierRunsTestProcessesKilled(processes)
+
         case let .projectCopySkippedVanishedFiles(paths):
             logger.projectCopySkippedVanishedFiles(paths)
 

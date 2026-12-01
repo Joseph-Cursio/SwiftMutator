@@ -14,9 +14,9 @@ extension Foundation.Process {
             .map { Data($0.output.utf8) }
     }
 
-    /// How long the output of a command killed at its time limit is waited for. Killing the command's tree closes
-    /// its standard output at once, unless a process that escaped the kill, as one whose parent had already exited,
-    /// still holds it.
+    /// How long the output of a command killed at its time limit is waited for. Killing the command's tree, then its
+    /// process group, closes its standard output at once, unless a process that escaped both, as one in a group of its
+    /// own whose parent had already exited, still holds it.
     private static let outputWaitAfterTimeLimit: TimeInterval = 1
 
     func runCommand(url: String, arguments args: [String], timeLimit: TimeInterval?) async -> CommandResult? {
@@ -67,6 +67,11 @@ extension Foundation.Process {
         let reader = PipeReader(output.fileHandleForReading)
         await exited.wait()
         let timedOut = ending.reason == .timedOut
+        // What the tree's kill couldn't list, as a test process whose parent had ended, is still in the command's
+        // group, as for a test run (see `MutationTestingDelegate.runToExit`), unless it was in a group of its own, as
+        // under a helper of `swift test`. Before the output is read: one still holding standard output would keep the
+        // read waiting.
+        if timedOut { killProcessGroup() }
         let outputData = await reader.data(waitingAtMost: timedOut ? Self.outputWaitAfterTimeLimit : nil)
         let errorsData = FileManager.default.contents(atPath: errorsURL.path) ?? Data()
         let exit = ending.exit(of: self)

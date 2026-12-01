@@ -18,6 +18,10 @@ enum RunEvent {
     /// What `--since` chose, before anything is copied.
     case changesSelected(ChangeSelection)
 
+    /// The test processes, by ID, that an earlier run of the project left running and that were killed, with every
+    /// process each started, as this run took the project's lock (`MutatedProjectLock`).
+    case earlierRunsTestProcessesKilled([Int32])
+
     /// The earlier runs' log folders that `keepLogFolders:` removed and left, once some run was beyond the newest it
     /// keeps, before anything is copied.
     case logFoldersPruned(LogFolderPruning)

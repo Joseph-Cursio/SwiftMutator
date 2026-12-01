@@ -66,6 +66,20 @@ extension Logger {
         print(lines.joined(separator: "\n"))
     }
 
+    /// The test processes an earlier run of the project left running, which were killed as this run took the project's
+    /// lock: that run ended without stopping them, and so did its watcher. A warning, so `--quiet` keeps it: they used
+    /// the machine until now, which can explain an earlier run's slow or timed-out mutants.
+    func earlierRunsTestProcessesKilled(_ processes: [Int32]) {
+        let count = processes.count == 1 ? "1 test process" : "\(processes.count) test processes"
+        let they = processes.count == 1 ? "it" : "they"
+        let ids = processes.map(String.init).joined(separator: ", ")
+        print(
+            "⚠️ Killed \(count) that an earlier run of this project left running (\(ids)), with every process "
+                + "\(they) started. That run ended without stopping its tests, as when it is killed with SIGKILL "
+                + "along with its watcher, and \(they) used the machine until now."
+        )
+    }
+
     func projectCopyStarted() {
         progress("✂️ Copying your project to a temporary directory for testing...")
     }

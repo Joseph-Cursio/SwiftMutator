@@ -115,24 +115,47 @@ final class CommandResultTests: XCTestCase {
         XCTAssertEqual(result?.timedOut, false)
     }
 
-    // A process whose parent exited before the kill escapes it, and holds standard output open for as long as it runs.
-    // After the kill, the output is waited for only briefly. On Linux it holds back Foundation's notice of the exit
-    // too, which the kernel's is not.
-    func test_aCommandPastItsTimeLimit_ends_evenIfAProcessThatEscapedTheKillHoldsItsOutput() async throws {
-        let started = Date()
+    // A process whose parent exited before the kill escapes the tree's kill, which can't list it, as one the shell was
+    // starting as the time limit came would. It is still in the command's process group, whose kill finds it.
+    func test_aCommandPastItsTimeLimit_killsWhatTheTreesKillCouldntList_inItsProcessGroup() async throws {
         let result = await runCommand(
             "echo started; (/bin/sleep 30.18 & echo $! > escaped); /bin/sleep 30.19",
             timeLimit: 0.5
         )
+
+        XCTAssertEqual(result?.timedOut, true)
+        XCTAssertEqual(result?.output, "started\n")
+        let escaped = try XCTUnwrap(pid(writtenTo: "escaped"))
+        XCTAssertTrue(Self.waitUntil(within: 2) { isGone(escaped) }, "the escaped process is still running")
+    }
+
+    // One that escaped both kills, in a group of its own whose parent exited, holds standard output open for as long as
+    // it runs. After the kills, the output is waited for only briefly. On Linux it holds back Foundation's notice of
+    // the exit too, which the kernel's is not. It writes its ID once it leads its group, and the command waits for
+    // that before its last sleep: the time limit leaves it 3 seconds to.
+    func test_aCommandPastItsTimeLimit_ends_evenIfAProcessThatEscapedBothKillsHoldsItsOutput() async throws {
+        // Not in a launched process's group, which the teardown kills. Registered first, so a failed check below leaves
+        // nothing running.
+        addTeardownBlock { [directory] in
+            let escaped = (try? String(contentsOf: directory.appendingPathComponent("escaped"), encoding: .utf8))
+                .flatMap { Int32($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            if let escaped, escaped > 1 { kill(escaped, SIGKILL) }
+        }
+        let started = Date()
+        let result = await runCommand(
+            #"echo started; (/usr/bin/perl -e 'setpgrp; open my $f, ">", "escaped.tmp"; print $f $$; close $f; "#
+                + #"rename "escaped.tmp", "escaped"; exec @ARGV' /bin/sleep 30.18 &); "#
+                + "while [ ! -e escaped ]; do /bin/sleep 0.01; done; /bin/sleep 30.19",
+            timeLimit: 3
+        )
+        let escaped = try XCTUnwrap(pid(writtenTo: "escaped"))
 
         XCTAssertLessThan(Date().timeIntervalSince(started), 10)
         XCTAssertEqual(result?.timedOut, true)
         XCTAssertEqual(result?.endedBySignal, true)
         XCTAssertEqual(result?.status, SIGKILL)
         XCTAssertEqual(result?.output, "started\n")
-        // Only the teardown, which kills the command's process group, ends it.
-        let escaped = try XCTUnwrap(pid(writtenTo: "escaped"))
-        XCTAssertFalse(isGone(escaped), "nothing escaped the kill")
+        XCTAssertFalse(isGone(escaped), "nothing escaped the kills")
     }
 
     // Even one that exited just as it was killed.

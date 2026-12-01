@@ -214,6 +214,17 @@ final class MutationTestObserverTests: MuterTestCase {
             """,
         ])
     }
+
+    func test_anEarlierRunsTestProcessesKilled_reachTheLogger() throws {
+        try sut.start()
+
+        runEvents.send(.earlierRunsTestProcessesKilled([81_234]))
+
+        XCTAssertEqual(
+            printer.linesPassed.map { $0.components(separatedBy: " (").first },
+            ["⚠️ Killed 1 test process that an earlier run of this project left running"]
+        )
+    }
 }
 
 private extension MutationTestOutcome.Mutation {

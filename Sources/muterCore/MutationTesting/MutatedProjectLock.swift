@@ -56,8 +56,8 @@ enum MutatedProjectLockError: Error, Equatable, CustomStringConvertible {
 /// Below its record, the holder lists the test processes it is running, the same way, and tells a watcher of its own
 /// about them (`TestProcessWatcher`). Each leads a process group of its own, so if the holder dies first, killed with
 /// SIGKILL or crashed, nothing else ends them. The watcher then kills them at once. If the watcher has died too, the
-/// run that next takes the lock kills them, before it removes or uses the folders they run in: that run holds the lock,
-/// so the run that listed them has ended.
+/// run that next takes the lock kills them, before it removes or uses the folders they run in, and says so: that run
+/// holds the lock, so the run that listed them has ended. Either kills what is left of each one's process group too.
 final class MutatedProjectLock: Equatable, @unchecked Sendable { // every `var` is behind `access`
     final class Locker: MutatedProjectLocking, @unchecked Sendable { // `held` is behind `access`
         private let access = NSLock()
@@ -96,11 +96,12 @@ final class MutatedProjectLock: Equatable, @unchecked Sendable { // every `var` 
             }
             // Before this run's record replaces the list, and before anything in the folders they run in is removed or
             // used.
-            MutatedProjectLock.terminateTestProcesses(listedIn: openDescriptor)
+            let killed = MutatedProjectLock.terminateTestProcesses(listedIn: openDescriptor)
             let lock = MutatedProjectLock(
                 descriptor: openDescriptor,
                 path: lockPath,
                 holder: MutatedProjectLock.record(of: getpid(), runningIn: mutatedProject) ?? "",
+                earlierRunsTestProcesses: killed,
                 startWatcher: startWatcher
             )
             access.withLock { held = lock }
@@ -118,6 +119,9 @@ final class MutatedProjectLock: Equatable, @unchecked Sendable { // every `var` 
 
     /// The lock file.
     let path: String
+    /// The test processes an earlier run listed in the file and left running, which were killed as this lock was
+    /// taken, by ID: that run ended without its watcher killing them. For the run to say so.
+    let earlierRunsTestProcesses: [Int32]
     private let access = NSLock()
     private var descriptor: Int32
     /// The holder's record, the file's first line, or nothing if the holder's start can't be read.
@@ -134,11 +138,13 @@ final class MutatedProjectLock: Equatable, @unchecked Sendable { // every `var` 
         descriptor: Int32,
         path: String,
         holder: String = "",
+        earlierRunsTestProcesses: [Int32] = [],
         startWatcher: @escaping @Sendable () -> TestProcessWatcher? = { nil }
     ) {
         self.descriptor = descriptor
         self.path = path
         self.holder = holder
+        self.earlierRunsTestProcesses = earlierRunsTestProcesses
         self.startWatcher = startWatcher
         writeRecord()
     }
@@ -271,17 +277,20 @@ final class MutatedProjectLock: Equatable, @unchecked Sendable { // every `var` 
         return lockPath.hasSuffix(suffix) ? String(lockPath.dropLast(suffix.count)) : refused.path
     }
 
-    /// Kills each test process the lock file at `descriptor` lists, with every process it started, if it still runs:
-    /// for a run that has just taken the lock, so the run that listed them has ended. A list written before the system
-    /// last started is left alone: its processes are gone, and on Linux, which counts a process's start from the
-    /// system's, a process started since could seem to be one of them.
-    static func terminateTestProcesses(listedIn descriptor: Int32) {
+    /// Kills each test process the lock file at `descriptor` lists, with every process it started and what is left of
+    /// its process group, if it still runs, and returns the IDs of those it killed: for a run that has just taken the
+    /// lock, so the run that listed them has ended. A list written before the system last started is left alone: its
+    /// processes are gone, and on Linux, which counts a process's start from the system's, a process started since
+    /// could seem to be one of them.
+    @discardableResult
+    static func terminateTestProcesses(listedIn descriptor: Int32) -> [Int32] {
         guard let written = modificationTime(of: descriptor), let systemStarted = systemStartTime(),
               written > systemStarted
-        else { return }
-        for line in contents(of: descriptor).split(separator: "\n") {
-            testProcess(listedOn: line)?.terminateIfRunning()
-        }
+        else { return [] }
+        return contents(of: descriptor).split(separator: "\n")
+            .compactMap(testProcess(listedOn:))
+            .filter { $0.terminateIfRunning() }
+            .map(\.id)
     }
 
     /// The test process `line` lists, as `test <pid> <start>`, if it lists one.
