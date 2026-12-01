@@ -122,9 +122,9 @@ final class Logger: @unchecked Sendable { // events reach it one at a time (see 
         }
     }
 
-    /// The runs under way once none has finished for a while, mutants' or the coverage run or the baseline: a line,
-    /// when standard output isn't a terminal, where nothing else would print until one does. On a terminal, only
-    /// before the progress bar, during the coverage run or the baseline: the bar redraws itself, and a line would break
+    /// The runs under way once none has finished for a while, mutants' or those before them (`Heartbeat.naming`): a
+    /// line, when standard output isn't a terminal, where nothing else would print until one does. On a terminal, only
+    /// before the progress bar, during the runs before the mutants': the bar redraws itself, and a line would break
     /// that. With `--quiet` the line still prints off a terminal: it is then all a log gets while the tests run.
     func stillTesting(_ still: StillTesting) {
         guard !standardOutIsATerminal || (progressBar == nil && !quiet) else { return }

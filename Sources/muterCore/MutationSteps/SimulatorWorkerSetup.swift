@@ -21,6 +21,10 @@ struct SimulatorWorkerSetup {
     var fileManager: FileSystemManager
     @Dependency(\.instant)
     var instant: Instant
+    @Dependency(\.events)
+    var events: RunEvents
+    @Dependency(\.sleep)
+    var sleep: Sleep
 
     /// The fewest mutants for which one worker gets a simulator of its own unless `oneWorkerSimulator` says: its make,
     /// boot and check run cost about 90 s at worst, and each mutant's run then saves about 15 s.

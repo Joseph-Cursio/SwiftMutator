@@ -82,6 +82,7 @@ extension SimulatorWorkerSetup {
     /// Runs the tests with no mutant on, on every one of `xcodeWorkers` at once, each from its own `.xctestrun`, and
     /// returns the runs in worker order. A worker whose `.xctestrun` can't be written fails its run. A run the
     /// simulator failed to launch runs once more on its worker, unless the run is stopped, and the second is returned.
+    /// While they run, the heartbeat names those still running once nothing has printed for a while.
     func checkRuns(
         on xcodeWorkers: [MuterConfiguration.XcodeWorker],
         configuration: MuterConfiguration,
@@ -90,37 +91,61 @@ extension SimulatorWorkerSetup {
     ) async -> [CheckRun] {
         let (testRun, mutatedProject) = (state.projectXCTestRun, state.mutatedProjectDirectoryURL)
         let delegate = ioDelegate, clock = instant
-        let runs = await withTaskGroup(of: CheckRun.self) { group in
-            for (worker, xcodeWorker) in xcodeWorkers.enumerated() {
-                let workerConfiguration = configuration.forXcodeWorker(xcodeWorker)
-                let fileName = testOutput("no-mutant run worker \(worker)")
-                // A worker's run is given the values and the dependency it uses, not the setup or the state.
-                group.addTask { [delegate, clock] in
-                    do {
-                        try await delegate.switchOn(
-                            schemata: .null, for: testRun, at: mutatedProject, worker: xcodeWorker
-                        )
-                    } catch {
-                        let why = error.localizedDescription
-                        let log = "SwiftMutator could not write \(xcodeWorker.testRunFile): \(why)"
-                        let run = TestRun(outcome: .buildError, testLog: log)
-                        return CheckRun(worker, run, launchFailure: nil, seconds: 0, output: nil)
-                    }
-                    let start = clock()
-                    let (run, launchFailure) = await TestRun.launchedOnceMore(ifNeededWith: workerConfiguration) {
-                        await delegate.runTestsWithoutBuilding(
+        let places = xcodeWorkers.indices.map(Heartbeat.workerCheckRun)
+        let runs = await Heartbeat.naming(places, sending: events, sleep: sleep, instant: instant) { heartbeat in
+            await withTaskGroup(of: CheckRun.self) { group in
+                for (worker, xcodeWorker) in xcodeWorkers.enumerated() {
+                    let workerConfiguration = configuration.forXcodeWorker(xcodeWorker)
+                    let fileName = testOutput("no-mutant run worker \(worker)")
+                    // A worker's run is given the values and the dependency it uses, not the setup or the state.
+                    group.addTask { [delegate, clock] in
+                        let run = await Self.checkRun(
+                            on: (worker, xcodeWorker),
                             using: workerConfiguration,
-                            timeLimit: workerConfiguration.buildTimeout,
-                            savingResultsIntoFileNamed: fileName
+                            from: (testRun, mutatedProject),
+                            writingTo: fileName,
+                            with: (delegate, clock)
                         )
+                        heartbeat.ended(on: worker)
+                        return run
                     }
-                    let seconds = PerformMutationTesting.seconds(from: start, to: clock())
-                    return CheckRun(worker, run, launchFailure: launchFailure, seconds: seconds, output: fileName)
                 }
+                return await group.reduce(into: []) { $0.append($1) }
             }
-            return await group.reduce(into: []) { $0.append($1) }
         }
         return runs.sorted { $0.worker < $1.worker }
+    }
+
+    /// One worker's run with no mutant on, from its own `.xctestrun`, written first with no mutant switched on: one
+    /// that can't be written fails the run. A run the simulator failed to launch runs once more, as `checkRuns` says.
+    private static func checkRun(
+        on worker: (number: Int, xcodeWorker: MuterConfiguration.XcodeWorker),
+        using configuration: MuterConfiguration,
+        from project: (testRun: XCTestRun, mutatedProject: URL),
+        writingTo fileName: String,
+        with dependencies: (delegate: MutationTestingIODelegate, clock: Instant)
+    ) async -> CheckRun {
+        let (delegate, clock) = dependencies
+        do {
+            try await delegate.switchOn(
+                schemata: .null, for: project.testRun, at: project.mutatedProject, worker: worker.xcodeWorker
+            )
+        } catch {
+            let why = error.localizedDescription
+            let log = "SwiftMutator could not write \(worker.xcodeWorker.testRunFile): \(why)"
+            let run = TestRun(outcome: .buildError, testLog: log)
+            return CheckRun(worker.number, run, launchFailure: nil, seconds: 0, output: nil)
+        }
+        let start = clock()
+        let (run, launchFailure) = await TestRun.launchedOnceMore(ifNeededWith: configuration) {
+            await delegate.runTestsWithoutBuilding(
+                using: configuration,
+                timeLimit: configuration.buildTimeout,
+                savingResultsIntoFileNamed: fileName
+            )
+        }
+        let seconds = PerformMutationTesting.seconds(from: start, to: clock())
+        return CheckRun(worker.number, run, launchFailure: launchFailure, seconds: seconds, output: fileName)
     }
 
     /// Keeps each of `runs`' logs, and that of the run before it that the simulator failed to launch, in the run's log

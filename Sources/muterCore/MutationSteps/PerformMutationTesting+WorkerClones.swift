@@ -100,24 +100,29 @@ extension PerformMutationTesting {
     /// across workers, fail each other, and kill mutants they never tested. A clone whose baseline
     /// doesn't pass throws, naming the worker: the same command just passed in the mutated
     /// project, so the configuration isn't what's wrong. Each may run for `buildTimeout`, and one stopped there throws
-    /// too. A run stopped meanwhile blames no clone: stopping kills the builds under way, which then fail.
+    /// too. A run stopped meanwhile blames no clone: stopping kills the builds under way, which then fail. While they
+    /// run, the heartbeat names those still running once nothing has printed for a while, as it does the baseline.
     func buildWorkerDirectories(_ clones: [URL], using state: AnyMutationTestState) async throws {
         let configuration = state.muterConfiguration
         let delegate = ioDelegate
-        let runs = await withTaskGroup(of: (worker: Int, run: TestRun).self) { group in
-            for (index, clone) in clones.enumerated() {
-                let fileName = testOutput(named: "baseline run worker \(index + 1)", state: state)
-                // A clone's build is given the values and the dependency it uses, not the step or the state.
-                group.addTask { [delegate] in
-                    let run = await delegate.benchmarkTests(
-                        using: configuration,
-                        savingResultsIntoFileNamed: fileName,
-                        workingDirectory: clone
-                    )
-                    return (index + 1, run)
+        let places = clones.indices.map { Heartbeat.workerBaselineRun($0 + 1) }
+        let runs = await Heartbeat.naming(places, sending: events, sleep: sleep, instant: instant) { heartbeat in
+            await withTaskGroup(of: (worker: Int, run: TestRun).self) { group in
+                for (index, clone) in clones.enumerated() {
+                    let fileName = testOutput(named: "baseline run worker \(index + 1)", state: state)
+                    // A clone's build is given the values and the dependency it uses, not the step or the state.
+                    group.addTask { [delegate] in
+                        let run = await delegate.benchmarkTests(
+                            using: configuration,
+                            savingResultsIntoFileNamed: fileName,
+                            workingDirectory: clone
+                        )
+                        heartbeat.ended(on: index)
+                        return (index + 1, run)
+                    }
                 }
+                return await group.reduce(into: []) { $0.append($1) }
             }
-            return await group.reduce(into: []) { $0.append($1) }
         }
         try Task.checkCancellation()
         // A failed one's log is what says why the run stopped, and the abort message is all that shows it otherwise.

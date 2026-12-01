@@ -54,7 +54,7 @@ extension PerformMutationTesting {
             events.send(.stoppedTakingOutMutants(afterBuilds: CompileRecovery.maximumBuilds))
         }
         let seconds = seconds(since: started)
-        heartbeat.finished(on: 0, at: started)
+        heartbeat.endAll()
         return BaselineRun(
             outcome: outcome,
             testLog: testLog,

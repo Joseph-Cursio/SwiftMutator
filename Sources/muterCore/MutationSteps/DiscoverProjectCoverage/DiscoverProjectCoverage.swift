@@ -48,13 +48,11 @@ final class DiscoverProjectCoverage: MutationStep {
         }
 
         // Named once nothing has printed for a while: without `buildTimeout`, one that hangs would be silent.
-        let heartbeat = Heartbeat()
-        heartbeat.beginAlone(Heartbeat.coverageRun, at: instant())
-        let beating = heartbeat.beat(sending: events, sleep: sleep, instant: instant)
-        let result = await coverage.run(with: state.muterConfiguration)
-        // First, so a beat whose wait has already ended finds nothing under way, and sends nothing.
-        heartbeat.finished(on: 0, at: instant())
-        beating.cancel()
+        let result = await Heartbeat.naming(
+            [Heartbeat.coverageRun], sending: events, sleep: sleep, instant: instant
+        ) { _ in
+            await coverage.run(with: state.muterConfiguration)
+        }
         // Kept as the baseline's output is, even from a stopped run: what it printed can show which test hung.
         let log = coverage.coverageRunOutput.flatMap { fileManager.keepLog($0, named: Self.logFileName, state: state) }
         // Stopping the run kills the coverage run, which then fails, but mutation testing won't go on without it.
