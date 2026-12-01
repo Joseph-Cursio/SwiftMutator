@@ -10,6 +10,7 @@ extension RunEvent {
         case configurationKeysUnknown
         case configurationWorkedOut
         case changesSelected
+        case earlierRunsTestProcessesKilled
         case logFoldersPruned
         case reuseAccepted
         case projectCopyStarted
@@ -97,6 +98,7 @@ extension RunEvent {
         case .configurationKeysUnknown: .configurationKeysUnknown
         case .configurationWorkedOut: .configurationWorkedOut
         case .changesSelected: .changesSelected
+        case .earlierRunsTestProcessesKilled: .earlierRunsTestProcessesKilled
         case .logFoldersPruned: .logFoldersPruned
         case .reuseAccepted: .reuseAccepted
         case .projectCopyStarted: .projectCopyStarted
@@ -195,6 +197,7 @@ extension RunEvent {
         case let .configurationKeysUnknown(keys, file): (keys, file)
         case .configurationWorkedOut: self
         case let .changesSelected(selection): selection
+        case let .earlierRunsTestProcessesKilled(processes): processes
         case let .logFoldersPruned(pruning): pruning
         case let .reuseAccepted(paths, _): paths
         case let .projectCopySkippedVanishedFiles(paths): paths

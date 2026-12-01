@@ -3564,7 +3564,11 @@ after it, has nothing to keep: the results file starts only after them all.
   `swift-mutator watch-test-processes`, which kills the test processes of a run that dies, as soon as
   it dies, and ends with SwiftMutator. If the watcher is killed too, as by `killall -9 swift-mutator`,
   the lock file lists them, and the next command to take the lock kills them before it removes or
-  uses anything they run in.
+  uses anything they run in, and names them in a warning. Either kill also takes what is left of
+  each test process's process group, so a process whose parent had already ended goes too when it
+  is in that group, as under a shell or a direct run; `swift test` starts its helpers in groups of
+  their own, so there it takes only what `swift test` itself left. So does the kill at a time limit
+  of the coverage run, the build for testing, or any other command SwiftMutator times.
 - **`nohup` and scripts.** A signal that was ignored when SwiftMutator started stays ignored. So a
   run started with `nohup` outlives its terminal, and SIGINT and SIGTERM still stop it. In a script,
   a run started in the background with `&` ignores SIGINT: stop it with SIGTERM.

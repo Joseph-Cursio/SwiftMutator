@@ -19,6 +19,19 @@ final class LockMutatedProjectTests: MuterTestCase {
         XCTAssertEqual(changes, [.mutatedProjectLocked(try XCTUnwrap(mutatedProjectLocker.locks.first))])
     }
 
+    // Taking the lock killed them, so the run says so: they were using the machine until now.
+    func test_theTestProcessesAnEarlierRunLeftRunning_areNamed_onceKilled() throws {
+        var sent: [[Int32]] = []
+        let token = runEvents.observe(.earlierRunsTestProcessesKilled) { sent.append($0.object as? [Int32] ?? []) }
+        defer { token.cancel() }
+
+        _ = try sut.run(with: state)
+        mutatedProjectLocker.earlierRunsTestProcesses = [81_234, 81_240]
+        _ = try sut.run(with: state)
+
+        XCTAssertEqual(sent, [[81_234, 81_240]])
+    }
+
     func test_aRunThatAnotherHoldsTheLockFor_isRefused() async {
         let inUse = MutatedProjectLockError.inUse(mutatedProject: "/code/x_mutated", process: 81_234)
         mutatedProjectLocker.errorToThrow = inUse
