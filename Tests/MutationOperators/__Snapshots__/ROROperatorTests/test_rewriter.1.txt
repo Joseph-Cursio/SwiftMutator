@@ -1,275 +1,314 @@
 struct Example {
   func something(_ a: Int) -> String {
-    if __SwiftMutator_f62a2b186cd06e07.environment[
-      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_3_17_74"]
-      != nil, __SwiftMutator_f62a2b186cd06e07.ran
-    {
-      let b = true
-      let e = a != 1
-      let c = a >= 4
-      let d = a <= 10
-      let f = a < 5
-      let g = a > 5
+    if __SwiftMutator_f62a2b186cd06e07.mutantsOn0 {
+      return { () -> String in
+        if __SwiftMutator_f62a2b186cd06e07.environment[
+          "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_3_17_74"]
+          != nil, __SwiftMutator_f62a2b186cd06e07.ran
+        {
+          return { () -> String in
+            let b = true
+            let e = a != 1
+            let c = a >= 4
+            let d = a <= 10
+            let f = a < 5
+            let g = a > 5
 
-      if a == 10 {
-        return "hello"
-      }
+            if a == 10 {
+              return "hello"
+            }
 
-      return a == 9 ? "goodbye" : "what"
-    } else if __SwiftMutator_f62a2b186cd06e07.environment[
-      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_14_22_276"]
-      != nil, __SwiftMutator_f62a2b186cd06e07.ran
-    {
-      let b = a == 5
-      let e = a != 1
-      let c = a >= 4
-      let d = a <= 10
-      let f = a < 5
-      let g = a > 5
+            return a == 9 ? "goodbye" : "what"
+          }()
+        } else if __SwiftMutator_f62a2b186cd06e07.environment[
+          "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_3_23_80"]
+          != nil, __SwiftMutator_f62a2b186cd06e07.ran
+        {
+          return { () -> String in
+            let b = false
+            let e = a != 1
+            let c = a >= 4
+            let d = a <= 10
+            let f = a < 5
+            let g = a > 5
 
-      if a == 10 {
-        return "hello"
-      }
+            if a == 10 {
+              return "hello"
+            }
 
-      return false ? "goodbye" : "what"
-    } else if __SwiftMutator_f62a2b186cd06e07.environment[
-      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_14_16_270"]
-      != nil, __SwiftMutator_f62a2b186cd06e07.ran
-    {
-      let b = a == 5
-      let e = a != 1
-      let c = a >= 4
-      let d = a <= 10
-      let f = a < 5
-      let g = a > 5
+            return a == 9 ? "goodbye" : "what"
+          }()
+        } else if __SwiftMutator_f62a2b186cd06e07.environment[
+          "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_4_17_97"]
+          != nil, __SwiftMutator_f62a2b186cd06e07.ran
+        {
+          return { () -> String in
+            let b = a == 5
+            let e = true
+            let c = a >= 4
+            let d = a <= 10
+            let f = a < 5
+            let g = a > 5
 
-      if a == 10 {
-        return "hello"
-      }
+            if a == 10 {
+              return "hello"
+            }
 
-      return true ? "goodbye" : "what"
-    } else if __SwiftMutator_f62a2b186cd06e07.environment[
-      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_10_19_214"]
-      != nil, __SwiftMutator_f62a2b186cd06e07.ran
-    {
-      let b = a == 5
-      let e = a != 1
-      let c = a >= 4
-      let d = a <= 10
-      let f = a < 5
-      let g = a > 5
+            return a == 9 ? "goodbye" : "what"
+          }()
+        } else if __SwiftMutator_f62a2b186cd06e07.environment[
+          "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_4_23_103"]
+          != nil, __SwiftMutator_f62a2b186cd06e07.ran
+        {
+          return { () -> String in
+            let b = a == 5
+            let e = false
+            let c = a >= 4
+            let d = a <= 10
+            let f = a < 5
+            let g = a > 5
 
-      if false {
-        return "hello"
-      }
+            if a == 10 {
+              return "hello"
+            }
 
-      return a == 9 ? "goodbye" : "what"
-    } else if __SwiftMutator_f62a2b186cd06e07.environment[
-      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_10_12_207"]
-      != nil, __SwiftMutator_f62a2b186cd06e07.ran
-    {
-      let b = a == 5
-      let e = a != 1
-      let c = a >= 4
-      let d = a <= 10
-      let f = a < 5
-      let g = a > 5
+            return a == 9 ? "goodbye" : "what"
+          }()
+        } else if __SwiftMutator_f62a2b186cd06e07.environment[
+          "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_5_17_120"]
+          != nil, __SwiftMutator_f62a2b186cd06e07.ran
+        {
+          return { () -> String in
+            let b = a == 5
+            let e = a != 1
+            let c = true
+            let d = a <= 10
+            let f = a < 5
+            let g = a > 5
 
-      if true {
-        return "hello"
-      }
+            if a == 10 {
+              return "hello"
+            }
 
-      return a == 9 ? "goodbye" : "what"
-    } else if __SwiftMutator_f62a2b186cd06e07.environment[
-      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_8_19_191"]
-      != nil, __SwiftMutator_f62a2b186cd06e07.ran
-    {
-      let b = a == 5
-      let e = a != 1
-      let c = a >= 4
-      let d = a <= 10
-      let f = a < 5
-      let g = a != 5
+            return a == 9 ? "goodbye" : "what"
+          }()
+        } else if __SwiftMutator_f62a2b186cd06e07.environment[
+          "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_5_19_122"]
+          != nil, __SwiftMutator_f62a2b186cd06e07.ran
+        {
+          return { () -> String in
+            let b = a == 5
+            let e = a != 1
+            let c = a == 4
+            let d = a <= 10
+            let f = a < 5
+            let g = a > 5
 
-      if a == 10 {
-        return "hello"
-      }
+            if a == 10 {
+              return "hello"
+            }
 
-      return a == 9 ? "goodbye" : "what"
-    } else if __SwiftMutator_f62a2b186cd06e07.environment[
-      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_8_22_194"]
-      != nil, __SwiftMutator_f62a2b186cd06e07.ran
-    {
-      let b = a == 5
-      let e = a != 1
-      let c = a >= 4
-      let d = a <= 10
-      let f = a < 5
-      let g = false
+            return a == 9 ? "goodbye" : "what"
+          }()
+        } else if __SwiftMutator_f62a2b186cd06e07.environment[
+          "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_6_17_143"]
+          != nil, __SwiftMutator_f62a2b186cd06e07.ran
+        {
+          return { () -> String in
+            let b = a == 5
+            let e = a != 1
+            let c = a >= 4
+            let d = true
+            let f = a < 5
+            let g = a > 5
 
-      if a == 10 {
-        return "hello"
-      }
+            if a == 10 {
+              return "hello"
+            }
 
-      return a == 9 ? "goodbye" : "what"
-    } else if __SwiftMutator_f62a2b186cd06e07.environment[
-      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_7_19_169"]
-      != nil, __SwiftMutator_f62a2b186cd06e07.ran
-    {
-      let b = a == 5
-      let e = a != 1
-      let c = a >= 4
-      let d = a <= 10
-      let f = a != 5
-      let g = a > 5
+            return a == 9 ? "goodbye" : "what"
+          }()
+        } else if __SwiftMutator_f62a2b186cd06e07.environment[
+          "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_6_19_145"]
+          != nil, __SwiftMutator_f62a2b186cd06e07.ran
+        {
+          return { () -> String in
+            let b = a == 5
+            let e = a != 1
+            let c = a >= 4
+            let d = a == 10
+            let f = a < 5
+            let g = a > 5
 
-      if a == 10 {
-        return "hello"
-      }
+            if a == 10 {
+              return "hello"
+            }
 
-      return a == 9 ? "goodbye" : "what"
-    } else if __SwiftMutator_f62a2b186cd06e07.environment[
-      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_7_22_172"]
-      != nil, __SwiftMutator_f62a2b186cd06e07.ran
-    {
-      let b = a == 5
-      let e = a != 1
-      let c = a >= 4
-      let d = a <= 10
-      let f = false
-      let g = a > 5
+            return a == 9 ? "goodbye" : "what"
+          }()
+        } else if __SwiftMutator_f62a2b186cd06e07.environment[
+          "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_7_22_172"]
+          != nil, __SwiftMutator_f62a2b186cd06e07.ran
+        {
+          return { () -> String in
+            let b = a == 5
+            let e = a != 1
+            let c = a >= 4
+            let d = a <= 10
+            let f = false
+            let g = a > 5
 
-      if a == 10 {
-        return "hello"
-      }
+            if a == 10 {
+              return "hello"
+            }
 
-      return a == 9 ? "goodbye" : "what"
-    } else if __SwiftMutator_f62a2b186cd06e07.environment[
-      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_6_19_145"]
-      != nil, __SwiftMutator_f62a2b186cd06e07.ran
-    {
-      let b = a == 5
-      let e = a != 1
-      let c = a >= 4
-      let d = a == 10
-      let f = a < 5
-      let g = a > 5
+            return a == 9 ? "goodbye" : "what"
+          }()
+        } else if __SwiftMutator_f62a2b186cd06e07.environment[
+          "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_7_19_169"]
+          != nil, __SwiftMutator_f62a2b186cd06e07.ran
+        {
+          return { () -> String in
+            let b = a == 5
+            let e = a != 1
+            let c = a >= 4
+            let d = a <= 10
+            let f = a != 5
+            let g = a > 5
 
-      if a == 10 {
-        return "hello"
-      }
+            if a == 10 {
+              return "hello"
+            }
 
-      return a == 9 ? "goodbye" : "what"
-    } else if __SwiftMutator_f62a2b186cd06e07.environment[
-      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_6_17_143"]
-      != nil, __SwiftMutator_f62a2b186cd06e07.ran
-    {
-      let b = a == 5
-      let e = a != 1
-      let c = a >= 4
-      let d = true
-      let f = a < 5
-      let g = a > 5
+            return a == 9 ? "goodbye" : "what"
+          }()
+        } else if __SwiftMutator_f62a2b186cd06e07.environment[
+          "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_8_22_194"]
+          != nil, __SwiftMutator_f62a2b186cd06e07.ran
+        {
+          return { () -> String in
+            let b = a == 5
+            let e = a != 1
+            let c = a >= 4
+            let d = a <= 10
+            let f = a < 5
+            let g = false
 
-      if a == 10 {
-        return "hello"
-      }
+            if a == 10 {
+              return "hello"
+            }
 
-      return a == 9 ? "goodbye" : "what"
-    } else if __SwiftMutator_f62a2b186cd06e07.environment[
-      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_5_19_122"]
-      != nil, __SwiftMutator_f62a2b186cd06e07.ran
-    {
-      let b = a == 5
-      let e = a != 1
-      let c = a == 4
-      let d = a <= 10
-      let f = a < 5
-      let g = a > 5
+            return a == 9 ? "goodbye" : "what"
+          }()
+        } else if __SwiftMutator_f62a2b186cd06e07.environment[
+          "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_8_19_191"]
+          != nil, __SwiftMutator_f62a2b186cd06e07.ran
+        {
+          return { () -> String in
+            let b = a == 5
+            let e = a != 1
+            let c = a >= 4
+            let d = a <= 10
+            let f = a < 5
+            let g = a != 5
 
-      if a == 10 {
-        return "hello"
-      }
+            if a == 10 {
+              return "hello"
+            }
 
-      return a == 9 ? "goodbye" : "what"
-    } else if __SwiftMutator_f62a2b186cd06e07.environment[
-      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_5_17_120"]
-      != nil, __SwiftMutator_f62a2b186cd06e07.ran
-    {
-      let b = a == 5
-      let e = a != 1
-      let c = true
-      let d = a <= 10
-      let f = a < 5
-      let g = a > 5
+            return a == 9 ? "goodbye" : "what"
+          }()
+        } else if __SwiftMutator_f62a2b186cd06e07.environment[
+          "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_10_12_207"]
+          != nil, __SwiftMutator_f62a2b186cd06e07.ran
+        {
+          return { () -> String in
+            let b = a == 5
+            let e = a != 1
+            let c = a >= 4
+            let d = a <= 10
+            let f = a < 5
+            let g = a > 5
 
-      if a == 10 {
-        return "hello"
-      }
+            if true {
+              return "hello"
+            }
 
-      return a == 9 ? "goodbye" : "what"
-    } else if __SwiftMutator_f62a2b186cd06e07.environment[
-      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_4_23_103"]
-      != nil, __SwiftMutator_f62a2b186cd06e07.ran
-    {
-      let b = a == 5
-      let e = false
-      let c = a >= 4
-      let d = a <= 10
-      let f = a < 5
-      let g = a > 5
+            return a == 9 ? "goodbye" : "what"
+          }()
+        } else if __SwiftMutator_f62a2b186cd06e07.environment[
+          "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_10_19_214"]
+          != nil, __SwiftMutator_f62a2b186cd06e07.ran
+        {
+          return { () -> String in
+            let b = a == 5
+            let e = a != 1
+            let c = a >= 4
+            let d = a <= 10
+            let f = a < 5
+            let g = a > 5
 
-      if a == 10 {
-        return "hello"
-      }
+            if false {
+              return "hello"
+            }
 
-      return a == 9 ? "goodbye" : "what"
-    } else if __SwiftMutator_f62a2b186cd06e07.environment[
-      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_4_17_97"]
-      != nil, __SwiftMutator_f62a2b186cd06e07.ran
-    {
-      let b = a == 5
-      let e = true
-      let c = a >= 4
-      let d = a <= 10
-      let f = a < 5
-      let g = a > 5
+            return a == 9 ? "goodbye" : "what"
+          }()
+        } else if __SwiftMutator_f62a2b186cd06e07.environment[
+          "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_14_16_270"]
+          != nil, __SwiftMutator_f62a2b186cd06e07.ran
+        {
+          return { () -> String in
+            let b = a == 5
+            let e = a != 1
+            let c = a >= 4
+            let d = a <= 10
+            let f = a < 5
+            let g = a > 5
 
-      if a == 10 {
-        return "hello"
-      }
+            if a == 10 {
+              return "hello"
+            }
 
-      return a == 9 ? "goodbye" : "what"
-    } else if __SwiftMutator_f62a2b186cd06e07.environment[
-      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_3_23_80"]
-      != nil, __SwiftMutator_f62a2b186cd06e07.ran
-    {
-      let b = false
-      let e = a != 1
-      let c = a >= 4
-      let d = a <= 10
-      let f = a < 5
-      let g = a > 5
+            return true ? "goodbye" : "what"
+          }()
+        } else if __SwiftMutator_f62a2b186cd06e07.environment[
+          "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_14_22_276"]
+          != nil, __SwiftMutator_f62a2b186cd06e07.ran
+        {
+          return { () -> String in
+            let b = a == 5
+            let e = a != 1
+            let c = a >= 4
+            let d = a <= 10
+            let f = a < 5
+            let g = a > 5
 
-      if a == 10 {
-        return "hello"
-      }
+            if a == 10 {
+              return "hello"
+            }
 
-      return a == 9 ? "goodbye" : "what"
-    } else {
-      let b = a == 5
-      let e = a != 1
-      let c = a >= 4
-      let d = a <= 10
-      let f = a < 5
-      let g = a > 5
-
-      if a == 10 {
-        return "hello"
-      }
-
-      return a == 9 ? "goodbye" : "what"
+            return false ? "goodbye" : "what"
+          }()
+        } else {
+          Swift.fatalError()
+        }
+      }()
     }
+    return { () -> String in
+      let b = a == 5
+      let e = a != 1
+      let c = a >= 4
+      let d = a <= 10
+      let f = a < 5
+      let g = a > 5
+
+      if a == 10 {
+        return "hello"
+      }
+
+      return a == 9 ? "goodbye" : "what"
+    }()
   }
 }
 
@@ -338,4 +377,53 @@ internal func isBare() throws -> Bool {
     }
     return true
   }()
+  @usableFromInline nonisolated static let mutantsOn0: Bool =
+    environment[
+      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_3_17_74"]
+    != nil
+    || environment[
+      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_3_23_80"]
+      != nil
+    || environment[
+      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_4_17_97"]
+      != nil
+    || environment[
+      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_4_23_103"]
+      != nil
+    || environment[
+      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_5_17_120"]
+      != nil
+    || environment[
+      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_5_19_122"]
+      != nil
+    || environment[
+      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_6_17_143"]
+      != nil
+    || environment[
+      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_6_19_145"]
+      != nil
+    || environment[
+      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_7_22_172"]
+      != nil
+    || environment[
+      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_7_19_169"]
+      != nil
+    || environment[
+      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_8_22_194"]
+      != nil
+    || environment[
+      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_8_19_191"]
+      != nil
+    || environment[
+      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_10_12_207"]
+      != nil
+    || environment[
+      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_10_19_214"]
+      != nil
+    || environment[
+      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_14_16_270"]
+      != nil
+    || environment[
+      "sampleWithConditionalOperators_f62a2b186cd06e07_RelationalOperatorReplacement_14_22_276"]
+      != nil
 }

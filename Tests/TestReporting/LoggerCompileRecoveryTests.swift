@@ -30,15 +30,20 @@ final class LoggerCompileRecoveryTests: MuterTestCase {
         ])
     }
 
-    func test_buildingAgainWithSwitchesInAClosure_saysHowManyMutantsStay() {
-        sut.buildingAgainWithSwitchesInAClosure(count: 1)
-        sut.buildingAgainWithSwitchesInAClosure(count: 3)
+    func test_buildingAgainWithSwitchesMoved_saysHowManyMutantsStay_andWhere() {
+        sut.buildingAgainWithSwitchesMoved(inAClosure: 1, inAChain: 0)
+        sut.buildingAgainWithSwitchesMoved(inAClosure: 3, inAChain: 2)
+        sut.buildingAgainWithSwitchesMoved(inAClosure: 0, inAChain: 1)
 
         XCTAssertEqual(printer.linesPassed, [
             "🔁 The build failed where a result builder can't take an `if`, so SwiftMutator is building again with the "
                 + "switch of 1 mutant in a closure called on the spot.",
             "🔁 The build failed where a result builder can't take an `if`, so SwiftMutator is building again with the "
                 + "switch of 3 mutants in a closure called on the spot.",
+            "🔁 The build failed in the closures that held copies of mutated code, so SwiftMutator is building again "
+                + "with 2 mutants switched in an if/else chain instead.",
+            "🔁 The build failed in the closures that held copies of mutated code, so SwiftMutator is building again "
+                + "with 1 mutant switched in an if/else chain instead.",
         ])
     }
 

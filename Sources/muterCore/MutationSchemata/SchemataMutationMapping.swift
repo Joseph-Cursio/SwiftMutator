@@ -13,6 +13,9 @@ struct SchemataMutationMapping: Sendable, Codable, Equatable, CustomStringConver
     /// The statement lists whose switch goes in a closure called on the spot, as `CompileRecovery` found a result
     /// builder that can't take an `if` (`switchInAClosureCalledOnTheSpot(theListOf:)`).
     private var calledOnTheSpot: Set<CodeBlockKey> = []
+    /// The statement lists whose mutants are switched in a chain, though their copies could each go in a closure of
+    /// their own, as `CompileRecovery` found the closures don't compile (`switchInAChain(theListOf:)`).
+    private var inAChain: Set<CodeBlockKey> = []
 
     var count: Int {
         mappings.count
@@ -56,12 +59,14 @@ struct SchemataMutationMapping: Sendable, Codable, Equatable, CustomStringConver
         filePath: String,
         mappings: [CodeBlockKey: MutationSchemata],
         codeBlockText: [CodeBlockKey: String] = [:],
-        calledOnTheSpot: Set<CodeBlockKey> = []
+        calledOnTheSpot: Set<CodeBlockKey> = [],
+        inAChain: Set<CodeBlockKey> = []
     ) {
         self.filePath = filePath
         self.mappings = mappings
         self.codeBlockText = codeBlockText
         self.calledOnTheSpot = calledOnTheSpot
+        self.inAChain = inAChain
     }
 
     mutating func add(
@@ -113,6 +118,24 @@ struct SchemataMutationMapping: Sendable, Codable, Equatable, CustomStringConver
         return schemata.count
     }
 
+    /// Whether `list`'s mutants are switched in a chain, though `MutationSwitch.inClosures` could switch them.
+    func switchesInAChain(_ list: CodeBlockItemListSyntax) -> Bool {
+        inAChain.contains(CodeBlockKey(list))
+    }
+
+    /// Has the statement list that holds the mutant `id` switch its mutants in a chain (`MutationSwitch.apply`), not
+    /// each in a closure (`MutationSwitch.inClosures`), and says how many mutants the list holds; nil, changing
+    /// nothing, when no list holds it, or it is switched in a chain already. The closures stand only where the syntax
+    /// says they compile as the list did (`CodeBlockItemListSyntax.closureDispatchSignature`), but some things it can't
+    /// tell, such as a result builder a protocol requirement gives a getter.
+    mutating func switchInAChain(theListOf id: String) -> Int? {
+        guard let (key, schemata) = mappings.first(where: { key, schemata in
+            key.kind == .statements && schemata.contains { $0.id == id }
+        }), inAChain.insert(key).inserted
+        else { return nil }
+        return schemata.count
+    }
+
     /// Drops the mutants of every block nested inside a mutated opaque-typed, non-builder body.
     ///
     /// That body's switch compiles as an `if` expression, whose branches must share one type. A
@@ -159,6 +182,7 @@ struct SchemataMutationMapping: Sendable, Codable, Equatable, CustomStringConver
             if kept.isEmpty {
                 codeBlockText[key] = nil
                 calledOnTheSpot.remove(key)
+                inAChain.remove(key)
             }
         }
     }
@@ -180,7 +204,8 @@ struct SchemataMutationMapping: Sendable, Codable, Equatable, CustomStringConver
             filePath: path(filePath),
             mappings: mappings.mapValues { schemata in schemata.map { $0.with(filePath: path($0.filePath)) } },
             codeBlockText: codeBlockText,
-            calledOnTheSpot: calledOnTheSpot
+            calledOnTheSpot: calledOnTheSpot,
+            inAChain: inAChain
         )
     }
 
@@ -209,6 +234,7 @@ struct SchemataMutationMapping: Sendable, Codable, Equatable, CustomStringConver
             result.add(key, text: mergedText[key] ?? key.text, schemata)
         }
         result.calledOnTheSpot = lhs.calledOnTheSpot.union(rhs.calledOnTheSpot)
+        result.inAChain = lhs.inAChain.union(rhs.inAChain)
 
         return result
     }

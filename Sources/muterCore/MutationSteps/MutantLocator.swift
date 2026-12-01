@@ -11,6 +11,10 @@ struct MutantLocator {
         case condition
         /// On a chain's `if` or `else`, or in its final `else`: not one branch's.
         case wholeSwitch(chain: [String])
+        /// On the code `MutationSwitch.inClosures` wrote around the copies of a list, which a guard switches, or in
+        /// the closure after it that holds the original list: the closures may be at fault, not any mutant. The
+        /// guard's mutants.
+        case inClosures([String])
         /// In the environment cache SwiftMutator appends to the file.
         case environmentCache
         /// In an `import`, which no mutant changes, and which SwiftMutator's own `import Foundation` is one of.
@@ -49,7 +53,7 @@ struct MutantLocator {
             // The compiler reports this on the first branch of a differing type, whichever mutants are at fault.
             closely = error.message.contains("branches have mismatching types") ? (.itsSwitch, chain) : (.itself, [id])
 
-        case let .wholeSwitch(chain):
+        case let .wholeSwitch(chain), let .inClosures(chain):
             closely = (.itsSwitch, chain)
 
         case .outside:
@@ -116,21 +120,112 @@ struct MutantLocator {
     func place(line: Int, column: Int) -> Place {
         guard let token = token(line: line, column: column) else { return .outside }
         var node = Syntax(token)
-        var inFinalElseOf: IfExprSyntax?
+        // The nearest final `else`, or code after a guard, around the token.
+        var around: Place?
         while let parent = node.parent {
             defer { node = parent }
             if parent.as(EnumDeclSyntax.self)?.name.text == cacheName { return .environmentCache }
             if parent.is(ImportDeclSyntax.self) { return .importDeclaration }
+            if let guardIf = parent.as(IfExprSyntax.self), let guarded = guardedMutants(of: guardIf) {
+                return .inClosures(guarded)
+            }
+            around = around ?? guardedMutants(before: node, in: parent).map(Place.inClosures)
             guard let link = parent.as(IfExprSyntax.self), let id = mutantID(of: link) else { continue }
             if node.id == link.conditions.id { return .condition }
             if node.id == link.body.id { return .branch(id, chain: chain(around: link)) }
             if node.id == link.elseBody?.id {
-                inFinalElseOf = inFinalElseOf ?? link
+                around = around ?? .wholeSwitch(chain: chain(around: link))
                 continue
             }
-            return .wholeSwitch(chain: chain(around: link))
+            // The `if` or `else` of a link in a guard's closure is the guard's.
+            return guardAround(Syntax(link)).map(Place.inClosures) ?? .wholeSwitch(chain: chain(around: link))
         }
-        return inFinalElseOf.map { .wholeSwitch(chain: chain(around: $0)) } ?? .outside
+        return around ?? .outside
+    }
+
+    /// Of `errors`, those that the closures `MutationSwitch.inClosures` wrote may be at fault for, not a mutant, each
+    /// with the IDs of mutants whose lists are to be switched in a chain instead, one a list
+    /// (`SchemataMutationMapping.switchInAChain(theListOf:)`). A list is switched in a chain for an error:
+    /// - on the code written around its copies, or in the closure that holds its original code, nested switches
+    ///   there included: an error the closures cause comes of the list's own code, which that closure holds;
+    /// - around a function or getter that holds guards, as a missing `return` or an opaque type that doesn't match,
+    ///   which switches each of its lists in a chain.
+    ///
+    /// Every other error in such a list, in its copies too, goes with it, and waits for the next build: the closures'
+    /// error is in every copy as well, where it is no mutant's. An error in a copy of a list that stays in closures is
+    /// its mutant's, which is taken out.
+    func listsToSwitchInAChain(for errors: [CompilerError]) -> [CompilerError: [String]] {
+        var lists: [CompilerError: [String]] = [:]
+        for error in errors {
+            guard let token = token(line: error.line, column: error.column) else { continue }
+            if let guarded = guardHoldingTheOriginal(of: token) {
+                lists[error] = Array(guarded.prefix(1))
+            } else if place(line: error.line, column: error.column) == .outside {
+                let guards = guardsInEnclosingDeclaration(line: error.line, column: error.column)
+                if !guards.isEmpty { lists[error] = guards }
+            }
+        }
+        let chained = Set(lists.values.joined())
+        guard !chained.isEmpty else { return lists }
+        for error in errors where lists[error] == nil {
+            guard let token = token(line: error.line, column: error.column) else { continue }
+            if let id = listAround(token, amongThoseOf: chained) { lists[error] = [id] }
+        }
+        return lists
+    }
+
+    /// The mutants of the innermost guard whose written code, or whose closure of the original code, holds `token`;
+    /// nil if `token` is in a mutant's copy first, which is that mutant's.
+    private func guardHoldingTheOriginal(of token: TokenSyntax) -> [String]? {
+        var node = Syntax(token)
+        while let parent = node.parent {
+            defer { node = parent }
+            if let link = parent.as(IfExprSyntax.self), mutantID(of: link) != nil, node.id == link.body.id {
+                return nil
+            }
+            if let guardIf = parent.as(IfExprSyntax.self), let guarded = guardedMutants(of: guardIf) {
+                return guarded
+            }
+            if let guarded = guardedMutants(before: node, in: parent) {
+                return guarded
+            }
+        }
+        return nil
+    }
+
+    /// The first mutant of the guard, among `guards`, whose list holds `token`, in its copies or its original code.
+    private func listAround(_ token: TokenSyntax, amongThoseOf guards: Set<String>) -> String? {
+        var node = Syntax(token)
+        while let parent = node.parent {
+            defer { node = parent }
+            guard let list = parent.as(CodeBlockItemListSyntax.self) else { continue }
+            for item in list {
+                let guardIf = item.item.as(IfExprSyntax.self)
+                    ?? item.item.as(ExpressionStmtSyntax.self)?.expression.as(IfExprSyntax.self)
+                if let first = guardIf.flatMap(guardedMutants(of:))?.first, guards.contains(first) {
+                    return first
+                }
+            }
+        }
+        return nil
+    }
+
+    /// A mutant of each guard in the function, accessor or subscript around a place.
+    private func guardsInEnclosingDeclaration(line: Int, column: Int) -> [String] {
+        var ancestor = token(line: line, column: column)?.parent
+        while let node = ancestor {
+            if node.is(FunctionDeclSyntax.self) || node.is(AccessorDeclSyntax.self) || node.is(SubscriptDeclSyntax.self)
+                || node.is(PatternBindingSyntax.self) {
+                return node.tokens(viewMode: .sourceAccurate).compactMap { token in
+                    guard token.tokenKind == .keyword(.if), let guardIf = token.parent?.as(IfExprSyntax.self) else {
+                        return nil
+                    }
+                    return guardedMutants(of: guardIf)?.first
+                }
+            }
+            ancestor = node.parent
+        }
+        return []
     }
 
     /// Every mutant in the nearest function, accessor, initializer, closure, initial value or parameter around a
@@ -168,13 +263,58 @@ struct MutantLocator {
     private func mutantID(of link: IfExprSyntax) -> String? {
         guard link.conditions.count == 2,
               case let .expression(condition)? = link.conditions.first?.condition,
-              let call = condition.as(SequenceExprSyntax.self)?.elements.first?.as(SubscriptCallExprSyntax.self),
+              let lookup = condition.as(SequenceExprSyntax.self)?.elements.first
+        else { return nil }
+        return mutantID(lookedUpBy: lookup)
+    }
+
+    /// The mutant `<cache>.environment["<id>"]` looks up.
+    private func mutantID(lookedUpBy expression: ExprSyntax) -> String? {
+        guard let call = expression.as(SubscriptCallExprSyntax.self),
               let member = call.calledExpression.as(MemberAccessExprSyntax.self),
               member.declName.baseName.text == "environment",
               member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == cacheName,
               let literal = call.arguments.first?.expression.as(StringLiteralExprSyntax.self)
         else { return nil }
         return literal.segments.first?.as(StringSegmentSyntax.self)?.content.text
+    }
+
+    /// The mutants a guard that `MutationSwitch.inClosures` wrote switches, by its one condition, `<cache>.mutantsOn0`,
+    /// and the mutants' own `if`s in its closure; nil for any other `if`.
+    private func guardedMutants(of guardIf: IfExprSyntax) -> [String]? {
+        guard guardIf.conditions.count == 1, guardIf.elseBody == nil,
+              case let .expression(condition)? = guardIf.conditions.first?.condition,
+              let member = condition.as(MemberAccessExprSyntax.self),
+              member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == cacheName,
+              member.declName.baseName.text.hasPrefix(MutationSwitch.guardNamePrefix)
+        else { return nil }
+        return guardIf.body.tokens(viewMode: .sourceAccurate).compactMap { token in
+            guard token.tokenKind == .keyword(.if), let link = token.parent?.as(IfExprSyntax.self) else { return nil }
+            return mutantID(of: link)
+        }
+    }
+
+    /// The mutants of the last guard before `node`, when it is an item of the list `parent`: it is in the closure that
+    /// holds the list's original code.
+    private func guardedMutants(before node: Syntax, in parent: Syntax) -> [String]? {
+        guard let list = parent.as(CodeBlockItemListSyntax.self), node.is(CodeBlockItemSyntax.self) else { return nil }
+        return list.prefix { $0.id != node.id }.reversed().lazy.compactMap { previous -> [String]? in
+            let guardIf = previous.item.as(IfExprSyntax.self)
+                ?? previous.item.as(ExpressionStmtSyntax.self)?.expression.as(IfExprSyntax.self)
+            return guardIf.flatMap(guardedMutants(of:))
+        }.first
+    }
+
+    /// The mutants of the guard whose closures hold `node`, if any.
+    private func guardAround(_ node: Syntax) -> [String]? {
+        var ancestor = node.parent
+        while let current = ancestor {
+            if let guardIf = current.as(IfExprSyntax.self), let guarded = guardedMutants(of: guardIf) {
+                return guarded
+            }
+            ancestor = current.parent
+        }
+        return nil
     }
 
     /// The mutants of the chain of `else if`s that `link` is one of.

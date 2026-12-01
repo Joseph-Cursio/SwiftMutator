@@ -13,7 +13,7 @@
 // https://mandoc.bsd.lv/mdoc/intro/escaping.html
 extension String {
   func escapedMacroArgument() -> String {
-    if __SwiftMutator_5a76df4b5c48a331.environment["sampleWithFailuresParsing_5a76df4b5c48a331_ChangeLogicalConnector_55_24_2310"] != nil, __SwiftMutator_5a76df4b5c48a331.ran {
+    if __SwiftMutator_5a76df4b5c48a331.mutantsOn0 { return { () -> String in if __SwiftMutator_5a76df4b5c48a331.environment["sampleWithFailuresParsing_5a76df4b5c48a331_ChangeLogicalConnector_55_24_2310"] != nil, __SwiftMutator_5a76df4b5c48a331.ran { return { () -> String in
     var escaped = ""
     var containsBlankCharacter = false
 
@@ -58,7 +58,7 @@ extension String {
     }
 
     return escaped
-    } else {
+    }() } else { Swift.fatalError() } }() }; return { () -> String in
     var escaped = ""
     var containsBlankCharacter = false
 
@@ -103,7 +103,7 @@ extension String {
     }
 
     return escaped
-    }
+    }()
   }
 
   func escapedTextLine() -> String {
@@ -168,4 +168,5 @@ extension String {
         }
         return true
     }()
+    @usableFromInline nonisolated static let mutantsOn0: Bool = environment["sampleWithFailuresParsing_5a76df4b5c48a331_ChangeLogicalConnector_55_24_2310"] != nil
 }

@@ -90,6 +90,9 @@ struct CompileRecovery {
     /// can't take an `if` (`SchemataMutationMapping.switchInAClosureCalledOnTheSpot(theListOf:)`). They stay in the
     /// build.
     private(set) var switchedInAClosure = 0
+    /// How many mutants the last failed build has switched in a chain, as the closures that held their copies didn't
+    /// compile (`SchemataMutationMapping.switchInAChain(theListOf:)`). They stay in the build.
+    private(set) var switchedInAChain = 0
     /// Each file's mutants still in the build. A file left without any stays, so its code is written back without
     /// switches.
     private var mappings: [SchemataMutationMapping]
@@ -134,6 +137,7 @@ struct CompileRecovery {
         var blamed: [String: LeftOutMutant] = [:]
         var files: [Int: SchemataMutationMapping] = [:]
         var switched = 0
+        var chained = 0
         for (index, mapping) in mappings.enumerated() where !mapping.isEmpty {
             guard let errors = errorsByFile[mapping.filePath.canonicalPath],
                   let prepared = preparedSources[mapping.filePath]
@@ -143,14 +147,19 @@ struct CompileRecovery {
             for id in Set(switches.values) {
                 switched += next.switchInAClosureCalledOnTheSpot(theListOf: id) ?? 0
             }
-            let others = errors.filter { switches[$0] == nil }
+            let notABuilders = errors.filter { switches[$0] == nil }
+            let lists = await Self.listsToSwitchInAChain(notABuilders, inCodeOf: mapping, prepared: prepared)
+            for id in Set(lists.values.joined()) {
+                chained += next.switchInAChain(theListOf: id) ?? 0
+            }
+            let others = notABuilders.filter { lists[$0] == nil }
             guard let inFile = others.isEmpty ? [:] : await Self.mutantsToBlame(
                 for: others, inCodeOf: mapping, prepared: prepared, afterFailedBuilds: failedBuilds, buildLog: buildLog
             ) else { return nil }
             blamed.merge(inFile) { first, _ in first }
-            if !inFile.isEmpty || !switches.isEmpty { files[index] = next }
+            if !inFile.isEmpty || !switches.isEmpty || !lists.isEmpty { files[index] = next }
         }
-        guard !blamed.isEmpty || switched > 0 else { return nil }
+        guard !blamed.isEmpty || switched > 0 || chained > 0 else { return nil }
 
         var count = 0
         for (index, var mapping) in files.sorted(by: { $0.key < $1.key }) {
@@ -162,6 +171,7 @@ struct CompileRecovery {
         }
         leftOut.merge(blamed) { first, _ in first }
         switchedInAClosure = switched
+        switchedInAChain = chained
         return count
     }
 
@@ -217,6 +227,22 @@ struct CompileRecovery {
                 switches[error] = locator.switchABuilderCantTake(error)
             }
             return switches
+        }
+    }
+
+    /// Of `errors`, in `mapping`'s file as rewritten from `prepared`, those that the closures holding a list's copies
+    /// may be at fault for, each with the ID of a mutant of each such list
+    /// (`MutantLocator.listsToSwitchInAChain(for:)`).
+    static func listsToSwitchInAChain(
+        _ errors: [CompilerError],
+        inCodeOf mapping: SchemataMutationMapping,
+        prepared: String
+    ) async -> [CompilerError: [String]] {
+        guard !errors.isEmpty else { return [:] }
+        let code = await ApplySchemata.rewritten(prepared, with: mapping)
+        let filePath = mapping.filePath
+        return await ApplySchemata.onAStackOfItsOwn {
+            MutantLocator(rewritten: code, filePath: filePath).listsToSwitchInAChain(for: errors)
         }
     }
 

@@ -47,7 +47,7 @@ extension RunEvent {
         case testBundlesWroteInTheProject
         case propertyRerunsKeepClones
         case buildingAgainWithoutMutants
-        case buildingAgainWithSwitchesInAClosure
+        case buildingAgainWithSwitchesMoved
         case stoppedTakingOutMutants
         case mutantsLeftOutOfTheBuild
         case controlRunFinished
@@ -135,7 +135,7 @@ extension RunEvent {
         case .testBundlesWroteInTheProject: .testBundlesWroteInTheProject
         case .propertyRerunsKeepClones: .propertyRerunsKeepClones
         case .buildingAgainWithoutMutants: .buildingAgainWithoutMutants
-        case .buildingAgainWithSwitchesInAClosure: .buildingAgainWithSwitchesInAClosure
+        case .buildingAgainWithSwitchesMoved: .buildingAgainWithSwitchesMoved
         case .stoppedTakingOutMutants: .stoppedTakingOutMutants
         case .mutantsLeftOutOfTheBuild: .mutantsLeftOutOfTheBuild
         case .controlRunFinished: .controlRunFinished
@@ -191,7 +191,7 @@ extension RunEvent {
         case let .testBundlesWroteInTheProject(path): path
         case let .updateCheckFinished(newVersion): newVersion
         case let .buildingAgainWithoutMutants(count): count
-        case let .buildingAgainWithSwitchesInAClosure(count): count
+        case let .buildingAgainWithSwitchesMoved(inAClosure, inAChain): inAClosure + inAChain
         case let .stoppedTakingOutMutants(builds): builds
         case let .mutantsLeftOutOfTheBuild(leftOut): leftOut
         case let .configurationKeysUnknown(keys, file): (keys, file)

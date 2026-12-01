@@ -1,14 +1,23 @@
 struct Example {
   func containsSideEffect() -> Int {
-    if __SwiftMutator_b772dfa836344677.environment[
-      "sampleWithSideEffects_b772dfa836344677_RemoveSideEffects_3_27_80"] != nil,
-      __SwiftMutator_b772dfa836344677.ran
-    {
-      return 1
-    } else {
+    if __SwiftMutator_b772dfa836344677.mutantsOn0 {
+      return { () -> Int in
+        if __SwiftMutator_b772dfa836344677.environment[
+          "sampleWithSideEffects_b772dfa836344677_RemoveSideEffects_3_27_80"] != nil,
+          __SwiftMutator_b772dfa836344677.ran
+        {
+          return { () -> Int in
+            return 1
+          }()
+        } else {
+          Swift.fatalError()
+        }
+      }()
+    }
+    return { () -> Int in
       _ = causesSideEffect()
       return 1
-    }
+    }()
   }
 
   func containsSideEffect() -> Int {
@@ -22,17 +31,26 @@ struct Example {
   }
 
   func causesAnotherSideEffect() {
-    if __SwiftMutator_b772dfa836344677.environment[
-      "sampleWithSideEffects_b772dfa836344677_RemoveSideEffects_20_62_423"] != nil,
-      __SwiftMutator_b772dfa836344677.ran
-    {
-      let key = "some key"
-      let value = aFunctionThatReturnsAValue()
-    } else {
+    if __SwiftMutator_b772dfa836344677.mutantsOn1 {
+      return { () -> Void in
+        if __SwiftMutator_b772dfa836344677.environment[
+          "sampleWithSideEffects_b772dfa836344677_RemoveSideEffects_20_62_423"] != nil,
+          __SwiftMutator_b772dfa836344677.ran
+        {
+          return { () -> Void in
+            let key = "some key"
+            let value = aFunctionThatReturnsAValue()
+          }()
+        } else {
+          Swift.fatalError()
+        }
+      }()
+    }
+    return { () -> Void in
       let key = "some key"
       let value = aFunctionThatReturnsAValue()
       someFunctionThatWritesToADatabase(key: key, value: value)
-    }
+    }()
   }
 
   func containsSpecialCases() {
@@ -62,15 +80,24 @@ struct Example {
 
   func sideEffectsInsideLoopsAndGuard() {
     guard true else {
-      if __SwiftMutator_b772dfa836344677.environment[
-        "sampleWithSideEffects_b772dfa836344677_RemoveSideEffects_44_19_994"] != nil,
-        __SwiftMutator_b772dfa836344677.ran
-      {
-        return
-      } else {
+      if __SwiftMutator_b772dfa836344677.mutantsOn2 {
+        return { () -> Void in
+          if __SwiftMutator_b772dfa836344677.environment[
+            "sampleWithSideEffects_b772dfa836344677_RemoveSideEffects_44_19_994"] != nil,
+            __SwiftMutator_b772dfa836344677.ran
+          {
+            return { () -> Void in
+              return
+            }()
+          } else {
+            Swift.fatalError()
+          }
+        }()
+      }
+      return { () -> Void in
         sideEffect()
         return
-      }
+      }()
     }
     while true {
       if __SwiftMutator_b772dfa836344677.environment[
@@ -137,4 +164,10 @@ struct Example {
     }
     return true
   }()
+  @usableFromInline nonisolated static let mutantsOn0: Bool =
+    environment["sampleWithSideEffects_b772dfa836344677_RemoveSideEffects_3_27_80"] != nil
+  @usableFromInline nonisolated static let mutantsOn1: Bool =
+    environment["sampleWithSideEffects_b772dfa836344677_RemoveSideEffects_20_62_423"] != nil
+  @usableFromInline nonisolated static let mutantsOn2: Bool =
+    environment["sampleWithSideEffects_b772dfa836344677_RemoveSideEffects_44_19_994"] != nil
 }
