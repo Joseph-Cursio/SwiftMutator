@@ -15,8 +15,10 @@ struct RunWithoutMutating: RunCommand {
     @OptionGroup var testing: TestingArguments
     @OptionGroup var reruns: RerunArguments
     @OptionGroup var reportOptions: ReportArguments
-    // A run of a test plan resumes as `run` does. The plan's copy stands for the project: a resume compares its files.
+    // A run of a test plan resumes, and reuses an earlier run of a plan, as `run` does. The plan's copy stands for the
+    // project: a resume or a reuse compares its files.
     @OptionGroup var resuming: ResumeArguments
+    @OptionGroup var reusing: ReuseArguments
 
     // After the option groups, so it comes last in the help.
     @Option(
@@ -65,8 +67,10 @@ struct RunWithoutMutating: RunCommand {
             propertyTests: reportOptions.propertyTestGlobs,
             keyFlags: KeyFlags(from: [options, testing, reruns]),
             resumeURL: resuming.resume,
-            resumeIgnoring: resuming.resumeIgnoring,
-            forceResume: resuming.forceResume,
+            reuseURLs: reusing.reuse,
+            // Only one of each pair can be given: `validate()` ties each to its own option.
+            resumeIgnoring: resuming.resume == nil ? reusing.reuseIgnoring : resuming.resumeIgnoring,
+            forceResume: resuming.resume == nil ? reusing.forceReuse : resuming.forceResume,
             planIgnoring: planIgnoring,
             mutant: lone.mutant
         )
@@ -76,16 +80,23 @@ struct RunWithoutMutating: RunCommand {
         try await run(with: runOptions)
     }
 
-    /// `--mutant` tests one of the plan's mutants on its own, which no stopped run of the plan can continue, and whose
-    /// survivors make no baseline file, nor do a shard's. A stopped run writes each report's partial report beside it,
-    /// which no other report may take.
+    /// `--resume` continues a run's own results file and `--reuse` starts a new one, so only one can be given.
+    /// `--mutant` tests one of the plan's mutants on its own, which no stopped run of the plan can continue, nor start
+    /// from an earlier run's results, and whose survivors make no baseline file, nor do a shard's. A stopped run writes
+    /// each report's partial report beside it, which no other report may take.
     func validate() throws {
         if testPlanURL == nil {
             throw MuterError.literal(reason: "Please provide the path to the test plan json.")
         }
         try reportOptions.validateForARun()
+        if resuming.resume != nil, !reusing.reuse.isEmpty {
+            throw ValidationError("--resume and --reuse can't be given together.")
+        }
         if lone.mutant != nil, resuming.resume != nil {
             throw ValidationError("--mutant can't be given with --resume.")
+        }
+        if lone.mutant != nil, !reusing.reuse.isEmpty {
+            throw ValidationError("--mutant can't be given with --reuse.")
         }
         if lone.mutant != nil, sharding.splits {
             throw ValidationError("--mutant can't be given with --shard.")

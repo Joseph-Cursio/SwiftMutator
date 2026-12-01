@@ -155,4 +155,16 @@ extension LoggerTests {
                 + "the run again without --resume.",
         ])
     }
+
+    // A reuse of an earlier run of a plan, as one made again, keeps the results that file's change would test again.
+    func test_testPlanCopyResolutionChanged_onAReuse_saysSinceTheResultsWereTested_andToLeaveOutReuse() {
+        sut.testPlanCopyResolutionChanged([.init(path: "Package.resolved", kind: .added)], reusing: true)
+
+        XCTAssertEqual(printer.linesPassed, [
+            "⚠️ 1 dependency resolution file of the plan's copy changed since the results it reuses were tested: "
+                + "Package.resolved (added). The project the plan was made from had no such file, so the copy's own "
+                + "build wrote it, and the results are reused. To test every mutant with the dependencies as they are "
+                + "resolved now, start the run again without --reuse.",
+        ])
+    }
 }

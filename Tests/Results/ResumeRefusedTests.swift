@@ -164,13 +164,18 @@ final class ResumeRefusedTests: XCTestCase {
         )
         XCTAssertEqual(
             ResumeRefusal.testPlanRun(recordedUsedOne: true).describe(reusing: true),
-            "The file's run tested a test plan, so its results can't be reused: only "
-                + "`swift-mutator run-without-mutating` with that plan and --resume can continue it."
+            "The file's run tested a test plan, whose copy its results were tested in, so `swift-mutator run` can't "
+                + "reuse them: `swift-mutator run-without-mutating` with a plan and --reuse can."
         )
         XCTAssertEqual(
             "\(ResumeRefusal.testPlanRun(recordedUsedOne: false))",
             "The file's run didn't test a test plan, so `swift-mutator run-without-mutating` can't continue it: "
                 + "`swift-mutator run` with --resume can."
+        )
+        XCTAssertEqual(
+            ResumeRefusal.testPlanRun(recordedUsedOne: false).describe(reusing: true),
+            "The file's run didn't test a test plan, so `swift-mutator run-without-mutating` can't reuse its "
+                + "results, which weren't tested in a plan's copy: `swift-mutator run` with --reuse can."
         )
     }
 
@@ -189,6 +194,9 @@ final class ResumeRefusedTests: XCTestCase {
             "\(ResumeRefusal.testPlanNotRecorded)",
             "The file's last session tested a test plan with a SwiftMutator that recorded nothing to check it by. "
                 + "A new run is needed: `swift-mutator run-without-mutating` without --resume."
+        )
+        XCTAssertTrue(
+            ResumeRefusal.testPlanNotRecorded.describe(reusing: true).hasSuffix("mutating` without --reuse.")
         )
     }
 

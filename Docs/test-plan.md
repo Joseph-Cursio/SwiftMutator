@@ -213,8 +213,27 @@ The hashes are shortened here. The plan holds no date, host name, absolute path 
 - Only the copy's own changes count. Its files are the ones the plan recorded and the last session tested, not the ones your project lists now, so a file you `git rm` in the project, or that another branch doesn't have, is still the copy's as it was. What SwiftMutator's build writes in the copy, which keeps it from one session to the next, is left out: for xcodebuild, its `-derivedDataPath` and `TestContents`. A `Package.resolved` the project didn't have when the plan was made, as one it ignores, is written by the copy's build: a change to it is only said, and the results are reused. Start the run again without `--resume` to test every mutant with the dependencies as they are resolved now.
 - `run --resume` with the results file of a run of a plan is refused for that alone: it doesn't compare your project with the plan's copy.
 - A run of a plan made with `--sample` resumes without `--seed`: the plan holds the sample, and the resume compares it with the run's.
-- `--force-resume` works as it does for `run`. `--reuse` isn't offered for a plan.
+- `--force-resume` works as it does for `run`. To start a new run from this one's results instead, as after making the plan again of changed sources, see [Reusing a run of the plan](#reusing-a-run-of-the-plan).
 - `run` can't resume a run of a plan, and `run-without-mutating` can't resume a run without one. Nor can a run of a plan by an earlier SwiftMutator, which recorded neither the plan nor its copy, be resumed.
+
+## Reusing a run of the plan
+
+`run-without-mutating` with `--reuse` starts a new run of the plan from an earlier run's results, as `run --reuse` does from a run's (see [Reusing an earlier run](../README.md#reusing-an-earlier-run)). This is how to test only what changed after making the plan again of changed sources, which `--resume` refuses. Here only `Sources/Foo/Bar.swift` changed:
+
+```
+swift-mutator run-without-mutating muter-mappings.json --reuse '/…/results.jsonl' --reuse-ignoring 'Sources/Foo/Bar.swift'
+♻️ The results in /…/results.jsonl can be reused: which still hold is known once the test plan's copy is checked.
+♻️ Reusing the results in /…/results.jsonl: 2 results still hold, so 2 mutants are left to test (2 in changed files).
+```
+
+- The earlier run must have tested a plan, any plan: the one you test now, or one made before it. The plan's SHA-256 isn't compared, as a resume compares it. Its mutants are matched by file, place, operator and change, as a run's are.
+- The results are judged by the copies, not your project: the plan's copy as it is now is compared with the copy each of the earlier run's sessions recorded, listed as for a resume (see [Resuming a run of the plan](#resuming-a-run-of-the-plan)). A changed file decides which results hold as a changed project file does for `run --reuse`: mutants in it are tested again, and a change to any file other than a test, such as another source file, tests again every result it can reach. In a SwiftPM package, the package's targets narrow what that is, read from the copy.
+- `--reuse-ignoring <glob>` lets the copy's changes to files other than tests through, as `--resume-ignoring` does for a resume, so after one source file changed, `--reuse-ignoring 'Sources/Foo/Bar.swift'` keeps every result outside it.
+- A `Package.resolved` the project didn't have when the plan was made, which the copy's build writes, is only said when it changed, and changes no result, as for a resume.
+- The other checks are a reuse's: the configuration, the operators, `--files-to-mutate` and `--skip-coverage` must match, and SwiftMutator, the toolchain and the SDK unless `--force-reuse` is given. The plan's `since`, `sample` and shard aren't compared, as `run --reuse` doesn't compare them.
+- `--reuse` can be given once for each shard's results file of a split run of a plan, as for a run's shards. A shard of the plan can reuse too.
+- `run --reuse` of a plan's run, and `run-without-mutating --reuse` of a run without a plan, are refused with status 5: one records the plan's copy, rewritten with every mutant's switch, and the other your project. Nor can a run of a plan by a SwiftMutator that recorded neither the plan nor its copy be reused.
+- `--reuse` can't be given with `--resume` or `--mutant`. A stopped reuse continues with `--resume` of its own results file, which its Continue line names.
 
 ## Testing a shard of the plan
 

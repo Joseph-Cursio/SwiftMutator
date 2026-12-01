@@ -222,7 +222,7 @@ enum ResumeCheck {
         if purpose != .reuse, let sample = sampleDifference(recorded.sample, current.sample) {
             verdict.refusals.append(.selectionChanged(sample))
         }
-        verdict.refusals += testPlanRefusals(recorded, current)
+        verdict.refusals += testPlanRefusals(recorded, current, for: purpose)
         let builds = provenanceDifferences(
             recorded.provenance,
             current.provenance,
@@ -332,13 +332,26 @@ enum ResumeCheck {
     /// byte for byte, and a run without a plan one without, whose files a header from before `--resume` doesn't record.
     /// No `--force-resume` lets a changed plan through: its mutants may not be the ones the results are for. A plan
     /// made again of the same sources is the same bytes, so it is the same plan, and the check of its copy decides.
-    private static func testPlanRefusals(_ recorded: ResultsHeader, _ current: Current) -> [ResumeRefusal] {
+    ///
+    /// A reuse starts from a run of any plan, as one made again after a change: each result's file, place, operator
+    /// and change, and the copy's files since its session (`ReuseChanges`), decide which still hold. So it needs only
+    /// the plan's record and the copy's files, which a SwiftMutator from before plans were resumed didn't record.
+    /// A run of a plan still never reuses a run without one, nor the other way round: one records the plan's copy,
+    /// rewritten with every mutant's switch, and the other the project.
+    private static func testPlanRefusals(
+        _ recorded: ResultsHeader,
+        _ current: Current,
+        for purpose: Purpose
+    ) -> [ResumeRefusal] {
         switch (recorded.usingTestPlan, current.usingTestPlan) {
         case (false, false):
             return recorded.project == nil ? [.noProjectTree] : []
 
         case (true, true):
             guard let plan = recorded.testPlan else { return [.testPlanNotRecorded] }
+            if purpose == .reuse {
+                return recorded.project == nil ? [.noProjectTree] : []
+            }
             guard plan.sha256 != current.testPlanSHA256 else { return [] }
             return [
                 .testPlanChanged(

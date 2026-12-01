@@ -25,7 +25,13 @@ final class DispatchSignalObserverTests: XCTestCase {
 
         XCTAssertEqual(observed, [SIGUSR2])
         // Its default action would end the process, which the signal source alone doesn't stop.
+        #if canImport(Darwin)
         XCTAssertTrue(DispatchSignalObserver.isIgnored(disposition(of: SIGUSR2)))
+        #else
+        // On Linux, libdispatch's manager thread replaces SIG_IGN with a handler of its own, the first time a source
+        // registers for the signal, which may be before or after this check. Either way the default action is gone.
+        XCTAssertNotEqual(DispatchSignalObserver.handlerAddress(of: disposition(of: SIGUSR2)), 0, "SIG_DFL")
+        #endif
     }
 
     func test_stopping_givesBackTheEarlierDisposition() {

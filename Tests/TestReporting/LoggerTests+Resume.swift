@@ -26,6 +26,35 @@ extension LoggerTests {
         ])
     }
 
+    // A run of a test plan copies nothing: its copy is checked instead.
+    func test_reuseAccepted_ofATestPlan_saysWhatHoldsComesOnceItsCopyIsChecked() {
+        sut.reuseAccepted(["/logs/results.jsonl"], ofTestPlan: true)
+
+        XCTAssertEqual(printer.linesPassed, [
+            "♻️ The results in \("/logs/results.jsonl".bold) can be reused: which still hold is known once the "
+                + "test plan's copy is checked.",
+        ])
+    }
+
+    // A run of a test plan compares its copy with the earlier plan's, so the files it names are the copy's.
+    func test_reusePlanned_ofATestPlan_namesTheCopysChangedFiles() {
+        sut.resumePlanned(
+            .make(
+                reused: 2,
+                toTest: 2,
+                retestedBecause: [.otherFileChanged: 2],
+                testPlanCopy: "/work/Foo_plan.noindex",
+                isReuse: true,
+                otherFilesChanged: [.init(path: "Sources/Foo/Bar.swift", kind: .changed)]
+            )
+        )
+
+        XCTAssertEqual(printer.linesPassed.last, "⚠️ 1 file of the test plan's copy, /work/Foo_plan.noindex, "
+            + "other than tests, changed since that run's results were tested, so they are tested again: "
+            + "Sources/Foo/Bar.swift (changed). If it can't change any test's result: "
+            + "--reuse-ignoring 'Sources/Foo/Bar.swift'")
+    }
+
     // The progress bar counts the mutants left to test, not every one discovery found. Each reason a mutant is tested
     // again is counted, in the plan's order, and only when it has any.
     func test_resumePlanned_saysWhatIsReusedAndRetested_andSetsTheProgressTotal() throws {

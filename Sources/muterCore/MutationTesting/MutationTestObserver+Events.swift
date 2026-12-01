@@ -77,8 +77,8 @@ extension MutationTestObserver {
         case let .logFoldersPruned(pruning):
             logger.logFoldersPruned(pruning)
 
-        case let .reuseAccepted(paths):
-            logger.reuseAccepted(paths)
+        case let .reuseAccepted(paths, ofTestPlan):
+            logger.reuseAccepted(paths, ofTestPlan: ofTestPlan)
 
         case .projectCopyStarted:
             logger.projectCopyStarted()
@@ -379,8 +379,8 @@ extension MutationTestObserver {
         case let .testPlanCopyEdited(paths):
             logger.testPlanCopyEdited(paths)
 
-        case let .testPlanCopyResolutionChanged(changes):
-            logger.testPlanCopyResolutionChanged(changes)
+        case let .testPlanCopyResolutionChanged(changes, reusing):
+            logger.testPlanCopyResolutionChanged(changes, reusing: reusing)
 
         default:
             break

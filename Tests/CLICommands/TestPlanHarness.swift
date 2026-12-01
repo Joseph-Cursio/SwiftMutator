@@ -267,14 +267,19 @@ final class TestPlanHarness {
 
     /// The run's results file, in `project_muter_logs/<run>/`, which a test expects to be the only one.
     func onlyResultsFile(file: StaticString = #filePath, line: UInt = #line) throws -> URL {
+        let files = resultsFiles()
+        XCTAssertEqual(files.count, 1, "\(files)", file: file, line: line)
+        return try XCTUnwrap(files.first, file: file, line: line)
+    }
+
+    /// Every run's results file, in the project's log folder.
+    func resultsFiles() -> [URL] {
         let logs = root.appendingPathComponent("project_muter_logs", isDirectory: true)
         let runs = (try? FileManager.default.contentsOfDirectory(at: logs, includingPropertiesForKeys: nil)) ?? []
-        let files = runs.flatMap { run in
+        return runs.flatMap { run in
             ((try? FileManager.default.contentsOfDirectory(at: run, includingPropertiesForKeys: nil)) ?? [])
                 .filter { $0.lastPathComponent.hasPrefix("results") && $0.pathExtension == "jsonl" }
         }
-        XCTAssertEqual(files.count, 1, "\(files)", file: file, line: line)
-        return try XCTUnwrap(files.first, file: file, line: line)
     }
 
     func records(in file: URL) throws -> [[String: Any]] {

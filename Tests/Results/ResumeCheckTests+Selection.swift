@@ -80,6 +80,26 @@ extension ResumeCheckTests {
         )
     }
 
+    // A plan made again of changed sources has other bytes: the copies' files decide which results a reuse keeps.
+    func test_aReuse_takesARunOfAnotherPlan_butNeedsThePlansRecord_andTheCopysFiles() {
+        let recorded = header(of: current(usingTestPlan: true, testPlanSHA256: "91a"))
+        let remade = current(usingTestPlan: true, testPlanSHA256: "b07")
+
+        XCTAssertEqual(check(remade, recorded: recorded, for: .reuse), ResumeCheck.Verdict())
+        XCTAssertEqual(
+            check(remade, recorded: header(of: current(usingTestPlan: true), project: nil), for: .reuse).refusals,
+            [.testPlanNotRecorded]
+        )
+        let withoutFiles = header(of: current(usingTestPlan: true, testPlanSHA256: "91a"), project: nil)
+        XCTAssertEqual(check(remade, recorded: withoutFiles, for: .reuse).refusals, [.noProjectTree])
+        XCTAssertEqual(
+            check(remade, recorded: header(of: current()), for: .reuse).refusals,
+            [.testPlanRun(recordedUsedOne: false)]
+        )
+        // Shards merged by `report` still test one plan.
+        XCTAssertEqual(check(remade, recorded: recorded, for: .merge).refusals.count, 1)
+    }
+
     func test_aPlanRunFromBeforePlanRunsResumed_isRefused() {
         // A SwiftMutator from before plan runs resumed recorded neither the plan nor the copy.
         let recorded = header(of: current(usingTestPlan: true), project: nil)

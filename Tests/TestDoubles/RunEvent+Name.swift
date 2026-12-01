@@ -196,7 +196,7 @@ extension RunEvent {
         case .configurationWorkedOut: self
         case let .changesSelected(selection): selection
         case let .logFoldersPruned(pruning): pruning
-        case let .reuseAccepted(paths): paths
+        case let .reuseAccepted(paths, _): paths
         case let .projectCopySkippedVanishedFiles(paths): paths
         case let .projectCopyFinished(destinationPath): destinationPath
         case let .codeOutsideTheProjectBuilt(paths): paths
@@ -253,7 +253,7 @@ extension RunEvent {
         case let .testPlanFileCreated(created): created
 
         case let .testPlanSourcesDiffer(changes), let .testPlanUntestedFilesChanged(changes),
-             let .testPlanCopyResolutionChanged(changes): changes
+             let .testPlanCopyResolutionChanged(changes, _): changes
 
         case let .testPlanChangesWaived(paths): paths
         case let .testPlanCopyEdited(paths): paths
