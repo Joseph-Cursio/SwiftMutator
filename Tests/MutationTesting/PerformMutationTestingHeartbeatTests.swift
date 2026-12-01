@@ -67,6 +67,29 @@ final class PerformMutationTestingHeartbeatTests: MuterTestCase {
         ])
     }
 
+    // Without `buildTimeout`, a baseline that hangs would print nothing at all.
+    func test_aBaselineThatRunsAMinute_isNamed() async throws {
+        state.muterConfiguration = MuterConfiguration(executable: "/usr/bin/swift", arguments: ["test"])
+        ioDelegate.testSuiteOutcomes = [.passed, .failed, .passed]
+        let sent = Locked<[StillTesting]>([])
+        whenSent(.stillTesting) { event in
+            (event.object as? StillTesting).map { still in sent.change { $0.append(still) } }
+        }
+        ioDelegate.whileRunningBaseline = { [clock] _ in
+            clock.change { $0 += 75 }
+            let deadline = Date().addingTimeInterval(5)
+            while sent.value.isEmpty, Date() < deadline {
+                usleep(1_000)
+            }
+        }
+
+        _ = try await sut.run(with: state)
+
+        XCTAssertEqual(sent.value, [
+            StillTesting(runs: [.init(worker: 0, place: "the baseline run", seconds: 75)], workers: 1),
+        ])
+    }
+
     func test_mutantsThatFinishWithinAMinute_areNeverNamed() async throws {
         state.muterConfiguration = MuterConfiguration(executable: "/usr/bin/swift", arguments: ["test"])
         ioDelegate.testSuiteOutcomes = [.passed, .failed, .passed]

@@ -7,11 +7,17 @@ extension PerformMutationTesting {
 
     /// Writes the end line of an interrupted session, from the thread that stops SwiftMutator at once, by a second
     /// signal, Ctrl-\ or the grace period: mutation testing never gets to write its own. Static, so that thread is
-    /// given the session and the two dependencies it reads, not the step.
-    static func endResultsAtOnce(of session: TestingSession, stoppedBy interruption: InterruptionRecord, now: Now) {
+    /// given the session and the dependencies it reads, not the step: `now` for when it ended, and `instant` for how
+    /// long its testing took.
+    static func endResultsAtOnce(
+        of session: TestingSession,
+        stoppedBy interruption: InterruptionRecord,
+        now: Now,
+        instant: Instant
+    ) {
         session.end(waitingAtMost: endLineWaitAtOnce) { recorded in
             let detail = interruption.signal.map(InterruptionRecord.name(of:))
-            let testDuration = now().timeIntervalSince(session.startedAt)
+            let testDuration = session.testDuration(at: instant())
             return ResultsEnd(
                 session: session.number,
                 endedAt: now(),

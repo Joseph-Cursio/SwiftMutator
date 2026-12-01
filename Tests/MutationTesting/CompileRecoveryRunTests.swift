@@ -239,7 +239,7 @@ final class CompileRecoveryRunTests: MuterTestCase {
             noLongerDiscovered: 0
         )
         let leftOut = [job.id: LeftOutMutant(blame: .itself, errors: [], buildLog: "log")]
-        let session = TestingSession(startedAt: Date())
+        let session = TestingSession(startedAt: Date(), startInstant: DispatchTime(uptimeNanoseconds: 1))
         session.keys = MutantKey.keys(for: jobs.map(\.schema), under: state.mutatedProjectDirectoryURL)
         let sent = recordEvents(named: [.mutantsLeftOutOfTheBuild, .newMutationTestOutcomeAvailable])
 
@@ -254,7 +254,7 @@ final class CompileRecoveryRunTests: MuterTestCase {
     // With no switch to turn on, every property test would pass, and read as a kill by examples alone.
     func test_aKeptKillOfAMutantNotInTheBuild_isntRunAgainWithThePropertyTests() throws {
         let test = FailedTestLine.FailedTest(name: "example()", location: nil)
-        let session = TestingSession(startedAt: Date())
+        let session = TestingSession(startedAt: Date(), startInstant: DispatchTime(uptimeNanoseconds: 1))
         let kill = MutationTestOutcome.Mutation.make(
             testSuiteOutcome: .failed,
             killingTests: MutationTestOutcome.KillingTests(tests: [test], count: 1, isComplete: true)

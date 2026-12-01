@@ -22,8 +22,11 @@ final class TestingSession: @unchecked Sendable { // `file`, `mutantLines` and `
     /// 1 for a run's first session, as for one that reuses an earlier run's results; a resumed one is the next after
     /// the last its results file holds.
     let number: Int
-    /// When mutation testing started, which its test duration is measured from.
+    /// When mutation testing started, as its results file's header says.
     let startedAt: Date
+    /// The same moment on the monotonic clock, less any suspension (`Instant`), which its test duration is measured
+    /// from: as a mutant's run and the baseline are timed, so a Ctrl-Z or a Mac's sleep doesn't lengthen it.
+    let startInstant: DispatchTime
     /// How long the earlier sessions' mutation testing took, all together: a resumed run's outcome adds it to this
     /// session's.
     let earlierTestDuration: TimeInterval
@@ -80,10 +83,16 @@ final class TestingSession: @unchecked Sendable { // `file`, `mutantLines` and `
     /// `.xctestrun` files and derived data, but worker 0's `.xctestrun`, are removed however mutation testing ends.
     var xcodeWorkers: [MuterConfiguration.XcodeWorker] = []
 
-    init(startedAt: Date, number: Int = 1, earlierTestDuration: TimeInterval = 0) {
+    init(startedAt: Date, startInstant: DispatchTime, number: Int = 1, earlierTestDuration: TimeInterval = 0) {
         self.number = number
         self.startedAt = startedAt
+        self.startInstant = startInstant
         self.earlierTestDuration = earlierTestDuration
+    }
+
+    /// How long this session's mutation testing has taken by `end`, a reading of the clock `startInstant` is.
+    func testDuration(at end: DispatchTime) -> TimeInterval {
+        PerformMutationTesting.seconds(from: startInstant, to: end)
     }
 
     /// nil until the header is written, and for good if the file couldn't be created.

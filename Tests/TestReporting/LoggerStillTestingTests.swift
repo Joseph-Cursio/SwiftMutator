@@ -45,6 +45,32 @@ final class LoggerStillTestingTests: MuterTestCase {
         XCTAssertEqual(printer.linesPassed.count, printedBefore)
     }
 
+    // During the coverage run or the baseline, before the lines start: a log would otherwise show nothing while one
+    // hangs.
+    func test_withoutATerminal_beforeTheLines_theLineStillPrints() {
+        current.standardOutIsATerminal = false
+
+        sut.stillTesting(StillTesting(runs: [.init(worker: 0, place: "the coverage run", seconds: 75)], workers: 1))
+
+        XCTAssertEqual(printer.linesPassed, ["[02:42:00] still testing | the coverage run for 75 s"])
+    }
+
+    // No bar yet, so nothing to break.
+    func test_onATerminal_beforeTheBar_theLinePrints() {
+        sut.stillTesting(StillTesting(runs: [.init(worker: 0, place: "the baseline run", seconds: 75)], workers: 1))
+
+        XCTAssertEqual(printer.linesPassed, ["[02:42:00] still testing | the baseline run for 75 s"])
+    }
+
+    // --quiet leaves out progress on a terminal, where the line is progress like any other.
+    func test_onATerminal_withQuiet_beforeTheBar_printsNothing() {
+        sut.quiet = true
+
+        sut.stillTesting(StillTesting(runs: [.init(worker: 0, place: "the baseline run", seconds: 75)], workers: 1))
+
+        XCTAssertEqual(printer.linesPassed, [])
+    }
+
     /// The baseline's log, which starts the bar or the lines.
     private func startTheLines() {
         sut.resumePlanned(.make(reused: 0, toTest: 2, retestedBecause: [.notRecorded: 2]))

@@ -163,13 +163,8 @@ extension PerformMutationTestingResumeTests {
     // The report covers the whole run, so its duration does too; the end line keeps each session's apart.
     func test_theOutcomesDuration_addsEarlierSessions_whileTheEndLineHasThisOnesOnly() async throws {
         ioDelegate.testSuiteOutcomes = [.passed, .failed, .passed]
-        let calls = Locked(0.0)
-        current.now = {
-            calls.change { count in
-                count += 1
-                return ResultsHeader.fixedStart.addingTimeInterval(count * 2.5)
-            }
-        }
+        let ticks = Locked<UInt64>(0)
+        current.instant = { DispatchTime(uptimeNanoseconds: ticks.change { $0 += 2_500_000_000; return $0 }) }
 
         let changes = try await sut.run(with: state)
 
@@ -230,6 +225,8 @@ extension PerformMutationTestingResumeTests {
                 return ResultsHeader.fixedStart.addingTimeInterval(count * 2.5)
             }
         }
+        let ticks = Locked<UInt64>(0)
+        current.instant = { DispatchTime(uptimeNanoseconds: ticks.change { $0 += 2_500_000_000; return $0 }) }
 
         let changes = try await sut.run(with: state)
 

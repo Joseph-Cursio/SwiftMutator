@@ -38,6 +38,41 @@ final class DiscoverProjectCoverageTests: MuterTestCase {
         await fulfillment(of: [expectation], timeout: 2)
     }
 
+    // Without `buildTimeout`, a coverage run that hangs would print nothing at all. The clock moves only when the test
+    // moves it, and each wait for the next line ends at once.
+    func test_aCoverageRunThatRunsAMinute_isNamed_untilItEnds() async throws {
+        state.muterConfiguration = MuterConfiguration(executable: "/path/to/swift", arguments: [])
+        let clock = Locked<UInt64>(0)
+        current.instant = { DispatchTime(uptimeNanoseconds: 1 + clock.value * 1_000_000_000) }
+        current.sleep = { _ in try await Task.sleep(nanoseconds: 1_000_000) }
+        let sent = Locked<[StillTesting]>([])
+        let observer = runEvents.observe(.stillTesting) { event in
+            (event.object as? StillTesting).map { still in sent.change { $0.append(still) } }
+        }
+        defer { observer.cancel() }
+        current.projectCoverage = { _ in
+            CoverageStub {
+                clock.change { $0 += 75 }
+                let deadline = Date().addingTimeInterval(5)
+                while sent.value.isEmpty, Date() < deadline {
+                    usleep(1_000)
+                }
+                return .success(.make(percent: 80))
+            }
+        }
+
+        _ = try await sut.run(with: state)
+        let linesWhenItEnded = sent.value
+        clock.change { $0 += 600 }
+        try await Task.sleep(nanoseconds: 50_000_000)
+
+        XCTAssertEqual(
+            linesWhenItEnded,
+            [StillTesting(runs: [.init(worker: 0, place: "the coverage run", seconds: 75)], workers: 1)]
+        )
+        XCTAssertEqual(sent.value, linesWhenItEnded, "named after it ended")
+    }
+
     func test_shouldReturnNullForUnknownBuildSytem() async throws {
         state.muterConfiguration = MuterConfiguration(
             executable: "/path/to/unknown",

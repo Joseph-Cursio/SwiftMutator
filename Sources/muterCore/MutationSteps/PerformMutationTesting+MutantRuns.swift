@@ -153,21 +153,11 @@ extension PerformMutationTesting {
         )
     }
 
-    /// Sends the mutants under way whenever `heartbeat` says none has finished for a while, until cancelled. It reads
-    /// the clock only once a wait ends, the first a whole interval, so it never moves a test's scripted clock on.
-    private func beat() -> Task<Void, Never> {
-        // Given the values and the dependencies it uses, not the step. Its sleep ends once it is cancelled.
-        let eventsToSend = events, sleeping = sleep, clock = instant
-        return Task { [heartbeat, eventsToSend, sleeping, clock] in
-            var wait = Heartbeat.interval
-            while (try? await sleeping(Suspensions.nanoseconds(wait))) != nil {
-                let time = clock()
-                if let still = heartbeat.due(at: time) {
-                    eventsToSend.send(.stillTesting(still))
-                }
-                wait = heartbeat.secondsUntilDue(at: time)
-            }
-        }
+    /// Sends the runs under way whenever `heartbeat` says none has finished for a while, until cancelled
+    /// (`Heartbeat.beat(sending:sleep:instant:)`).
+    func beat() -> Task<Void, Never> {
+        // Given the dependencies' values, not their wrappers, which are `var`s.
+        heartbeat.beat(sending: events, sleep: sleep, instant: instant)
     }
 
     /// Runs `tasks`, started in their order, on `workers` test processes at once, never more than `tasks`: the jobs'

@@ -142,7 +142,7 @@ final class PropertySurvivorRerunRunTests: MuterTestCase {
     // Survivors only: never a kill, one not in the build, one already tested so, or one whose code didn't run. The
     // limit counts those earlier sessions tested, and the rest are spread evenly in job order.
     func test_candidates_areSurvivorsWhoseCodeRan_withinWhatTheLimitLeaves() {
-        let session = TestingSession(startedAt: Date())
+        let session = TestingSession(startedAt: Date(), startInstant: DispatchTime(uptimeNanoseconds: 1))
         var rerun = MutationTestOutcome.Mutation.make(testSuiteOutcome: .passed)
         rerun.propertySurvivorRerun = .init(outcome: .passed, run: 3, runs: 3, killingTests: nil)
         var didNotRun = MutationTestOutcome.Mutation.make(testSuiteOutcome: .passed)

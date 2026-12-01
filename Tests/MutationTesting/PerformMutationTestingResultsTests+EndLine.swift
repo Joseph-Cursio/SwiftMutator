@@ -12,6 +12,8 @@ extension PerformMutationTestingResultsTests {
                 return ResultsHeader.fixedStart.addingTimeInterval(count * 2.5)
             }
         }
+        let ticks = Locked<UInt64>(0)
+        current.instant = { DispatchTime(uptimeNanoseconds: ticks.change { $0 += 2_500_000_000; return $0 }) }
 
         let changes = try await sut.run(with: state)
 
@@ -119,6 +121,62 @@ extension PerformMutationTestingResultsTests {
         XCTAssertEqual(end.recorded, 1)
         XCTAssertEqual(resultsFiles.files.map(\.isClosed), [true])
         XCTAssertEqual(unavailable().count, 0, "a line not written once the session has ended is no failure")
+    }
+
+    // As a mutant's run and the baseline are timed: a Ctrl-Z, or a Mac's sleep, doesn't lengthen it. When it ended
+    // is still the wall clock's.
+    func test_aSessionsDuration_leavesOutTheTimeSuspended() async throws {
+        ioDelegate.testSuiteOutcomes = [.passed, .failed, .passed]
+        let uptime = Locked<UInt64>(1_000_000_000)
+        let wall = Locked(ResultsHeader.fixedStart)
+        let suspensions = Suspensions { uptime.value }
+        current.suspensions = suspensions
+        current.instant = { suspensions.instant }
+        current.now = { wall.value }
+        ioDelegate.whileRunningMutant = { number in
+            guard number == 1 else { return }
+            suspensions.begin()
+            uptime.change { $0 += 3_600_000_000_000 }
+            wall.change { $0 = $0.addingTimeInterval(3_602) }
+            suspensions.end()
+            uptime.change { $0 += 2_000_000_000 }
+        }
+
+        let changes = try await sut.run(with: state)
+
+        guard case let .mutationTestOutcomeGenerated(outcome) = changes.first else {
+            XCTFail("Expected an outcome, got \(changes)")
+            return
+        }
+        let end = try XCTUnwrap(resultsFiles.records(ResultsEnd.self).first)
+        XCTAssertEqual(end.testDurationSeconds, 2, accuracy: 0.001)
+        XCTAssertEqual(outcome.testDuration, 2, accuracy: 0.001)
+        XCTAssertEqual(end.endedAt.timeIntervalSince(ResultsHeader.fixedStart), 3_602, accuracy: 0.001)
+    }
+
+    // The end line written from the thread that stops SwiftMutator at once is timed the same way.
+    func test_stoppingAtOnce_timesTheSessionLeavingOutTheTimeSuspended() async throws {
+        state.mutationMapping = try (1...3).map { try makeSchemataMapping(file: "Sources/File\($0).swift", line: $0) }
+        ioDelegate.testSuiteOutcomes = [.passed, .failed, .failed, .failed]
+        let uptime = Locked<UInt64>(1_000_000_000)
+        let suspensions = Suspensions { uptime.value }
+        current.suspensions = suspensions
+        current.instant = { suspensions.instant }
+        ioDelegate.whileRunningMutant = { number in
+            guard number == 1 else { return }
+            uptime.change { $0 += 7_000_000_000 }
+            suspensions.begin()
+            uptime.change { $0 += 3_600_000_000_000 }
+            suspensions.end()
+            XCTAssertTrue(current.interruption.record(SIGINT))
+            current.interruption.stoppingAtOnce()
+        }
+
+        _ = try await sut.run(with: state)
+
+        let end = try XCTUnwrap(resultsFiles.records(ResultsEnd.self).first)
+        XCTAssertEqual(end.reason, .interrupted)
+        XCTAssertEqual(end.testDurationSeconds, 7, accuracy: 0.001)
     }
 
     // Removing the worker clones, after the end line, can take seconds.

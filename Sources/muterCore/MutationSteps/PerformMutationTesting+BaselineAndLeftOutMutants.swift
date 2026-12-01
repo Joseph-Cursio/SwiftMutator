@@ -19,14 +19,19 @@ extension PerformMutationTesting {
     /// doesn't lengthen the default time limit it sets for build systems other than SwiftPM (#181).
     /// xcodebuild's build came first, in `BuildForTesting`: a rewrite here would leave the tests it copied out of date.
     /// A run stopped at `buildTimeout` stops mutation testing: its log, cut short, says nothing about which mutants
-    /// don't compile. Each run uses `configuration`, `state`'s with the facts that decide whether mutants' runs stop at
-    /// their first failed test (`withStopFacts(_:)`, `MuterConfiguration.withMacWorkerFact(given:)`).
+    /// don't compile. While it runs, the heartbeat names it once nothing has printed for a while, timed from the
+    /// current build's start, both launches included, as `seconds` is: without `buildTimeout`, a baseline that hangs
+    /// would be silent. Each run uses `configuration`, `state`'s with the facts that decide whether mutants' runs stop
+    /// at their first failed test (`withStopFacts(_:)`, `MuterConfiguration.withMacWorkerFact(given:)`).
     func baselineLeavingOutMutants(
         state: AnyMutationTestState,
         configuration: MuterConfiguration
     ) async throws -> BaselineRun {
         var recovery = state.muterConfiguration.buildSystem == .xcodebuild ? nil : CompileRecovery(of: state)
         var started = instant()
+        heartbeat.beginAlone(Heartbeat.baselineRun, at: started)
+        let beating = beat()
+        defer { beating.cancel() }
         var (outcome, testLog) = try await baseline(state: state, configuration: configuration)
         while outcome != .passed, var trying = recovery {
             let buildLog = MutationTestLog.failedBuildFileName(trying.failedBuilds + 1)
@@ -42,12 +47,14 @@ extension PerformMutationTesting {
                 events.send(.buildingAgainWithSwitchesInAClosure(count: trying.switchedInAClosure))
             }
             started = instant()
+            heartbeat.beginAlone(Heartbeat.baselineRun, at: started)
             (outcome, testLog) = try await baseline(state: state, configuration: configuration)
         }
         if outcome != .passed, recovery?.stopsAtTheMostBuilds == true {
             events.send(.stoppedTakingOutMutants(afterBuilds: CompileRecovery.maximumBuilds))
         }
         let seconds = seconds(since: started)
+        heartbeat.finished(on: 0, at: started)
         return BaselineRun(
             outcome: outcome,
             testLog: testLog,

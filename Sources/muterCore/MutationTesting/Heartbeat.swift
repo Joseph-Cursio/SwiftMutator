@@ -19,10 +19,15 @@ struct StillTesting: Equatable, Sendable {
 
 /// The mutants under way, by worker, and when one last finished, for the line that says the run is still testing once
 /// none has finished for `interval`: off a terminal nothing else prints between mutants, so a hung run would look the
-/// same as a slow one. Runs start and finish on whichever threads test them, and the clock is read on another.
+/// same as a slow one. The coverage run and the baseline have one each, as a single run on one worker
+/// (`beginAlone(_:at:)`): nothing prints during them either. Runs start and finish on whichever threads test them, and
+/// the clock is read on another.
 final class Heartbeat: @unchecked Sendable { // `workers`, `running` and `quietSince` are behind `lock`
     /// How long no mutant finishes before the line, and between lines while none does.
     static let interval: TimeInterval = 60
+    /// What the line calls the coverage run and the baseline, as a stopped run's `stopped` line does.
+    static let coverageRun = "the coverage run"
+    static let baselineRun = "the baseline run"
 
     private let lock = NSLock()
     /// How many workers test the mutants, which the line names only if there are more than one.
@@ -38,6 +43,13 @@ final class Heartbeat: @unchecked Sendable { // `workers`, `running` and `quietS
             running = [:]
             quietSince = time
         }
+    }
+
+    /// A single run, `place`, such as "the baseline run", starts at `time`, on one worker: what the line names during a
+    /// test run that isn't a mutant's.
+    func beginAlone(_ place: String, at time: DispatchTime) {
+        begin(workers: 1, at: time)
+        started(place, on: 0, at: time)
     }
 
     /// `worker` started testing the mutant at `place`, "Sources/Foo/Rules.swift:42:17", at `time`.
@@ -71,6 +83,22 @@ final class Heartbeat: @unchecked Sendable { // `workers`, `running` and `quietS
                 },
                 workers: workers
             )
+        }
+    }
+
+    /// Sends the runs under way, as `events`' `stillTesting`, whenever `due(at:)` says one is due, until the task is
+    /// cancelled. It reads the clock, `instant`, only once a wait ends, the first a whole interval, so it never moves a
+    /// test's scripted clock on. `sleep`'s wait ends once the task is cancelled.
+    func beat(sending events: RunEvents, sleep: @escaping Sleep, instant: @escaping Instant) -> Task<Void, Never> {
+        Task { [self] in
+            var wait = Self.interval
+            while (try? await sleep(Suspensions.nanoseconds(wait))) != nil {
+                let time = instant()
+                if let still = due(at: time) {
+                    events.send(.stillTesting(still))
+                }
+                wait = secondsUntilDue(at: time)
+            }
         }
     }
 
