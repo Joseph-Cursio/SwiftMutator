@@ -274,7 +274,7 @@ which a closed terminal sends, stop it the same way. SwiftMutator then:
    writes the partial report described below.
 4. Says on standard error how many mutants it tested, the mutation score so far, where the results
    file is, the `swift-mutator report` command that makes a report of them all from it, in any
-   format, and the command that continues the run (see [Resuming a run](../README.md#resuming-a-run)). The
+   format, and the command that continues the run (see [Resuming a run](partial-runs.md#resuming-a-run)). The
    commands are left out when no mutant has a result, or when the results file couldn't be written
    in full. A run of a test plan's command is `run-without-mutating` again, with the plan and
    `--resume`.

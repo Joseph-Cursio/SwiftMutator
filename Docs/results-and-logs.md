@@ -6,7 +6,7 @@ SwiftMutator saves each mutant's result as soon as it is tested, as one line of 
 `results.jsonl` in the run's log folder, `<project>_muter_logs/<run>/`. A run that is stopped or
 crashes keeps every result it finished. The file's first line records the SwiftMutator build, the
 toolchain and the settings the run used, and each killed mutant's line names the tests that failed.
-`run --resume` continues a stopped run from it (see [Resuming a run](../README.md#resuming-a-run)).
+`run --resume` continues a stopped run from it (see [Resuming a run](partial-runs.md#resuming-a-run)).
 [Docs/results-file.md](results-file.md) describes the format, with `jq` recipes such as the
 tests that killed the most mutants.
 

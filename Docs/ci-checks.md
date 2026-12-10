@@ -30,7 +30,7 @@
 - **4** when an error stopped mutation testing partway, such as 5 build errors in a row, or a
   simulator that went away. The results so far are kept, and the run can be resumed.
 - **5** when a `--resume` or `--reuse` is refused, as the results might not hold for this run
-  (see [When a resume is refused](../README.md#when-a-resume-is-refused)). Nothing was tested. The message says
+  (see [When a resume is refused](partial-runs.md#when-a-resume-is-refused)). Nothing was tested. The message says
   what would let it through, such as a flag; a new run without `--resume` or `--reuse` isn't
   refused for these reasons.
 - **6** when another SwiftMutator run holds a lock this one needs: on the project's copy, or on the

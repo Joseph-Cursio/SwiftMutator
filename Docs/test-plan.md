@@ -186,7 +186,7 @@ The hashes are shortened here. The plan holds no date, host name, absolute path 
 
 ## Resuming a run of the plan
 
-`run-without-mutating` writes a results file as `run` does, and a stopped run of a plan is continued as a stopped run is (see [Resuming a run](../README.md#resuming-a-run)). Its summary ends with the command, which repeats the plan's path as you gave it, and any `--plan-ignoring`:
+`run-without-mutating` writes a results file as `run` does, and a stopped run of a plan is continued as a stopped run is (see [Resuming a run](partial-runs.md#resuming-a-run)). Its summary ends with the command, which repeats the plan's path as you gave it, and any `--plan-ignoring`:
 
 ```
 ▶️ Continue: swift-mutator run-without-mutating muter-mappings.json --resume '/…/results.jsonl'

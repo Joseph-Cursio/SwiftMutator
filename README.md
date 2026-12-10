@@ -44,7 +44,7 @@ what SwiftMutator does, as examples that run as tests.
 - Less than a whole run: [Mutating only what a branch changed](Docs/partial-runs.md#mutating-only-what-a-branch-changed),
   [Splitting a run across machines](Docs/partial-runs.md#splitting-a-run-across-machines),
   [Testing a sample of the mutants](Docs/partial-runs.md#testing-a-sample-of-the-mutants),
-  [Resuming a run](#resuming-a-run), [Reusing an earlier run](#reusing-an-earlier-run)
+  [Resuming a run](Docs/partial-runs.md#resuming-a-run), [Reusing an earlier run](#reusing-an-earlier-run)
 - Reference: [Configuration](Docs/configuration.md), [Running in CI](#running-in-ci),
   [Commands and flags](#commands-and-flags), [Behavior](#behavior), [Development](#development)
 
@@ -294,145 +294,6 @@ wrong either way: an argument for a check the build doesn't make changes nothing
 - **The score.** 100% is rarely reachable: some survivors no test can kill. Label them rather than
   chase them (see [Triaging survivors](Docs/reports.md#triaging-survivors)).
 
-## Resuming a run
-
-`run --resume` continues a stopped run. A stopped run's summary ends with the command, which repeats
-the run's own arguments, ready to paste:
-
-```
-⏹ Stopped by SIGINT after testing 1103 of 2497 mutants. Mutation score so far: 61%.
-📝 Partial report: report.partial.txt
-💾 Each tested mutant's result is in /…/SwiftProjectLint_muter_logs/Oct 6, 2026 at 9:12 AM/results.jsonl
-📝 Full report: swift-mutator report '/…/results.jsonl'
-▶️ Continue: swift-mutator run --skip-coverage -o report.txt --resume '/…/results.jsonl'
-```
-
-`--resume` takes the results file, or a log folder of any of the run's sessions. SwiftMutator
-copies, discovers and builds the project as any run does, then says which results it keeps:
-
-```
-♻️ Resuming the run in /…/results.jsonl: 1098 results still hold, so 1399 mutants are left to test (1394 never tested, 5 build errors).
-```
-
-It runs the baseline again and tests only the mutants left, which are what the progress bar, or the
-line per mutant, counts. Their results go into the same file, as a new session, so the file stays in
-the first session's log folder. The new session's own log folder holds its logs and a note,
-`resumed session.txt`, whose first line is the file's path, so `report`, `--resume` and `--reuse`
-take that folder too. The report at the end covers every mutant, kept or tested, and so does
-`swift-mutator report` of the file.
-
-- **What it saves.** The copy, the build, the baseline and the worker clones are made again. On
-  SwiftProjectLint's 2,497 mutants on 6 October, on an 8-core Mac, they took 5–9% of a run, so
-  resuming a run stopped halfway should have saved about 33–46 minutes, roughly 46% of a new run.
-  On 31 October, on an 18-core Mac, a whole 4-worker run took 27 minutes with 2 of setup, so it
-  would save about 12. On a small project they are most of the run:
-  for lab runs of 43 and 151 mutants, the estimate is 12–18%.
-- **What it keeps.** A result is kept when discovery finds its mutant again in the same file, at the
-  same place, with the same operator and the same change (`snapshot`), and the file's SHA-256 hasn't
-  changed. Killed mutants, survivors and timeouts are kept: the score counts a timeout as a survivor,
-  so a kept one can't raise it. A timeout of a session on several workers is kept only once it was
-  [run again](Docs/configuration.md#timeouts-are-run-again): one that a stop, or a SwiftMutator from before reruns, left
-  unconfirmed is tested again, and retesting can only raise the score. These are tested again:
-  - build errors, including test runs that couldn't start, and
-    [mutants that don't compile](Docs/what-gets-mutated.md#mutants-that-dont-compile);
-  - mutants in a file that changed, and mutations that changed;
-  - mutants whose place and operator appear more than once in a file, as they share a switch ID;
-  - timeouts of a session on several workers that weren't run again, which the summary counts as
-    `2 timeouts not run again at lower load`;
-  - under a longer `--timeout` than a session's limit, that session's timeouts, which the summary
-    counts as `4 timeouts under a shorter limit`;
-  - mutants never tested, including any that discovery finds for the first time.
-- **Coverage.** Each session gathers coverage again, unless `--skip-coverage` is given, and
-  discovers mutants by it. A result whose mutant this session no longer discovers is dropped,
-  neither kept nor tested. SwiftMutator warns of that, and of a session that discovers more or fewer
-  mutants than the last one, or has coverage the last one didn't, or the reverse. Discovery can also
-  change when `swift package describe` works in one session only, or git lists the project in one
-  only. SwiftMutator names the coverage change when that can explain the count:
-  `⚠️ 412 earlier results no longer count, as this session doesn't discover their mutants: coverage
-  couldn't be gathered then, and is now.`
-- **Stopping again.** A resumed run stops as any run does. Its summary counts what it tested apart
-  from what it kept, `⏹ Stopped by SIGINT after testing 197 of the 1399 mutants left: 1295 of 2497
-  have results.`, and ends with the command that continues it, as often as needed.
-- **A finished run** can be resumed too. Only its build errors and newly discovered mutants are
-  tested, the timeouts of a run on several workers by a SwiftMutator from before reruns, and, under
-  a longer `--timeout`, the timeouts under a shorter limit, so this is how to test build errors
-  again, or timeouts with more time. With nothing left to test, it says `nothing is
-  left to test`, builds nothing, runs no baseline and prints the report.
-- **A run of a test plan** is resumed by `run-without-mutating` with the same plan and `--resume`,
-  which the command its summary ends with gives. It compares the plan and the plan's copy, not your
-  project: see [The test plan](Docs/test-plan.md#resuming-a-run-of-the-plan).
-
-### When a resume is refused
-
-A result is reused only if this run would give the same one, so SwiftMutator compares this run with
-the file's last session. It checks before it removes or copies anything, and names every reason in
-one message:
-
-```
-SwiftMutator won't resume the run in '/…/results.jsonl', so that no result is reused that this run might not reproduce:
-  - mutationTestTimeout was 120 and is 60 now. A time limit shorter than a session's, or none, needs a new run: one at least as long as every session's only tests timeouts again.
-  - The toolchain (toolchain.testCommandVersion) was "Apple Swift version 6.3.3 …" and is "Apple Swift version 6.4 …" now. --force-resume reuses the results anyway.
-  - 2 project files changed since the run stopped: README.md (changed), notes.txt (added).
-    If they can't change any test's result: --resume-ignoring 'README.md' --resume-ignoring 'notes.txt'
-    Mutants in a changed source file are tested again either way.
-Nothing was copied or removed.
-```
-
-It then exits with status 5, without asking for a bug report, so a script can tell a refusal from
-an error: nothing was tested ([Exit status](Docs/ci-checks.md#exit-status)). A project file that changes while
-SwiftMutator copies the project is refused after the copy, so that message doesn't end with
-`Nothing was copied or removed.`
-
-| Since the last session | Resuming |
-|---|---|
-| A configuration key changed, by its flag too (`exclude` by `--exclude`, compared as a set), other than `mutationTestWorkers`, `workersShareBuild`, `stopAtFirstFailure`, `buildTimeout`, `oneWorkerSimulator`, `suspectTestFilePercent`, `suspectTestMinimumFiles`, `controlRunEvery`, `suspectKillReruns`, `keepAllLogs`, `keepLogFolders`, `keepSwiftLintPhases`, `failUnder`, `baseline`, `maxNewSurvivors`, `maxScoreDrop`, `maxDoubtfulKills`, `propertyTests`, `propertyTestFilter`, `propertySurvivorReruns`, `propertySurvivorRerunLimit` and `reports`; `operators` and `skipOperators` are compared by the operators they choose, in the next rows | Refused: start a new run |
-| `mutationTestTimeout` (or `--timeout`) is at least as long as every session's `timeoutSeconds` | Goes ahead, says so, and tests the timeouts under a shorter limit again |
-| The project's folder moved, as for a results file from another Mac or a CI runner, and only that changed a key's paths into it, such as an `executable` that is a script in the project | Goes ahead, and says so: `ℹ️ executable names the project's folder, which was /Users/runner/work/App and is /Users/me/App now: it is compared as moved with it.` A path outside the project, such as a toolchain in another user's home, is compared as it is |
-| The operators chosen, by `--operators`, `--skip-operators`, `operators` or `skipOperators`, `--files-to-mutate` or `--skip-coverage` changed | Refused: start a new run |
-| `--since`'s merge base or `--changed-lines` changed, or `--since` given in one session only | Refused: start a new run. `--reuse` doesn't compare them |
-| `--shard` changed, or given in one session only | Refused: start a new run. `--reuse` doesn't compare it |
-| `mutationTestWorkers`, `workersShareBuild`, `stopAtFirstFailure`, `buildTimeout`, `oneWorkerSimulator`, `suspectTestFilePercent`, `suspectTestMinimumFiles`, `controlRunEvery`, `suspectKillReruns`, `keepAllLogs`, `keepLogFolders`, `keepSwiftLintPhases`, `failUnder`, `baseline`, `maxNewSurvivors`, `maxScoreDrop`, `maxDoubtfulKills`, `propertyTests`, `propertyTestFilter`, `propertySurvivorReruns`, `propertySurvivorRerunLimit` or `reports` changed | Goes ahead, and says so: `ℹ️ mutationTestWorkers was 4 and is 2 now, which no result depends on.` |
-| SwiftMutator, the toolchain or the SDK changed | Refused, unless `--force-resume` is given |
-| Project files changed, were added or were removed | Refused, unless a `--resume-ignoring` glob matches each one |
-| Another SwiftMutator holds the file, because its run is still going | Refused with status 6, naming the process that holds it, and its host: wait for that run to end. If an older SwiftMutator holds it, which doesn't say, it names the process and host that wrote the file's last session, which may not be the one |
-| Coverage was gathered in one session only, or this session discovers other mutants | Goes ahead, and warns: `⚠️ 412 earlier results no longer count, as this session doesn't discover their mutants: coverage couldn't be gathered then, and is now.` |
-
-A results file written before `--resume` existed can't be resumed, as it records no project files.
-Nor can a run of a test plan by `run`, or a run without one by `run-without-mutating` (see
-[Resuming a run of a test plan](Docs/test-plan.md#resuming-a-run-of-the-plan)). `-o`, `--report`
-and `--write-baseline` can't name the results file itself. `--force-resume` and `--resume-ignoring` work only with `--resume`; without it
-they are a usage error, with status 64.
-
-- **`--force-resume`** reuses the results although the SwiftMutator build (its executable's
-  SHA-256), the test command's version (`swift --version` or `xcodebuild -version`) or SHA-256, or
-  `SDKROOT`, `DEVELOPER_DIR` or `TOOLCHAINS` changed. A value that couldn't be read counts as changed.
-  Rebuilding SwiftMutator from the same code at the same path gives the same SHA-256, so it needs no
-  force, but a build at another path gets a different one. The session's header records what it ran
-  with, so the command that continues it leaves `--force-resume` out.
-- **`--resume-ignoring <glob>`** reuses the results although project files the glob matches changed.
-  It can be given more than once. Quote a glob, so that the shell doesn't expand it. `*` also matches
-  `/`, so `--resume-ignoring 'Docs/*'` matches every file under `Docs`, and `'*.md'` every Markdown
-  file. A leading `./` is ignored. The command that continues the run keeps these flags, as the same
-  files may well change again. A run of a test plan compares the plan's copy, not the project, so
-  there the glob matches the copy's files (see
-  [Resuming a run of the plan](Docs/test-plan.md#resuming-a-run-of-the-plan)).
-- **Which files count.** The files git lists in your project, tracked ones and untracked ones that
-  aren't ignored, plus every Swift file and `.swift-version`, and the root `Package.resolved`, ignored
-  or not. Outside a git repository, or in a folder that its repository ignores, every file. Build
-  products, such as `.build`, never count, and nor does the configuration file the run loads, such as
-  `muter.conf.yml`: its settings are compared one by one, as the table above says.
-  [Project](Docs/results-file.md#project) has the details.
-- **Local packages outside the project count too.** SwiftMutator copies only your project, so a
-  package that a `Package.swift` names with `.package(path: "../Core")`, or an Xcode project with a
-  local package reference, is built from where it is, as it is then. Its files count under their
-  path from the project, such as `../Core/Sources/Core/Core.swift`. Only literal paths are followed.
-  Nothing else outside the project counts, such as sources an Xcode project references there, or a
-  project a workspace references there: after changing a file like that, which a test can read,
-  start a new run rather than resume.
-- **A waiver is your call.** Mutants in a changed Swift file are always tested again, but a change
-  can also change the results of mutants elsewhere: a test file, a fixture a test reads, or a source
-  file the mutated code calls. Waive only files that no test's result depends on.
-
 ## Reusing an earlier run
 
 `run --reuse` starts a new run from an earlier run's results, so a run after a small change tests
@@ -448,7 +309,7 @@ swift-mutator run --skip-coverage -o report.txt --reuse '/…/Oct 31, 2026 at 7:
 ℹ️ 1 test file changed, so every survivor in a target it can reach is tested again, and every kill there that no unchanged test still holds.
 ```
 
-It checks the earlier run as a resume does (see [When a resume is refused](#when-a-resume-is-refused)),
+It checks the earlier run as a resume does (see [When a resume is refused](Docs/partial-runs.md#when-a-resume-is-refused)),
 with `--force-reuse` for `--force-resume`, and a refused `--reuse` exits with status 5 as a refused
 resume does. Once the run passes, before the project is copied, it says so, as the copy can take a
 while: `♻️ The results in /…/results.jsonl can be reused: which still hold is known once the project
@@ -529,7 +390,7 @@ changes that can reach its mutant's target (see **The package's targets** below)
 - **Another machine's results.** A results file from another Mac or a CI runner can be reused. Paths
   into the project in the configuration, such as an `executable` that is a script in it, are compared
   as moved with the project, as for a resume (see
-  [When a resume is refused](#when-a-resume-is-refused)); a path outside it, such as a toolchain in
+  [When a resume is refused](Docs/partial-runs.md#when-a-resume-is-refused)); a path outside it, such as a toolchain in
   another user's home, still refuses. A SwiftMutator built at another path has another SHA-256, so it
   needs `--force-reuse`. The logs are copied from the log folders the file's header names, or else
   from folders of the same names beside the results file's own, where a copy of the whole
@@ -980,9 +841,9 @@ as it goes (see [Results file](Docs/results-and-logs.md#results-file)). Its exit
 | `--max-doubtful-kills <count>` | Exit with 2 when more kills than this are doubtful, in place of `maxDoubtfulKills` ([Failing on doubtful kills](Docs/ci-checks.md#failing-on-doubtful-kills)) | `maxDoubtfulKills`, else not checked |
 | `--write-baseline <path>` | Save the survivors of a whole run as a baseline file ([Failing on new survivors](Docs/ci-checks.md#failing-on-new-survivors)) | None |
 | `--property-tests <glob>` | Split the kills between example tests and the property tests this matches. Repeatable ([Example tests and property tests](Docs/results-and-logs.md#example-tests-and-property-tests)) | `propertyTests` |
-| `--resume <results>` | Continue a stopped run from its results file or log folder ([Resuming a run](#resuming-a-run)) | None |
-| `--resume-ignoring <glob>` | With `--resume`, let changes to the files this matches through. Repeatable ([When a resume is refused](#when-a-resume-is-refused)) | None |
-| `--force-resume` | With `--resume`, let a changed SwiftMutator, toolchain or SDK through ([When a resume is refused](#when-a-resume-is-refused)) | Off |
+| `--resume <results>` | Continue a stopped run from its results file or log folder ([Resuming a run](Docs/partial-runs.md#resuming-a-run)) | None |
+| `--resume-ignoring <glob>` | With `--resume`, let changes to the files this matches through. Repeatable ([When a resume is refused](Docs/partial-runs.md#when-a-resume-is-refused)) | None |
+| `--force-resume` | With `--resume`, let a changed SwiftMutator, toolchain or SDK through ([When a resume is refused](Docs/partial-runs.md#when-a-resume-is-refused)) | Off |
 | `--reuse <results>` | Start a new run from an earlier run's results, testing only what may have changed ([Reusing an earlier run](#reusing-an-earlier-run)). Repeatable, for every shard's file of a split run ([Splitting a run across machines](Docs/partial-runs.md#splitting-a-run-across-machines)) | None |
 | `--reuse-ignoring <glob>` | With `--reuse`, let changes to the files this matches through, never test files. Repeatable ([Reusing an earlier run](#reusing-an-earlier-run)) | None |
 | `--force-reuse` | With `--reuse`, let a changed SwiftMutator, toolchain or SDK through ([Reusing an earlier run](#reusing-an-earlier-run)) | Off |
