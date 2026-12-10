@@ -9,7 +9,7 @@ final class MutatedProjectNamesTests: XCTestCase {
 
     // Spotlight skips a folder whose own name ends in `.noindex`, and only by that name: it would index
     // `x_mutated.noindex_worker1`, or `x_mutated.noindex.DerivedData`. Each name still starts with the copy's, so the
-    // README's `*_mutated*` keeps them out of git.
+    // `*_mutated*` that Docs/why-a-fork.md advises keeps them out of git.
     func test_everyFolderBesideTheProject_endsInNoindex_andMatchesTheIgnorePattern() {
         let folders = [
             copy,
@@ -33,18 +33,18 @@ final class MutatedProjectNamesTests: XCTestCase {
         XCTAssertEqual(fnmatch("*_mutant*", oneMutantCopy.lastPathComponent, 0), 0)
     }
 
-    // The README's advice for a package inside a larger git repository names the patterns to ignore. Between them they
-    // must match every folder and file SwiftMutator makes beside the project, a run of one mutant's too, whose names
-    // `*_mutated*` doesn't match.
-    func test_theIgnorePatternsTheReadmeAdvises_matchEveryNameBesideTheProject() throws {
-        let readme = try String(
+    // Docs/why-a-fork.md's advice for a package inside a larger git repository names the patterns to ignore. Between
+    // them they must match every folder and file SwiftMutator makes beside the project, a run of one mutant's too, whose
+    // names `*_mutated*` doesn't match.
+    func test_theIgnorePatternsTheDocsAdvise_matchEveryNameBesideTheProject() throws {
+        let page = try String(
             contentsOfFile: URL(fileURLWithPath: rootTestDirectory).deletingLastPathComponent()
-                .appendingPathComponent("README.md").path,
+                .appendingPathComponent("Docs/why-a-fork.md").path,
             encoding: .utf8
         )
         let advice = try XCTUnwrap(
-            readme.components(separatedBy: "\n- ").first { $0.contains("inside a larger git repository, ignore") },
-            "the README no longer advises what to ignore"
+            page.components(separatedBy: "\n- ").first { $0.contains("inside a larger git repository, ignore") },
+            "Docs/why-a-fork.md no longer advises what to ignore"
         )
         let patterns = try NSRegularExpression(pattern: "`(\\*[^`*]+\\*)`")
             .matches(in: advice, range: NSRange(advice.startIndex..., in: advice))
