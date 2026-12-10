@@ -47,7 +47,7 @@ A *part* is a set of the change's hunks, removed together. Removing a part puts 
 
 ### From the diff's hunks (the default)
 
-With no other say, each hunk of `git diff <merge-base>` in a source file is a part. "Source file" means what a run would mutate: the default and configured excludes leave out tests, manifests and what `exclude` names. This is the same selection `run --since` makes ([Mutating only what a branch changed](../README.md#mutating-only-what-a-branch-changed)).
+With no other say, each hunk of `git diff <merge-base>` in a source file is a part. "Source file" means what a run would mutate: the default and configured excludes leave out tests, manifests and what `exclude` names. This is the same selection `run --since` makes ([Mutating only what a branch changed](partial-runs.md#mutating-only-what-a-branch-changed)).
 
 Raw hunks are often too fine: one idea can touch three nearby lines that `-U0` splits into three hunks. Grouping the hunks in one function, accessor or closure into one part is likely the better default; see [Open questions](#open-questions).
 

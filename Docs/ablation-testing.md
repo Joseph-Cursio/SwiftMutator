@@ -102,4 +102,4 @@ Case 11 fails without part 3 because the fix moved `main`'s cancelled check in t
 - **Every bug-fix PR:** one sentence saying the new tests fail without the source change, and how you checked, for example "reverted `Sources/` to `main`, ran the new tests 3 times, all failed each time."
 - **A fix with several parts:** the ablation table, one row per part, with the tests that fail and how many repeats.
 - **A part whose removal fails nothing:** say so, and say which it is: you removed it, or you added the test that catches it, or you kept it on purpose, and why.
-- **Mutation testing:** run `swift-mutator run` over the whole project now and then, as an audit of the tests. It's too slow and too broad to gate every PR on, while `run --since` ([Mutating only what a branch changed](../README.md#mutating-only-what-a-branch-changed)) gives a quick look at one.
+- **Mutation testing:** run `swift-mutator run` over the whole project now and then, as an audit of the tests. It's too slow and too broad to gate every PR on, while `run --since` ([Mutating only what a branch changed](partial-runs.md#mutating-only-what-a-branch-changed)) gives a quick look at one.
