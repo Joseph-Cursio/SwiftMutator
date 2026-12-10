@@ -1,0 +1,42 @@
+# Specs: living documentation
+
+What SwiftMutator does, written as Gherkin scenarios that run as tests, so the documentation can't quietly become wrong. Each scenario gives some Swift code and says exactly which mutants SwiftMutator makes of it, or how it counts a result.
+
+**Status: executed by `swift test`.** Every scenario is a test case of the `muterSpecs` target, run against muterCore, and CI runs them on macOS and Linux after the unit suite. A file that doesn't parse fails the run, naming its file and line, rather than being left out.
+
+## Running them
+
+```
+swift test --filter muterSpecs                          # the scenarios
+swift test --filter '^(GherkinTests|muterSpecs)\.'      # and the runner's own tests, as CI runs them
+```
+
+Each scenario's test case is named by its file, line and name, such as `relational_boundary.feature:30 < becomes <=`; an outline's line is its example row's. A failure says which step failed and why, with the feature's rows beside the actual ones, and points at the step's line in the `.feature` file, so Xcode opens the feature there. A step no definition matches fails too, with the definition to write, and so does a scenario with no steps.
+
+## Layout
+
+```
+Specs/
+  README.md          this file
+  STEPS.md           the step vocabulary: every phrase a feature may use, and what it does
+  Features/
+    operators/       one feature per mutation operator
+  Gherkin/           the Gherkin target: parser, pickle compiler, step matching and runner, with no dependencies
+  GherkinTests/      its tests
+  MutatorSpecs/      the muterSpecs target: the step definitions, their own tests, and the tests that run every feature
+```
+
+Planned, from a mapping of the whole tool: `shared/` (how operators split the work, and where a report places each mutant), `exclusions/` (`muter:` comments, `#if`, coverage, file excludes, choosing operators), `schemata/`, `outcomes/` (how a test run is classified, and how the score is counted) and `checks/` (`--fail-under`, `--max-score-drop`, `--max-doubtful-kills`).
+
+The runner is our own, not Cucumber's, so the specs add no dependency and run in Swift Testing wherever the unit tests do. The features need little of Gherkin, so it reads English keywords only, and its step phrases are a subset of Cucumber Expressions (STEPS.md says which). It is stricter than Cucumber wherever a slip would let a scenario pass having checked nothing: a scenario with no steps fails, an outline needs at least one example row, and a line under a Scenario, Background or Examples that looks like a step or keyword written wrongly (`then` in lower case, `Scenario` without its colon) is a parse error, not description.
+
+## Reading a feature
+
+- A `Rule:` groups the scenarios that show one rule of an operator.
+- Tables of mutants are in the order of the file unless a step says `in any order`.
+- A comment above a scenario says when no XCTest pins it, or where the docs say otherwise.
+- `@undecided` marks a scenario that states what happens today, which may not be what should happen. It runs like any other.
+- `@wip` marks a scenario that isn't expected to pass yet. Its failure is recorded as a known issue, and once it passes the test fails at the scenario's line, saying to take the tag off.
+- Every operator needs a feature tagged `@operator:` and its name. `OperatorCoverageTests` lists those that have none yet, and fails if one is missing from the list or has a feature and is still on it. It also fails on an `@operator:` tag that names no operator, or that is on a rule, scenario or examples rather than the feature, where it would count for nothing.
+
+Docs/mutation_operators.md explains why each operator exists. These features say exactly what it does.
