@@ -157,7 +157,7 @@ swift-mutator run --shard 1/2
   - **What it refuses.** What `report` refuses of the files themselves: a file that isn't a shard's,
     shards of different splits, a shard given twice, a header whose counts don't hold together, and
     a mutant with a result in two files. Then each file is checked against this run as a reuse of it
-    alone is (see [Reusing an earlier run](../README.md#reusing-an-earlier-run)), and the first that can't be
+    alone is (see [Reusing an earlier run](#reusing-an-earlier-run)), and the first that can't be
     reused is named. `--reuse-ignoring` and `--force-reuse` apply to every file. The files needn't
     match each other's project files: a reuse judges each result by what changed since the session
     that tested it.
@@ -372,3 +372,110 @@ they are a usage error, with status 64.
 - **A waiver is your call.** Mutants in a changed Swift file are always tested again, but a change
   can also change the results of mutants elsewhere: a test file, a fixture a test reads, or a source
   file the mutated code calls. Waive only files that no test's result depends on.
+
+## Reusing an earlier run
+
+`run --reuse` starts a new run from an earlier run's results, so a run after a small change tests
+only what the change can affect ([#71](https://github.com/Joseph-Cursio/SwiftMutator/issues/71)).
+It takes the earlier run's results file, or a log folder of any of its sessions, finished or not,
+and writes a results file of its own in its own log folder: the earlier file is only read. Given more
+than once, it takes every shard's file of a split run (see
+[Splitting a run across machines](partial-runs.md#splitting-a-run-across-machines)).
+
+```
+swift-mutator run --skip-coverage -o report.txt --reuse '/…/Oct 31, 2026 at 7:08 PM/results.jsonl'
+♻️ Reusing the results in /…/results.jsonl: 1816 results still hold, so 647 mutants are left to test (9 timeouts, 638 as test files changed).
+ℹ️ 1 test file changed, so every survivor in a target it can reach is tested again, and every kill there that no unchanged test still holds.
+```
+
+It checks the earlier run as a resume does (see [When a resume is refused](partial-runs.md#when-a-resume-is-refused)),
+with `--force-reuse` for `--force-resume`, and a refused `--reuse` exits with status 5 as a refused
+resume does. Once the run passes, before the project is copied, it says so, as the copy can take a
+while: `♻️ The results in /…/results.jsonl can be reused: which still hold is known once the project
+is copied.` Changed project files never refuse it. Instead they decide which results it keeps, for
+each result by what changed since the session that tested it, and in a SwiftPM package only by the
+changes that can reach its mutant's target (see **The package's targets** below):
+
+- **What it keeps.** A result that a resume would keep: same file, place, operator and change, and
+  the file's SHA-256 unchanged. Then:
+  - **A timeout** is always tested again: it may have been the load the earlier run was under.
+  - **A changed file other than a test file**, such as another source file, `Package.resolved` or a
+    fixture, can change any mutant's result it reaches, so every such result tested before the
+    change is tested again. SwiftMutator names the files, with the `--reuse-ignoring` flags that
+    would let them through.
+  - **Changed test files** test every survivor they reach again, as a changed test can kill it. A kill is kept
+    if one of the tests that killed it still holds: its issue was recorded in a test file that is the
+    same, unchanged, in both runs (Swift Testing names it, by its name alone, which must be the only
+    file of that name), that file still declares the test, no changed test file names the test, and
+    the file doesn't name the type of a changed test file, by its file's name up to any `+`, as
+    `ParsingTests+Helpers.swift` extends `ParsingTests`. An XCTest test's line names its class and
+    method, not a file, so its file is the only test file that declares both (the class, or an
+    extension of it, and the method), and it holds by the same rules, and only if no changed test
+    file names its class, which may hold its `setUp`.
+  - Anything else is kept.
+- **Test files** are the Swift files that import Testing or XCTest, in a folder named `Tests` or
+  ending in `Tests`, such as `MyAppTests`, or outside them if their names end in `Tests.swift`. A
+  test's fixtures and resources aren't test files, Swift ones included, nor are helpers that import
+  neither, as a test file can't name what it reads from them, so their changes count as other files'.
+  So does a removed Swift file in a test folder, or named like a test, as nothing shows what it was,
+  and no glob lets its removal through. A local package's own tests, outside the project, are left
+  out: the project never builds them. In an Xcode project, adding or removing a test file changes
+  `project.pbxproj`, which isn't a test file, so every result is tested again.
+- **The package's targets.** In a SwiftPM package, a change to a Swift file that a library,
+  executable or test target compiles reaches a mutant only if one test can run both: the mutant's
+  target depends on the changed file's, at any depth, or a test target of the package depends on
+  both. So after a change to one target, only the results of the targets tested with it are tested
+  again. SwiftMutator asks `swift package describe` for the targets, in the copy, and follows the
+  products of local packages in the project. Every result counts as reached by:
+  - a change to any other file: `Package.swift`, `Package.resolved`, a resource or fixture, a macro's
+    or a plugin's file, a file two targets compile, or a removed file, which no target lists any more;
+  - any change, for a mutant in a file no such target compiles alone;
+  - any change, in an Xcode project, or when describe fails.
+
+  An executable that no test target depends on is taken to be run by every test, as a process. One
+  that a test target depends on is taken to be reached only through that target, so a test in
+  another target that runs it as a process isn't seen. The lines say when the targets narrowed what
+  was tested again: `ℹ️ 1 project file other than tests changed since that run's results were
+  tested, but the package's targets show it can't change any of this run's results: …`.
+- **`--reuse-ignoring <glob>`** lets changes to files other than test files through, as
+  `--resume-ignoring` does for a resume. It never lets a test file's change through.
+- **The baseline** runs whenever anything changed, even when every result is kept, so a changed test
+  that now fails stops the run. Only with no change at all, and nothing to test, does it run none.
+- **The new file** starts with the results it keeps, each with `reusedFrom`, which says where it was
+  tested ([Mutant](results-file.md#mutant)), and their logs are copied into the new log folder.
+  Only the logs this run would keep are copied: by default a kill by a test its line names keeps
+  none, and its new line has no `log`, even if the earlier run kept one. So the new file stands alone: `swift-mutator report` of it gives the run's own report, and says
+  on standard error how many results were kept, and the file each was first tested in. A later
+  `--reuse` or `--resume` of it works as of any run's. A stopped reuse continues with
+  `--resume` of the new file, which its Continue line names, with each `--reuse-ignoring` as a
+  `--resume-ignoring`. Stopped before its baseline passed, it has no file yet: run the same
+  `--reuse` command again.
+- **The reports mark reused results.** The plain and HTML reports add a Reused column, with "yes",
+  or "yes, despite changes" for a result that `--reuse-ignoring`, `--force-reuse` or their resume
+  counterparts let a change through for since it was tested; a waiver marks only the results tested
+  before the change it let through. The JSON report gives each its
+  `reusedFrom`. The Xcode format adds ` (reused)`, or ` (reused, despite changes)`, to a reused
+  survivor's warning.
+- **Run a full run now and then**, for example weekly. A result can depend on code the rules above
+  can't see changed, such as a test helper whose type isn't named after its file, or an executable a
+  test runs as a process, and the timeouts' load differs from run to run.
+- **What it saved on SwiftProjectLint**, with 4 workers: with nothing changed, 4.2 min against
+  27.3 min for a full run; after one test file changed, 19.0 min against 26.6 min, as it tests every
+  survivor again. Every result it kept matched a full run's
+  ([Docs/reuse-2026-10.md](reuse-2026-10.md)). On the slow tier's 1,128 mutants, the package's
+  targets cut a reuse after a test change from 98.2 min to 77.8 min, keeping 891 results instead of
+  633, and kept 365 after a change to the CLI's source, where every result was tested again before
+  ([Docs/reuse-targets-2026-11.md](reuse-targets-2026-11.md)).
+- **Another machine's results.** A results file from another Mac or a CI runner can be reused. Paths
+  into the project in the configuration, such as an `executable` that is a script in it, are compared
+  as moved with the project, as for a resume (see
+  [When a resume is refused](partial-runs.md#when-a-resume-is-refused)); a path outside it, such as a toolchain in
+  another user's home, still refuses. A SwiftMutator built at another path has another SHA-256, so it
+  needs `--force-reuse`. The logs are copied from the log folders the file's header names, or else
+  from folders of the same names beside the results file's own, where a copy of the whole
+  `_muter_logs` folder puts them.
+- **A run of a test plan** reuses an earlier run of a plan with `run-without-mutating --reuse`, even
+  after the plan was made again of changed sources. It compares the plan's copy with the copy that
+  run tested, not your project (see
+  [Reusing a run of the plan](test-plan.md#reusing-a-run-of-the-plan)). `run --reuse` of a
+  plan's run, and `run-without-mutating --reuse` of a run without a plan, are refused with status 5.

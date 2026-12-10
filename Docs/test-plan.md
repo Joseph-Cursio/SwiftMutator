@@ -218,7 +218,7 @@ The hashes are shortened here. The plan holds no date, host name, absolute path 
 
 ## Reusing a run of the plan
 
-`run-without-mutating` with `--reuse` starts a new run of the plan from an earlier run's results, as `run --reuse` does from a run's (see [Reusing an earlier run](../README.md#reusing-an-earlier-run)). This is how to test only what changed after making the plan again of changed sources, which `--resume` refuses. Here only `Sources/Foo/Bar.swift` changed:
+`run-without-mutating` with `--reuse` starts a new run of the plan from an earlier run's results, as `run --reuse` does from a run's (see [Reusing an earlier run](partial-runs.md#reusing-an-earlier-run)). This is how to test only what changed after making the plan again of changed sources, which `--resume` refuses. Here only `Sources/Foo/Bar.swift` changed:
 
 ```
 swift-mutator run-without-mutating muter-mappings.json --reuse '/…/results.jsonl' --reuse-ignoring 'Sources/Foo/Bar.swift'
