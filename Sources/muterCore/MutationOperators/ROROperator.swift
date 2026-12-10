@@ -62,6 +62,8 @@ enum ROROperator {
         }
 
         override func visit(_ node: BinaryOperatorExprSyntax) -> SyntaxVisitorContinueKind {
+            // As TokenAwareVisitor does, before the constants are added: a `muter:` tag before the operator is for it.
+            checkNodeForDisableTag(node)
             swapsTheOperator = false
             guard ROROperator.comparisons.contains(node.operator.text) else { return super.visit(node) }
 

@@ -5,6 +5,9 @@ class TokenAwareVisitor: MuterVisitor {
     var oppositeOperatorMapping: [String: String] = [:]
 
     override func visit(_ node: BinaryOperatorExprSyntax) -> SyntaxVisitorContinueKind {
+        // Before `add`, which `super.visit` would be too late for: a `muter:` tag on a line of its own before the
+        // operator is in its leading trivia, and the state otherwise is the left operand's.
+        checkNodeForDisableTag(node)
         let `operator` = node.operator
         guard canMutateToken(`operator`),
               canMutate(node),
