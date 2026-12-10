@@ -160,7 +160,7 @@ Each file report's `mutationScore` is the score of its mutants. It is left out w
 
 ### `sample`
 
-At the top level for a `--sample` run whose sample left some mutants out (see [Testing a sample of the mutants](../README.md#testing-a-sample-of-the-mutants)).
+At the top level for a `--sample` run whose sample left some mutants out (see [Testing a sample of the mutants](partial-runs.md#testing-a-sample-of-the-mutants)).
 
 | Key | Meaning |
 |---|---|

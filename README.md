@@ -43,7 +43,7 @@ what SwiftMutator does, as examples that run as tests.
   [summary.json](Docs/reports.md#summaryjson), [Results file](#results-file)
 - Less than a whole run: [Mutating only what a branch changed](Docs/partial-runs.md#mutating-only-what-a-branch-changed),
   [Splitting a run across machines](Docs/partial-runs.md#splitting-a-run-across-machines),
-  [Testing a sample of the mutants](#testing-a-sample-of-the-mutants),
+  [Testing a sample of the mutants](Docs/partial-runs.md#testing-a-sample-of-the-mutants),
   [Resuming a run](#resuming-a-run), [Reusing an earlier run](#reusing-an-earlier-run)
 - Reference: [Configuration](Docs/configuration.md), [Running in CI](#running-in-ci),
   [Commands and flags](#commands-and-flags), [Behavior](#behavior), [Development](#development)
@@ -293,57 +293,6 @@ wrong either way: an argument for a check the build doesn't make changes nothing
   `arguments`, or `--skip` in `swift test`'s.
 - **The score.** 100% is rarely reachable: some survivors no test can kill. Label them rather than
   chase them (see [Triaging survivors](Docs/reports.md#triaging-survivors)).
-
-## Testing a sample of the mutants
-
-`run --sample N` tests about N of the mutants discovered, as for a trend check between whole runs,
-such as a nightly score ([#75](https://github.com/Joseph-Cursio/SwiftMutator/issues/75)). Every run
-still copies the project, gathers coverage and runs the baseline, so a sample saves the time of the
-mutants it leaves out.
-
-```
-swift-mutator run --sample 200
-✅ In total, SwiftMutator discovered 871 mutants, and the sample of 200 holds 200 of them, in 76 files
-🎲 SwiftMutator chose the sample's seed, 157871: --seed 157871 takes the same sample again.
-```
-
-On SwiftProjectLint, a sample of 200 of its 871 mutants took 16 minutes, stopped and resumed once,
-where the whole run takes 46. It scored 78%, and the whole run 77%; the report, which then gave a
-symmetric margin, gave 5.0 points. Every one of the 200 verdicts was the whole run's.
-
-- **Which mutants** follows from the seed and where each mutant is, by a hash of the seed and the
-  mutant's path, operator, line and column. The same seed takes the same sample on any machine, and
-  after a small change mostly the same one, so a trend line moves with the tests rather than with
-  the sample. Give `--seed S` to keep it; without one, SwiftMutator chooses one and says which.
-- **About N:** a place's repeats are in the sample or out of it together, so it can hold a few more
-  than N. With no more than N mutants, it holds them all, and is the whole run.
-- **The reports say how close the score is.** The plain and HTML reports say the score is from a
-  sample of N of M mutants, and give the range a whole run's score is in at 95% confidence: "a
-  whole run's score is from 72.4% to 79.3%". The JSON report gives them as `sample`, the range as
-  `scoreInterval`, `{"low": 72.4, "high": 79.3}`. It is the exact interval for a sample drawn
-  without replacement (Clopper–Pearson's, with the hypergeometric distribution), so it holds the
-  whole run's score at least 95% of the time, narrows as the sample takes more of the mutants, and
-  never runs below 0% or past 100%: near 100% it reaches further down than up. Each end is rounded
-  outward to one decimal. Build errors aren't scored, so the whole run's scored mutants are taken to
-  be the same share as the sample's. A run that stopped before every mutant had a result gets none:
-  its results are the first files', not a random part of the sample. A shard's hash doesn't depend
-  on the seed, so a shard's mutants are a random part of the sample: its own report, and a merge of
-  some of the shards, give an interval from their results, unless a shard given has some of its
-  results but not all.
-- **It combines** with `--since`, `--changed-lines`, `--files-to-mutate`, `--operators` and
-  `--skip-operators`, which
-  choose the mutants it is taken from, and with `--shard`, which splits the sample. A sampled split
-  needs `--seed`, so that its shards share one sample, and `report` merges them.
-- **Test plans.** `mutate-without-running --sample N` writes a plan of only the sample's mutants,
-  so the copy holds fewer switches to fix by hand. The plan records the sample, and the run that
-  tests it records it in its results file, so its reports give the margin (see
-  [Test plans](Docs/running.md#test-plans)).
-- **Resuming.** The results file's header records the sample, and a resume must take the same one,
-  so it needs `--seed`; the Continue line gives it, chosen or not. `--reuse` keeps the earlier run's results for
-  this sample's mutants, whatever sample, or whole run, that was. After a change, new mutants can
-  rank before some the sample took, and push them out. Their results no longer count, but they are
-  said apart from those of mutants that are gone:
-  `ℹ️ 2 earlier results no longer count, as the sample no longer takes their mutants.`
 
 ## Results file
 
@@ -1562,8 +1511,8 @@ as it goes (see [Results file](#results-file)). Its exit status says how it ende
 | `--since <ref>` | Only mutate the Swift files changed since the merge base of the ref and HEAD ([Mutating only what a branch changed](Docs/partial-runs.md#mutating-only-what-a-branch-changed)) | Every file |
 | `--changed-lines` | With `--since`, only the lines the change added or changed ([Mutating only what a branch changed](Docs/partial-runs.md#mutating-only-what-a-branch-changed)) | Off |
 | `--shard <k/n>` | Only test shard k of n, n at most 1000 ([Splitting a run across machines](Docs/partial-runs.md#splitting-a-run-across-machines)) | `1/1`, the whole run |
-| `--sample <N>` | Only test a sample of about N mutants, 1 or more ([Testing a sample of the mutants](#testing-a-sample-of-the-mutants)) | Every mutant |
-| `--seed <S>` | With `--sample`, the seed that chooses the sample; needed with `--shard` or `--resume` ([Testing a sample of the mutants](#testing-a-sample-of-the-mutants)) | Chosen and printed |
+| `--sample <N>` | Only test a sample of about N mutants, 1 or more ([Testing a sample of the mutants](Docs/partial-runs.md#testing-a-sample-of-the-mutants)) | Every mutant |
+| `--seed <S>` | With `--sample`, the seed that chooses the sample; needed with `--shard` or `--resume` ([Testing a sample of the mutants](Docs/partial-runs.md#testing-a-sample-of-the-mutants)) | Chosen and printed |
 | `--mutant <mutant>` | Test only this mutant, `path:line[:column] [Operator]`, and print its log and verdict ([Testing one mutant](Docs/running.md#testing-one-mutant)) | None |
 | `-c`, `--configuration <path>` | A configuration file whose name ends in `.yml`, or a folder that holds `muter.conf.yml`; any other path is read as a folder; the project is still the current folder, or `--project-folder`'s ([Configuration](Docs/configuration.md)) | `muter.conf.yml` in the project's folder |
 | `--project-folder <path>` | Test the project in this folder; other paths on the command line stay the current folder's; no configuration key ([Commands and flags](#commands-and-flags)) | The current folder |
