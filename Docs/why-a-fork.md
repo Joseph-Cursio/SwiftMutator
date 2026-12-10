@@ -56,7 +56,7 @@ with the items SwiftMutator adds, which are listed after the notes:
   ([muter#347](https://github.com/muter-mutation-testing/muter/pull/347)). It decides only `os`,
   `targetEnvironment(simulator)` and `canImport` of system modules, where SwiftMutator also reads
   the build's custom conditions and the Swift and compiler versions (see [Code an `#if` leaves
-  out](../README.md#code-an-if-leaves-out)).
+  out](what-gets-mutated.md#code-an-if-leaves-out)).
 - **Muter has things SwiftMutator doesn't.** Muter 17 has a prebuilt universal binary with the
   release and a Homebrew formula; SwiftMutator has neither yet (see [Install](../README.md#install)). Muter's
   `master` adds an operator that swaps `...` and `..<`
