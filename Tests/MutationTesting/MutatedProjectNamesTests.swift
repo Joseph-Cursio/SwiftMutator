@@ -34,8 +34,8 @@ final class MutatedProjectNamesTests: XCTestCase {
     }
 
     // Docs/why-a-fork.md's advice for a package inside a larger git repository names the patterns to ignore. Between
-    // them they must match every folder and file SwiftMutator makes beside the project, a run of one mutant's too, whose
-    // names `*_mutated*` doesn't match.
+    // them they must match every folder and file SwiftMutator makes beside the project, a run of one mutant's too,
+    // whose names `*_mutated*` doesn't match.
     func test_theIgnorePatternsTheDocsAdvise_matchEveryNameBesideTheProject() throws {
         let page = try String(
             contentsOfFile: URL(fileURLWithPath: rootTestDirectory).deletingLastPathComponent()
@@ -110,7 +110,8 @@ final class MutatedProjectNamesTests: XCTestCase {
         XCTAssertEqual(MutatedProjectLock.path(for: copy), "/code/x_mutated.lock")
     }
 
-    // The names older SwiftMutators gave them, so cleanup finds one an older run left, and the README's examples hold.
+    // The names older SwiftMutators gave them, so cleanup finds one an older run left, and the examples in
+    // Docs/why-a-fork.md hold.
     func test_theFilesBesideAClone_keepTheNamesOlderSwiftMutatorsGaveThem() {
         let clone = MutatedProjectNames.clone(2, of: copy)
 
