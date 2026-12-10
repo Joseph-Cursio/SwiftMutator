@@ -237,8 +237,8 @@ give its full path. The build log isn't a terminal, so progress comes as lines (
 [Progress](running.md#progress)).
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/muter-in-xcode-dark.png">
-  <img alt="Survivors shown as warnings beside their code in Xcode" src="Docs/Images/muter-in-xcode-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="Images/muter-in-xcode-dark.png">
+  <img alt="Survivors shown as warnings beside their code in Xcode" src="Images/muter-in-xcode-light.png">
 </picture>
 
 ## Triaging survivors
