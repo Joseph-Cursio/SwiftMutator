@@ -258,7 +258,7 @@ swift-mutator run-without-mutating muter-mappings.json --shard 1/2
 swift-mutator run-without-mutating muter-mappings.json --mutant 'Bar.swift:12:9'
 ```
 
-- It takes the mutant as `run --mutant` does, and prints its change, its tests' log, its verdict, and the command that runs its tests in the copy with it on (see [Testing one mutant](../README.md#testing-one-mutant)).
+- It takes the mutant as `run --mutant` does, and prints its change, its tests' log, its verdict, and the command that runs its tests in the copy with it on (see [Testing one mutant](running.md#testing-one-mutant)).
 - It tests the plan's copy as it is, under the plan's lock, and never rewrites it: only the plan's list of mutants is narrowed to that one.
 - The project is checked against the plan as for a whole run, but only that mutant's file can refuse it. Its change is shown from your project's file, or, when that file changed since the plan was made and `--plan-ignoring` let it through, or the plan doesn't record it, as a plan in format 0 doesn't, as the mutant records it.
 - Its results file is a run of one mutant: no whole run resumes or reuses it, and `--resume` can't be given with `--mutant`. It records neither the plan's `since` nor its `sample`.

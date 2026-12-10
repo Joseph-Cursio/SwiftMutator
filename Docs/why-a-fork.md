@@ -224,7 +224,7 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   `RelationalOperatorReplacement`, which gives an ordering operator two more mutants (see
   Comparisons, below), so a run has one more mutant for each one it mutates. A `--mutant` that
   gives such a place without an operator names both, so it is refused with each one listed, ready
-  to paste ([Testing one mutant](../README.md#testing-one-mutant)). So does a place where a
+  to paste ([Testing one mutant](running.md#testing-one-mutant)). So does a place where a
   `RelationalOperatorReplacement` constant starts or ends a condition or a Bool value, as
   `NegateConditional` and `ReplaceBooleanValue` mutate it there too under `--mutant`; give the
   operator, as the refusal lists it. As the run's operators are no longer the four an older

@@ -36,7 +36,7 @@ what SwiftMutator does, as examples that run as tests.
   [Choosing the operators](#choosing-the-operators)
 - Running: [Time limits before the first mutant](Docs/running.md#time-limits-before-the-first-mutant),
   [When the baseline crashes](Docs/running.md#when-the-baseline-crashes), [Test plans](Docs/running.md#test-plans),
-  [Testing one mutant](#testing-one-mutant), [Progress](#progress),
+  [Testing one mutant](Docs/running.md#testing-one-mutant), [Progress](#progress),
   [Workers and release mode](#workers-and-release-mode),
   [Keeping the Mac awake](#keeping-the-mac-awake), [Stopping a run](#stopping-a-run)
 - Results: [Reports](#reports), [Triaging survivors](#triaging-survivors),
@@ -152,7 +152,7 @@ can lock it.
 
 `swift-mutator mutate-without-running` writes a test plan without testing anything, and
 `swift-mutator run-without-mutating` tests it (see [Test plans](Docs/running.md#test-plans)). `--mutant` tests one
-mutant on its own (see [Testing one mutant](#testing-one-mutant)).
+mutant on its own (see [Testing one mutant](Docs/running.md#testing-one-mutant)).
 
 ### Setting up
 
@@ -293,66 +293,6 @@ wrong either way: an argument for a check the build doesn't make changes nothing
   `arguments`, or `--skip` in `swift test`'s.
 - **The score.** 100% is rarely reachable: some survivors no test can kill. Label them rather than
   chase them (see [Triaging survivors](#triaging-survivors)).
-
-## Testing one mutant
-
-`--mutant` on `run` or `run-without-mutating` tests one mutant on its own: to check a verdict, a new
-test meant to kill it, or a fix made by hand in a test plan's copy. Name it as the progress lines
-and reports name it, `path:line[:column] [Operator]`, with as much of its path as tells its file
-apart:
-
-```
-swift-mutator run --mutant 'Rules.swift:42:17 RelationalOperatorReplacement'
-swift-mutator run-without-mutating muter-mappings.json --mutant 'Sources/Foo/Rules.swift:42:17 RelationalOperatorReplacement'
-```
-
-At a place where only one mutant is, `path:line` or `path:line:column` alone is enough; where two
-operators mutate the same place, as `RelationalBoundary` and `RelationalOperatorReplacement` do at
-`<`, the operator is needed.
-
-It runs the baseline, then the mutant's tests with `stopAtFirstFailure` off, so the log names every
-test that fails, and prints, in place of the report:
-
-```
-🔬 Sources/Foo/Rules.swift:42:17 RelationalOperatorReplacement (changed < to !=)
-Switch: Rules_9c41…_RelationalOperatorReplacement_42_17_1388
-Change:
-  -42:         while i < rules.count {
-  +42:         while i != rules.count {
-Tests (log: /…/Foo_muter_logs/…/RelationalOperatorReplacement @ Rules.swift-42-17 9c41….log):
-  ✘ Test errorsAreReported() recorded an issue at RulesTests.swift:12:9: Expectation failed
-  …
-Verdict: killed by errorsAreReported() (1 failed test), in 3.8 s
-Mutated project kept, with the mutant switched off: /Users/me/Foo_mutant.noindex
-To run its tests with it on:
-  printf '%s\n' 'Rules_9c41…' > '/Users/me/Foo_mutant.active-mutant' && cd '/Users/me/Foo_mutant.noindex' && IS_MUTER_RUNNING=YES SWIFTMUTATOR_ACTIVE_MUTANT_FILE='/Users/me/Foo_mutant.active-mutant' /usr/bin/swift test
-```
-
-- **The change** is the mutant's line in your project's file, before and after. When that line
-  can't be found, as for code that spans lines, or a plan's file that changed since the plan was
-  made or that the plan doesn't record, as a plan in format 0 doesn't, it is the code the mutant
-  changes, as the mutant records it.
-- **The log** is printed whole up to 400 lines, and otherwise from its last 200; the log folder
-  keeps it whole.
-- **Exit status** is 0 whatever the verdict, which the results file records too, and
-  `--fail-under` isn't checked: one mutant's score isn't the project's. A reference that
-  doesn't read as a mutant is a usage error, 64. One that names no mutant exits with 255 and lists
-  the mutants near it, ready to paste, whatever operator it names, and one that names several lists
-  them. One of several mutants an operator makes at the same place is refused too: they share one
-  switch, so none can be tested on its own, and the lists name such a place without a `--mutant`
-  to paste. An absolute path may be spelled through a link, as `/tmp` is `/private/tmp`.
-- **`run --mutant`** skips coverage, finds every mutant, and puts only that mutant's switch into a
-  copy of its own, `<project>_mutant.noindex`, which it keeps for a look afterwards. A test plan's
-  copy, and any fix in it, is left alone. `<project>_mutant.noindex` stays
-  until the next `run --mutant`.
-- **`run-without-mutating --mutant`** tests the plan's copy as it is, without rewriting it. The
-  project is checked against the plan as for a whole run, but only a change to that mutant's file
-  refuses it: one to a file with the plan's other mutants is only said.
-- For an xcodebuild project, only the switch's environment variable is named, not a command.
-- `--mutant` can't be given with `--operators`, `--skip-operators`, `--files-to-mutate`, `--exclude`, `--since`, `--shard`,
-  `--sample`, `--resume` or `--reuse`. A run of one mutant prints no Continue line: the same command
-  tests it again. Its reports, the one `-o` saves and those `report` makes of its results file,
-  say its score isn't the project's, and the JSON report gives the mutant as `mutant`.
 
 ## Progress
 
@@ -3190,7 +3130,7 @@ as it goes (see [Results file](#results-file)). Its exit status says how it ende
 | `--shard <k/n>` | Only test shard k of n, n at most 1000 ([Splitting a run across machines](#splitting-a-run-across-machines)) | `1/1`, the whole run |
 | `--sample <N>` | Only test a sample of about N mutants, 1 or more ([Testing a sample of the mutants](#testing-a-sample-of-the-mutants)) | Every mutant |
 | `--seed <S>` | With `--sample`, the seed that chooses the sample; needed with `--shard` or `--resume` ([Testing a sample of the mutants](#testing-a-sample-of-the-mutants)) | Chosen and printed |
-| `--mutant <mutant>` | Test only this mutant, `path:line[:column] [Operator]`, and print its log and verdict ([Testing one mutant](#testing-one-mutant)) | None |
+| `--mutant <mutant>` | Test only this mutant, `path:line[:column] [Operator]`, and print its log and verdict ([Testing one mutant](Docs/running.md#testing-one-mutant)) | None |
 | `-c`, `--configuration <path>` | A configuration file whose name ends in `.yml`, or a folder that holds `muter.conf.yml`; any other path is read as a folder; the project is still the current folder, or `--project-folder`'s ([Configuration](#configuration)) | `muter.conf.yml` in the project's folder |
 | `--project-folder <path>` | Test the project in this folder; other paths on the command line stay the current folder's; no configuration key ([Commands and flags](#commands-and-flags)) | The current folder |
 | `--skip-coverage` | Don't gather coverage, so code no test runs is mutated too ([Choosing the files](#choosing-the-files)) | Coverage on |
