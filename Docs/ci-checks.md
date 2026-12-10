@@ -106,7 +106,7 @@ for the key a configuration error, 255.
   end line, is checked on what it tested, and the verdict says how many of its mutants have
   results. With none yet for the mutants it discovered, as when it was stopped just after its
   baseline, it exits with 2: nothing shows the threshold is met.
-- **summary.json** records the verdict in `gate` (see [summary.json](../README.md#summaryjson)).
+- **summary.json** records the verdict in `gate` (see [summary.json](reports.md#summaryjson)).
 
 A resume lets the threshold change, as no result depends on it: the change is only said.
 
@@ -183,7 +183,7 @@ is read as the run starts, and replaced at the end.
   verdict says new code no test ran isn't seen.
 - **How a survivor is matched.** A mutant's key holds its line and column, which any edit above it
   changes, so a survivor is matched by what it changes, as a triage label is (see
-  [Triaging survivors](../README.md#triaging-survivors)): its file, operator, the code it replaces and with what,
+  [Triaging survivors](reports.md#triaging-survivors)): its file, operator, the code it replaces and with what,
   and the line it's on, without its indent. One recorded at its own key matches there; otherwise it
   follows its code to a survivor anywhere in its file that changes the same thing on the same line.
   Survivors are counted, not named, so two identical survivors on two identical lines match two
@@ -344,7 +344,7 @@ usage error.
   error, merged shards that lack results or miss a shard, nor shards whose runs didn't discover the
   same mutants, as some may then have no result, and says why; `--write-baseline` writes none of
   those either.
-- **summary.json** records the verdict in `scoreDrop` (see [summary.json](../README.md#summaryjson)), and the
+- **summary.json** records the verdict in `scoreDrop` (see [summary.json](reports.md#summaryjson)), and the
   Markdown report's Checks section shows it.
 
 ## Failing on doubtful kills

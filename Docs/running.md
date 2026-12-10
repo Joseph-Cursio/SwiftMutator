@@ -245,4 +245,4 @@ coverage leaves out with `--skip-coverage`. The other 7 are in blocks the tests 
 `run --mutant` reports what its one run shows and tests nothing again.
 
 "Not covered" counts only mutants that were made and tested. With coverage on, a mutant in code no
-test ran is never made, so no report or count has it: see [Reports](../README.md#reports).
+test ran is never made, so no report or count has it: see [Reports](reports.md).

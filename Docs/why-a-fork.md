@@ -308,7 +308,7 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   as new, and a run fails on them until a whole run writes a new file (see [Failing on new
   survivors](ci-checks.md#failing-on-new-survivors)). A triage label on one of its mutants from before matches
   no mutant now, except on an equality check's swap where it still gets one, as a statement of its
-  own, and its mutants need labelling again (see [Triaging survivors](../README.md#triaging-survivors)). A
+  own, and its mutants need labelling again (see [Triaging survivors](reports.md#triaging-survivors)). A
   `--resume` or `--reuse` of a run recorded before is refused, as by any other SwiftMutator; with
   `--force-resume` or `--force-reuse`, its results for this operator's mutants are tested again, as
   each one's mutation is no longer the one recorded. See
@@ -335,7 +335,7 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   its own format, from one run or one `swift-mutator report`. `-f markdown` makes a short report for a
   GitHub job summary, `-f stryker` the JSON Stryker's report viewer and dashboard read, with every
   killing test, and `-f sarif` the SARIF GitHub code scanning reads, which follows each survivor across
-  runs. See [Reports](../README.md#reports).
+  runs. See [Reports](reports.md).
 - **Disable tags act once, by where they are:** the nodes that share a `// muter:disable` or
   `// muter:enable` used to take turns acting on it, so a tag beside code could silently fail,
   depending on how many nodes shared it. Now a tag beside code leaves that code off: a `disable`

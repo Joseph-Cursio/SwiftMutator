@@ -102,7 +102,7 @@ Platform.swift                              1                         0
 
 ## Counts, changed lines and run details in the JSON report
 
-`-f json` gives the same report as JSON. These keys give what [Reports](../README.md#reports) describes. A report read back from one written before them has none of them, and each file's `path` is then its `fileName`.
+`-f json` gives the same report as JSON. These keys give what [Reports](reports.md) describes. A report read back from one written before them has none of them, and each file's `path` is then its `fileName`.
 
 ### `path`, `key` and `durationSeconds`
 
@@ -324,7 +324,7 @@ At the top level, when the report has mutants: what each operator its mutants us
 
 ### `triageSummary`
 
-At the top level, when a triage file has entries: how far the survivors have been triaged (see [Triaging survivors](../README.md#triaging-survivors)). It changes no score. Each labelled survivor in `appliedOperators` also has `triage`, with its `label` and any `note`.
+At the top level, when a triage file has entries: how far the survivors have been triaged (see [Triaging survivors](reports.md#triaging-survivors)). It changes no score. Each labelled survivor in `appliedOperators` also has `triage`, with its `label` and any `note`.
 
 | Key | Meaning |
 |---|---|
