@@ -329,7 +329,7 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   baseline's time; `--build-timeout` sets it for one run. A build or baseline stopped there exits
   with 3. So does an xcodebuild project that doesn't build for testing, which exited with 255. A
   failed baseline's message lists its failed tests, up to 20, before its log. See
-  [Time limits before the first mutant](../README.md#time-limits-before-the-first-mutant).
+  [Time limits before the first mutant](running.md#time-limits-before-the-first-mutant).
 - **Several reports from one run, and Markdown, Stryker and SARIF reports** ([#119](https://github.com/Joseph-Cursio/SwiftMutator/issues/119)):
   `--report format:path`, repeatable, or the `reports:` key, saves more reports beside `-f`'s, each in
   its own format, from one run or one `swift-mutator report`. `-f markdown` makes a short report for a

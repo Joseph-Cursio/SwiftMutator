@@ -34,7 +34,7 @@ what SwiftMutator does, as examples that run as tests.
   [Mutants that don't compile](#mutants-that-dont-compile),
   [Leaving code out](#leaving-code-out), [Choosing the files](#choosing-the-files),
   [Choosing the operators](#choosing-the-operators)
-- Running: [Time limits before the first mutant](#time-limits-before-the-first-mutant),
+- Running: [Time limits before the first mutant](Docs/running.md#time-limits-before-the-first-mutant),
   [When the baseline crashes](#when-the-baseline-crashes), [Test plans](#test-plans),
   [Testing one mutant](#testing-one-mutant), [Progress](#progress),
   [Workers and release mode](#workers-and-release-mode),
@@ -293,39 +293,6 @@ wrong either way: an argument for a check the build doesn't make changes nothing
   `arguments`, or `--skip` in `swift test`'s.
 - **The score.** 100% is rarely reachable: some survivors no test can kill. Label them rather than
   chase them (see [Triaging survivors](#triaging-survivors)).
-
-## Time limits before the first mutant
-
-Every mutant's run has a time limit, and with `buildTimeout` or `--build-timeout` set, so does each
-step before the first mutant, so that a hung build or test in an unattended CI job ends the run
-rather than holding the job until the CI system's own limit
-([#117](https://github.com/Joseph-Cursio/SwiftMutator/issues/117)). Each of these steps builds the
-project, runs its tests, or both, and may take `buildTimeout` seconds:
-
-- the coverage run. Stopped there, mutation testing goes on without coverage, as after any coverage
-  failure.
-- each xcodebuild build for testing, the first and any build again without
-  [mutants that don't compile](#mutants-that-dont-compile).
-- each baseline run, the first and any run again without mutants that don't compile.
-- a worker clone's baseline, and an xcodebuild worker's run with no mutant on, on its simulator or
-  on a Mac, which doesn't build but runs the tests one at a time. They run at once, so each may take
-  the whole limit.
-
-A build or a baseline stopped there stops the run with exit status 3, as a failed one does, and
-nothing is tested. Either way, the run's log folder keeps a results file that says why, the step,
-the limit and the failed tests, so a CI job can read it, as it can of a run a signal stops before its
-first mutant (see [`stopped`](Docs/results-file.md#stopped)); `report` says it, and exits as the run
-did. Its message names the step, the limit and its log, then the tests that failed so
-far and the last lines it printed, which show where it hung. A clone or an xcodebuild worker stopped
-there makes the run test one mutant at a time instead, as one that fails does: a clone only with
-the default count of workers, and an xcodebuild worker, on a simulator or a Mac, with any count.
-
-The runs after the baseline that skip the build, the direct and the timed test run, should take less
-than the baseline, so each may take 5 times as long as the baseline did, or as the slowest xcodebuild
-worker's run with no mutant on did if that took longer, but at least a minute, and never more than
-`buildTimeout`. A timed run
-stopped there times nothing: each mutant's limit comes from the baseline instead, and the run goes on
-and says so. Without `buildTimeout`, none of these steps has a limit, as before.
 
 ## When the baseline crashes
 
@@ -1095,7 +1062,7 @@ as it is.
 | `operators` | A list of the operators to use, at least one. See [Choosing the operators](#choosing-the-operators) | All of them | All |
 | `skipOperators` | A list of the operators to leave out. See [Choosing the operators](#choosing-the-operators) | None | All |
 | `mutationTestTimeout` | Seconds, above 0 and at most a day, before a mutant's test run is stopped. See [Timeouts are run again](#timeouts-are-run-again) | 5× a timed run of the tests with no mutant on, once more for each worker beyond the first, and at least 20 s; for another build system, or when that run fails, 3× the baseline, build included, and at least 10 s (see [Why a fork of Muter](Docs/why-a-fork.md)) | All |
-| `buildTimeout` | Seconds, above 0 and at most a day, before each step ahead of the first mutant that builds your project and runs its tests is stopped: the coverage run, each xcodebuild build for testing, each baseline run, and a worker clone's. The direct and timed test runs, which follow the baseline and don't build, get a shorter limit. See [Time limits before the first mutant](#time-limits-before-the-first-mutant) | No limit | All |
+| `buildTimeout` | Seconds, above 0 and at most a day, before each step ahead of the first mutant that builds your project and runs its tests is stopped: the coverage run, each xcodebuild build for testing, each baseline run, and a worker clone's. The direct and timed test runs, which follow the baseline and don't build, get a shorter limit. See [Time limits before the first mutant](Docs/running.md#time-limits-before-the-first-mutant) | No limit | All |
 | `stopAtFirstFailure` | Stop a mutant's test run at its first failed test, or at a test process's crash, either of which already decides that it is killed. Never the baseline. See [Stopping at the first failed test](#stopping-at-the-first-failed-test) | `true` | SwiftPM, and xcodebuild on a simulator or on a Mac whose tests no app hosts |
 | `mutationTestWorkers` | How many mutants to test at once, at least 1. See [Workers and release mode](#workers-and-release-mode) and [xcodebuild workers](#xcodebuild-workers) | SwiftPM: half the processors, at most 4, and, when each needs a clone, fewer for fewer than 150 mutants. xcodebuild on a Mac whose tests no app hosts: half the processors, at most 4. xcodebuild on a simulator: half the processors, one for each 16 GB of memory, at most 2, and 1 for fewer than 50 mutants or with `oneWorkerSimulator: false`. Others: 1 | SwiftPM; xcodebuild projects that test on a simulator, which get one simulator per worker, or on a Mac with no app-hosted or UI test target; others test one at a time |
 | `workersShareBuild` | Whether workers may test from one build when a direct run of the tests, with no mutant on, wrote nothing in the copy, unless the direct run includes XCTest tests and `propertyTestFilter` is set; `false` gives each worker a clone. See [Workers and release mode](#workers-and-release-mode) | `true` | SwiftPM, when mutants' test bundles run directly |
@@ -3360,7 +3327,7 @@ as it goes (see [Results file](#results-file)). Its exit status says how it ende
 | `--skip-update-check` | Don't ask GitHub for a newer SwiftMutator release before the run ([Install](#install)) | Check on |
 | `--verbose` | List the Swift files found, and how many mutants each file has ([Progress](#progress)) | Off |
 | `--quiet` | Print only warnings, errors and the summary, with no banner, progress or notices; no configuration key ([Progress](#progress)) | Off |
-| `--build-timeout <seconds>` | Limit each build and baseline before the first mutant, above 0 and at most 86400 ([Time limits before the first mutant](#time-limits-before-the-first-mutant)) | `buildTimeout`, else none |
+| `--build-timeout <seconds>` | Limit each build and baseline before the first mutant, above 0 and at most 86400 ([Time limits before the first mutant](Docs/running.md#time-limits-before-the-first-mutant)) | `buildTimeout`, else none |
 | `--build-system <swift\|xcodebuild>` | Run the test command as this build system's, for a wrapper script whose file name isn't one ([Configuration](#configuration)) | `buildSystem`, else from `executable`'s name |
 | `--workspace <path>` | Open this Xcode workspace, relative to the project's folder, in place of `workspace`, `project` and any `-workspace` or `-project` in `arguments` ([xcodebuild's arguments](#xcodebuilds-arguments)) | `workspace`, else `arguments` |
 | `--project <path>` | Open this Xcode project, relative to the project's folder, in place of `workspace`, `project` and any `-workspace` or `-project` in `arguments` ([xcodebuild's arguments](#xcodebuilds-arguments)) | `project`, else `arguments` |

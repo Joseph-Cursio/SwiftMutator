@@ -23,7 +23,7 @@
   worker's clone of it when `mutationTestWorkers` or `--workers` asked for those workers, for any
   reason but [mutants that don't compile](../README.md#mutants-that-dont-compile) outside a test plan, or an
   xcodebuild project didn't build for testing, or one of these ran past `buildTimeout` (see
-  [Time limits before the first mutant](../README.md#time-limits-before-the-first-mutant)). Nothing was
+  [Time limits before the first mutant](running.md#time-limits-before-the-first-mutant)). Nothing was
   tested. The message lists the tests the baseline failed, up to 20, before its log. A clone that
   fails, or runs past its limit, with the default count of workers makes the run test one mutant at
   a time instead.
