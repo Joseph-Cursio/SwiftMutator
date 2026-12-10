@@ -61,12 +61,25 @@ struct DataTableTests {
             )
         }
         #expect(failure?.message == """
-            The changes: the feature has 3 row(s), and there are 2. - is the feature's row, + the actual one.
+            The changes: the feature has 3 rows, and the result has 2 rows. - is the feature's row, + the actual one.
                 | line | after |
                 | 2    | <     |
               - | 3    | >     |
               + | 5    | >=    |
               - | 9    | <=    |
+            """)
+    }
+
+    /// With as many rows on each side, only what is in them differs, so counting them says nothing.
+    @Test
+    func expectEqualRowsSaysOnlyThatTheRowsDifferWhenThereAreAsMany() {
+        let failure = #expect(throws: StepFailure.self) {
+            try expectEqual(rows: [["2", "<="]], [["2", "<"]], what: "The changes")
+        }
+        #expect(failure?.message == """
+            The changes: the rows differ. - is the feature's row, + the actual one.
+              - | 2 | <  |
+              + | 2 | <= |
             """)
     }
 }

@@ -53,10 +53,17 @@ public func expectEqual(rows actual: [[String]], _ expected: [[String]], what: S
         }
         lines += [wanted.map { "  - " + render($0) }, got.map { "  + " + render($0) }].compactMap(\.self)
     }
+    let counts = expected.count == actual.count
+        ? "the rows differ"
+        : "the feature has \(rows(expected.count)), and the result has \(rows(actual.count))"
     throw StepFailure(
-        "\(what): the feature has \(expected.count) row(s), and there are \(actual.count). "
-            + "- is the feature's row, + the actual one.\n" + lines.joined(separator: "\n")
+        "\(what): \(counts). - is the feature's row, + the actual one.\n" + lines.joined(separator: "\n")
     )
+}
+
+/// `count` rows, in words: "1 row", "2 rows".
+private func rows(_ count: Int) -> String {
+    count == 1 ? "1 row" : "\(count) rows"
 }
 
 extension String {
