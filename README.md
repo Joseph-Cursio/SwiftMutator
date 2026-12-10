@@ -35,7 +35,7 @@ what SwiftMutator does, as examples that run as tests.
   [Leaving code out](#leaving-code-out), [Choosing the files](#choosing-the-files),
   [Choosing the operators](#choosing-the-operators)
 - Running: [Time limits before the first mutant](Docs/running.md#time-limits-before-the-first-mutant),
-  [When the baseline crashes](#when-the-baseline-crashes), [Test plans](#test-plans),
+  [When the baseline crashes](Docs/running.md#when-the-baseline-crashes), [Test plans](#test-plans),
   [Testing one mutant](#testing-one-mutant), [Progress](#progress),
   [Workers and release mode](#workers-and-release-mode),
   [Keeping the Mac awake](#keeping-the-mac-awake), [Stopping a run](#stopping-a-run)
@@ -293,24 +293,6 @@ wrong either way: an argument for a check the build doesn't make changes nothing
   `arguments`, or `--skip` in `swift test`'s.
 - **The score.** 100% is rarely reachable: some survivors no test can kill. Label them rather than
   chase them (see [Triaging survivors](#triaging-survivors)).
-
-## When the baseline crashes
-
-Every mutant is compiled into one build, so a function's code is there once for each mutant in it. A
-debug build gives each copy's local variables their own stack space. On SwiftProjectLint, one file's 44
-mutants took a function's frame from 3,408 to 12,928 bytes, and another's from 4,064 to 46,112, so a
-recursion that fit its thread's stack no longer did. The test process then crashes in the baseline, with
-no mutant on, and the run stops with exit status 3.
-
-SwiftMutator says when a baseline's log shows a crash that could be this: a test process ended by SIGBUS
-or SIGSEGV under `swift test`, and more doubtfully, xcodebuild's `Restarting after unexpected exit,
-crash, or test timeout`. A log can't show that it was: on a Mac, the crash report in
-`~/Library/Logs/DiagnosticReports` says `Thread stack size exceeded`, under the function that repeats at
-the top of the crashed thread. Swift Testing's tests under xcodebuild leave no such line, only the test's
-name under `Failing tests:`.
-
-To go on, leave that function out: its file with `exclude`, or the function alone with
-`// muter:disable-declaration` above it (see [Leaving code out](#leaving-code-out)).
 
 ## Mutants that don't compile
 
