@@ -102,7 +102,7 @@ Platform.swift                              1                         0
 
 ## Counts, changed lines and run details in the JSON report
 
-`-f json` gives the same report as JSON. These keys give what [Reports](../README.md#reports) describes. A report read back from one written before them has none of them, and each file's `path` is then its `fileName`.
+`-f json` gives the same report as JSON. These keys give what [Reports](reports.md) describes. A report read back from one written before them has none of them, and each file's `path` is then its `fileName`.
 
 ### `path`, `key` and `durationSeconds`
 
@@ -160,7 +160,7 @@ Each file report's `mutationScore` is the score of its mutants. It is left out w
 
 ### `sample`
 
-At the top level for a `--sample` run whose sample left some mutants out (see [Testing a sample of the mutants](../README.md#testing-a-sample-of-the-mutants)).
+At the top level for a `--sample` run whose sample left some mutants out (see [Testing a sample of the mutants](partial-runs.md#testing-a-sample-of-the-mutants)).
 
 | Key | Meaning |
 |---|---|
@@ -173,7 +173,7 @@ At the top level for a `--sample` run whose sample left some mutants out (see [T
 
 ## Killing tests in the JSON report
 
-Three keys name the tests that failed for each killed mutant, summarise them and mark suspect tests, as [Killing tests and suspect tests](../README.md#killing-tests-and-suspect-tests) describes. They appear only when some mutant's tests were recorded, and a survivor never has them. Keys can come in any order.
+Three keys name the tests that failed for each killed mutant, summarise them and mark suspect tests, as [Killing tests and suspect tests](results-and-logs.md#killing-tests-and-suspect-tests) describes. They appear only when some mutant's tests were recorded, and a survivor never has them. Keys can come in any order.
 
 ### `killingTests`
 
@@ -209,10 +209,10 @@ At the top level, when a mutant a failed test killed has its tests recorded. A m
 | `suspectOnlyKills` | Mutants only suspect tests were recorded failing for |
 | `suspectOnlyKillsWithIncompleteLists` | Of those, how many may not name every test that failed. When it isn't 0, the score without suspect tests is a lower bound. |
 | `mutationScoreWithoutSuspectOnlyKills` | The mutation score with those mutants counted as survivors, worked out as `globalMutationScore` is. Left out when `suspectOnlyKills` is 0. |
-| `controlRuns` | How many control runs, with no mutant on, the run's sessions ran among the mutants (see [Control runs](../README.md#control-runs)) |
+| `controlRuns` | How many control runs, with no mutant on, the run's sessions ran among the mutants (see [Control runs](results-and-logs.md#control-runs)) |
 | `failedControlRuns` | Of those, how many didn't pass: they failed, crashed or timed out |
 | `failedControlRunsNamingNoTest` | Of those, how many named no failed test |
-| `killsTestedAlone` | How many killed mutants this run tested again alone (see [Kills tested again alone](../README.md#kills-tested-again-alone)) |
+| `killsTestedAlone` | How many killed mutants this run tested again alone (see [Kills tested again alone](results-and-logs.md#kills-tested-again-alone)) |
 | `killsThatSurvivedAlone` | Of those, how many no longer failed, so count as survivors or not covered |
 | `suspectOnlyKillsNotTestedAlone` | Of `suspectOnlyKills`, how many weren't tested again, so count as kills on the first run's word |
 | `flakyTests` | Every test that failed in a control run or didn't fail again often enough alone, as `{name, file, controlRuns, failedAgainAlone, notReproducedAlone}`, `controlRuns` being how many it failed in: those with the most such runs first, then by name and file. `file` is left out for XCTest. |
@@ -324,7 +324,7 @@ At the top level, when the report has mutants: what each operator its mutants us
 
 ### `triageSummary`
 
-At the top level, when a triage file has entries: how far the survivors have been triaged (see [Triaging survivors](../README.md#triaging-survivors)). It changes no score. Each labelled survivor in `appliedOperators` also has `triage`, with its `label` and any `note`.
+At the top level, when a triage file has entries: how far the survivors have been triaged (see [Triaging survivors](reports.md#triaging-survivors)). It changes no score. Each labelled survivor in `appliedOperators` also has `triage`, with its `label` and any `note`.
 
 | Key | Meaning |
 |---|---|
@@ -340,7 +340,7 @@ At the top level, when a triage file has entries: how far the survivors have bee
 
 ### `propertyKillSummary`
 
-At the top level, when `propertyTests` or `--property-tests` gives globs: the kills split between example tests and property tests (see [Example tests and property tests](../README.md#example-tests-and-property-tests)). Its counts are of the mutants the headline score is of, every one but a build error, so its four kill counts add up to `killedMutants`.
+At the top level, when `propertyTests` or `--property-tests` gives globs: the kills split between example tests and property tests (see [Example tests and property tests](results-and-logs.md#example-tests-and-property-tests)). Its counts are of the mutants the headline score is of, every one but a build error, so its four kill counts add up to `killedMutants`.
 
 | Key | Meaning |
 |---|---|
@@ -390,7 +390,7 @@ With made-up counts:
 
 ### `propertySurvivorReruns`
 
-At the top level, when `propertySurvivorReruns` tested survivors again with the property tests: what those runs came to (see [Testing survivors again with the property tests](../README.md#testing-survivors-again-with-the-property-tests)). It changes no score: every survivor stays one. The plain and HTML reports also list the survivors a property told apart; the JSON report holds the counts, and each survivor's entry its own runs as `propertySurvivorRerun` (see [Reruns in each mutant's entry](#reruns-in-each-mutants-entry)).
+At the top level, when `propertySurvivorReruns` tested survivors again with the property tests: what those runs came to (see [Testing survivors again with the property tests](results-and-logs.md#testing-survivors-again-with-the-property-tests)). It changes no score: every survivor stays one. The plain and HTML reports also list the survivors a property told apart; the JSON report holds the counts, and each survivor's entry its own runs as `propertySurvivorRerun` (see [Reruns in each mutant's entry](#reruns-in-each-mutants-entry)).
 
 | Key | Meaning |
 |---|---|

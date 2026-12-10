@@ -77,7 +77,8 @@ extension DiscoverSourceFilesTests {
         ])
     }
 
-    // As the README tells it: `**/` stands for any number of folders, none included, and `*` stays within one folder.
+    // As Docs/configuration.md tells it: `**/` stands for any number of folders, none included, and `*` stays within
+    // one folder.
     func test_exclusionListWithGlobExpression_matchesFoldersAsDocumented() async throws {
         current.fileManager = FileManager.default
 

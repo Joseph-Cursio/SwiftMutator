@@ -26,7 +26,7 @@ swift-mutator mutate-without-running --sample 200 --seed 157871
 
 Made with `--project-folder`, from another folder than the project's, the copy is named in full, and the command that tests the plan takes the same flag: `swift-mutator run-without-mutating --project-folder /Users/me/Foo /Users/me/Foo/muter-mappings.json`.
 
-A plan's run tests its copy as it is, so it doesn't take [mutants that don't compile](../README.md#mutants-that-dont-compile) out of the build, as a run that finds its own mutants does: one stops the run at its build, at the baseline, or for xcodebuild in its build for testing, with exit status 3 (earlier SwiftMutators exited with 255 for xcodebuild's). Fix it in the copy, or make the plan again without its operator.
+A plan's run tests its copy as it is, so it doesn't take [mutants that don't compile](what-gets-mutated.md#mutants-that-dont-compile) out of the build, as a run that finds its own mutants does: one stops the run at its build, at the baseline, or for xcodebuild in its build for testing, with exit status 3 (earlier SwiftMutators exited with 255 for xcodebuild's). Fix it in the copy, or make the plan again without its operator.
 
 ## Making the plan again
 
@@ -186,7 +186,7 @@ The hashes are shortened here. The plan holds no date, host name, absolute path 
 
 ## Resuming a run of the plan
 
-`run-without-mutating` writes a results file as `run` does, and a stopped run of a plan is continued as a stopped run is (see [Resuming a run](../README.md#resuming-a-run)). Its summary ends with the command, which repeats the plan's path as you gave it, and any `--plan-ignoring`:
+`run-without-mutating` writes a results file as `run` does, and a stopped run of a plan is continued as a stopped run is (see [Resuming a run](partial-runs.md#resuming-a-run)). Its summary ends with the command, which repeats the plan's path as you gave it, and any `--plan-ignoring`:
 
 ```
 ▶️ Continue: swift-mutator run-without-mutating muter-mappings.json --resume '/…/results.jsonl'
@@ -218,7 +218,7 @@ The hashes are shortened here. The plan holds no date, host name, absolute path 
 
 ## Reusing a run of the plan
 
-`run-without-mutating` with `--reuse` starts a new run of the plan from an earlier run's results, as `run --reuse` does from a run's (see [Reusing an earlier run](../README.md#reusing-an-earlier-run)). This is how to test only what changed after making the plan again of changed sources, which `--resume` refuses. Here only `Sources/Foo/Bar.swift` changed:
+`run-without-mutating` with `--reuse` starts a new run of the plan from an earlier run's results, as `run --reuse` does from a run's (see [Reusing an earlier run](partial-runs.md#reusing-an-earlier-run)). This is how to test only what changed after making the plan again of changed sources, which `--resume` refuses. Here only `Sources/Foo/Bar.swift` changed:
 
 ```
 swift-mutator run-without-mutating muter-mappings.json --reuse '/…/results.jsonl' --reuse-ignoring 'Sources/Foo/Bar.swift'
@@ -243,7 +243,7 @@ swift-mutator run-without-mutating muter-mappings.json --reuse '/…/results.jso
 swift-mutator run-without-mutating muter-mappings.json --shard 1/2
 ```
 
-- A mutant's shard follows from where it is, by the rule `run --shard` splits a discovery's (see [Splitting a run across machines](../README.md#splitting-a-run-across-machines)). The plan and its copy hold every mutant, so the copy is fixed by hand once, and each shard builds all of its switches but tests only its own mutants.
+- A mutant's shard follows from where it is, by the rule `run --shard` splits a discovery's (see [Splitting a run across machines](partial-runs.md#splitting-a-run-across-machines)). The plan and its copy hold every mutant, so the copy is fixed by hand once, and each shard builds all of its switches but tests only its own mutants.
 - Every shard must test the same plan: `report` merges the shards' results files only when their headers' `testPlan` has the same SHA-256, and their copies' files are the same, as for a run's shards (`--merge-ignoring` lets a file through). On several machines, copy the plan with its copy, or make the plan on each machine of the same sources, which gives the same bytes, and make the same fixes in each copy.
 - A plan made with `--sample` is split as a run's sample is: the shards split the sample.
 - The plan's mutants of code no test ran are recorded by the shard that a run's shard would record them in, so merged shards record each once.
@@ -258,7 +258,7 @@ swift-mutator run-without-mutating muter-mappings.json --shard 1/2
 swift-mutator run-without-mutating muter-mappings.json --mutant 'Bar.swift:12:9'
 ```
 
-- It takes the mutant as `run --mutant` does, and prints its change, its tests' log, its verdict, and the command that runs its tests in the copy with it on (see [Testing one mutant](../README.md#testing-one-mutant)).
+- It takes the mutant as `run --mutant` does, and prints its change, its tests' log, its verdict, and the command that runs its tests in the copy with it on (see [Testing one mutant](running.md#testing-one-mutant)).
 - It tests the plan's copy as it is, under the plan's lock, and never rewrites it: only the plan's list of mutants is narrowed to that one.
 - The project is checked against the plan as for a whole run, but only that mutant's file can refuse it. Its change is shown from your project's file, or, when that file changed since the plan was made and `--plan-ignoring` let it through, or the plan doesn't record it, as a plan in format 0 doesn't, as the mutant records it.
 - Its results file is a run of one mutant: no whole run resumes or reuses it, and `--resume` can't be given with `--mutant`. It records neither the plan's `since` nor its `sample`.

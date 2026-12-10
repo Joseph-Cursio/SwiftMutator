@@ -12,7 +12,7 @@ enum ConfigurationFileText {
         let example: [String]
     }
 
-    /// The keys in the order of README's Configuration table.
+    /// The keys in the order of the Configuration table in Docs/configuration.md.
     static let entries: [Entry] = [
         Entry(
             key: .testCommandExecutable,
@@ -231,8 +231,8 @@ enum ConfigurationFileText {
 
     static let header = [
         "# SwiftMutator's configuration, written by `swift-mutator init`. Keep it at the project's root, and",
-        "# commit it. A key commented out is at its default: remove its `# ` to set it. SwiftMutator's README",
-        "# says more of each key, in Configuration.",
+        "# commit it. A key commented out is at its default: remove its `# ` to set it. SwiftMutator's",
+        "# Docs/configuration.md says more of each key.",
     ]
 
     static let width = 100

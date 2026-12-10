@@ -47,7 +47,7 @@ A *part* is a set of the change's hunks, removed together. Removing a part puts 
 
 ### From the diff's hunks (the default)
 
-With no other say, each hunk of `git diff <merge-base>` in a source file is a part. "Source file" means what a run would mutate: the default and configured excludes leave out tests, manifests and what `exclude` names. This is the same selection `run --since` makes ([Mutating only what a branch changed](../README.md#mutating-only-what-a-branch-changed)).
+With no other say, each hunk of `git diff <merge-base>` in a source file is a part. "Source file" means what a run would mutate: the default and configured excludes leave out tests, manifests and what `exclude` names. This is the same selection `run --since` makes ([Mutating only what a branch changed](partial-runs.md#mutating-only-what-a-branch-changed)).
 
 Raw hunks are often too fine: one idea can touch three nearby lines that `-U0` splits into three hunks. Grouping the hunks in one function, accessor or closure into one part is likely the better default; see [Open questions](#open-questions).
 
@@ -91,7 +91,7 @@ Each part's failures are compared with both controls: with the change, where eve
 ### Repeats and order
 
 - **Each variant runs N times,** `--repeats N`, `ablationRepeats` in `muter.conf.yml`, 3 by default. A test fails a variant when it fails all N runs, and is *flaky* there when it fails some but not all.
-- **The change is run N times too.** A test that fails in any of its runs is flaky whatever the variants show, as a test that fails in a [control run](../README.md#control-runs) is now, and isn't counted as detecting a part. If the branch's tests fail on every run of the change, nothing is ablated, and the run exits with 3, as a failed baseline does now.
+- **The change is run N times too.** A test that fails in any of its runs is flaky whatever the variants show, as a test that fails in a [control run](results-and-logs.md#control-runs) is now, and isn't counted as detecting a part. If the branch's tests fail on every run of the change, nothing is ablated, and the run exits with 3, as a failed baseline does now.
 - **Runs are interleaved,** variant by variant within each round, so a change in load across the run doesn't line up with one variant.
 - **No stop at the first failed test.** Every run goes to its end, as `--mutant` runs do, so the table can name every test that fails.
 - **Timeouts are their own outcome,** *hung*. For a leak or deadlock fix, a test that hangs when a part is removed is the signal. The time limit is the default one SwiftMutator times now; a hang counts as a failure of every test the log doesn't show passing, and the table marks it.
@@ -105,7 +105,7 @@ Each part's failures are compared with both controls: with the change, where eve
 
 ### Keeping the source safe
 
-- **The project is never edited.** All variants run in `<project>_ablation.noindex` and its clones, beside `<project>_mutated.noindex` and `<project>_mutant.noindex`. The README's advice to ignore `*_mutated*` and `*_mutant*` gains `*_ablation*`.
+- **The project is never edited.** All variants run in `<project>_ablation.noindex` and its clones, beside `<project>_mutated.noindex` and `<project>_mutant.noindex`. The advice in Docs/why-a-fork.md to ignore `*_mutated*` and `*_mutant*` gains `*_ablation*`.
 - **Each variant starts from the copy as made.** A clone is removed after its variant. Before each variant, the files it reverts are checked against the copy's SHA-256s, which `FingerprintProjectTree` records now.
 - **At the end, the project is checked unchanged:** its fingerprints, and the same `git status`. A difference is an error, though no step of an ablation should be able to cause one.
 - **A stopped run** (Ctrl-C) removes its clones as a stopped mutation run does. Resume is out of scope until milestone 3.
@@ -131,7 +131,7 @@ The verdicts:
 
 - **needed, tested:** at least one test fails on every run, and passes on every run of the change. "tested by 1 test" is called out, as a part that rests on one test is easy to lose.
 - **flaky only:** some tests fail on some runs, none on all of them. It's evidence, not proof: more repeats may settle it.
-- **not detected:** nothing fails. The part is unneeded or untested, and the run can't tell which ([ablation-testing.md](ablation-testing.md#one-run-two-questions)). From milestone 4 the verdict adds whether the part's code ran ([Whether a mutant's code ran](../README.md#whether-a-mutants-code-ran)): code that never ran is untested; code that ran without any failure may be unneeded, or weakly checked.
+- **not detected:** nothing fails. The part is unneeded or untested, and the run can't tell which ([ablation-testing.md](ablation-testing.md#one-run-two-questions)). From milestone 4 the verdict adds whether the part's code ran ([Whether a mutant's code ran](running.md#whether-a-mutants-code-ran)): code that never ran is untested; code that ran without any failure may be unneeded, or weakly checked.
 - **doesn't build:** see above.
 - **moves old behaviour:** added to another verdict when a test that fails with the part removed passes at the merge base. The part took something the old code already did along with what it adds, so its row overstates what it adds ([the moved-behaviour pitfall](ablation-testing.md#what-it-costs)). The "everything removed" variant runs anyway, so this costs nothing. The report names the tests and suggests cutting the part so that the old behaviour stays when it's removed. In #473, removing part 3 failed case 11, which passes on `main`: `main` checked for cancellation in `iterate()`'s limit path, and the fix moved that check into its new early check.
 
@@ -190,7 +190,7 @@ The command is another step list for `MutationTestHandler`, like `run`, `mutate-
 | Whether a mutant's code ran | `ActivationMarker.swift` | Milestone 4, to tell untested parts from unneeded ones. |
 | Results file and `report` | `Results/`, `ReportWriter.swift` | Reused, with new line kinds. |
 | Markdown, JSON and plain reports, `--report` | `TestReporting/Markdown`, `Json`, `PlainText` | New report bodies; the saving, paths and `--report` handling are reused. |
-| Exit statuses | README, Exit status | Reused: 0, 2 for a failed check, 3 for a failed control, 6 for a held lock, 64, 255. |
+| Exit statuses | Docs/ci-checks.md, Exit status | Reused: 0, 2 for a failed check, 3 for a failed control, 6 for a held lock, 64, 255. |
 | Operators, discovery, coverage step, sampling, shards, baselines | | Not used. |
 
 </details>

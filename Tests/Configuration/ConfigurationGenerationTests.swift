@@ -57,8 +57,8 @@ final class ConfigurationGenerationTests: MuterTestCase {
                 XCTAssertEqual(
                     "\(error)",
                     "There is more than one Xcode \(kind) in the project's folder (\(names)), so SwiftMutator can't "
-                        + "tell which one runs your tests. Write muter.conf.yml yourself: see Configuration in "
-                        + "SwiftMutator's README."
+                        + "tell which one runs your tests. Write muter.conf.yml yourself: see Docs/configuration.md "
+                        + "in SwiftMutator's repository."
                 )
             }
         }

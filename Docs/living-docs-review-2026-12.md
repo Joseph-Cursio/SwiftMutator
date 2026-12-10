@@ -4,6 +4,8 @@ Writing Gherkin specs for SwiftMutator started with a map of what the tool does:
 
 **How far to trust it.** The readers worked from the code alone and ran nothing. Items marked **(verified)** were checked against the code by a second agent. Items marked **(run)** were confirmed on 2026-12-10 by running them. Treat every other item as a lead to check before acting on it.
 
+README.md line numbers below are those of commit be6b5034 (`git show be6b5034:README.md`), before the README was split into pages under Docs/.
+
 Confirmed by running, for RelationalBoundary:
 
 - A `for … where` filter is mutated (item 5). **(run)**

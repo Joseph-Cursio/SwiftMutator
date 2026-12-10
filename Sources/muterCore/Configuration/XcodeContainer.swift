@@ -71,7 +71,7 @@ enum XcodeContainer: Equatable {
         return .literal(
             reason: "There is more than one Xcode \(kind) in the project's folder (\(names)), so SwiftMutator can't "
                 + "tell which one runs your tests. \(flag) \(MuterConfiguration.fileNameWithExtension) yourself: "
-                + "see Configuration in SwiftMutator's README."
+                + "see Docs/configuration.md in SwiftMutator's repository."
         )
     }
 
