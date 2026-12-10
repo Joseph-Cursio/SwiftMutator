@@ -6,6 +6,8 @@ final class MuterRewriter: SyntaxRewriter {
     private let schemataMappings: SchemataMutationMapping
     /// The type holding the one copy of the environment every switch in this file reads.
     private let environmentCacheName: String
+    /// The mutants of each guard `MutationSwitch.inClosures` has written in the file, in the order of their names.
+    private var guards: [[String]] = []
 
     required init(_ schemataMappings: SchemataMutationMapping) {
         self.schemataMappings = schemataMappings
@@ -46,13 +48,20 @@ final class MuterRewriter: SyntaxRewriter {
     /// nothing: a test process with no marker reads as one that can't show it ran (`ActivationMarker`). `String`'s
     /// `write(toFile:)` because a file that imports only `class Foundation.ProcessInfo` sees no `FileManager`, yet
     /// sees `String`'s members. The body reads a bare `environment[`, so `\(cache).environment[` still finds switches.
+    ///
+    /// The cache ends with a `Bool` for each guard of `MutationSwitch.inClosures`, `mutantsOn0` and on: whether any of
+    /// its mutants is on, worked out once, as the environment can't change.
     override func visit(_ node: SourceFileSyntax) -> SourceFileSyntax {
+        guards = []
         let rewritten = super.visit(node)
         guard rewritten.description.contains("\(environmentCacheName).environment[") else {
             return rewritten
         }
 
         let reachedSuffix = ActivationMarker.reachedSuffix
+        let guardDeclarations = guards.enumerated()
+            .map { number, mutants in MutationSwitch.guardDeclaration(number, of: mutants) }
+            .joined()
         // A plain literal, so `\\(path)` keeps the interpolation in the generated code.
         let cache = Parser.parse(source: """
 
@@ -82,7 +91,7 @@ final class MuterRewriter: SyntaxRewriter {
                 }
                 return true
             }()
-        }
+        \(guardDeclarations)}
 
         """).statements
 
@@ -114,6 +123,18 @@ final class MuterRewriter: SyntaxRewriter {
                 readingEnvironmentFrom: environmentCacheName,
                 effects: .init(throws: node.throwsInItsClosure, awaits: node.awaitsInItsClosure)
             )
+        }
+        let guardsWritten = guards.count
+        if !schemataMappings.switchesInAChain(node),
+           let switched = MutationSwitch.inClosures(
+               mutationSchemata: mutationSchemata,
+               of: node,
+               with: childrenRewritten,
+               readingEnvironmentFrom: environmentCacheName,
+               guardName: { MutationSwitch.guardName(guardsWritten + $0) }
+           ) {
+            guards += switched.guards
+            return switched.code
         }
         return MutationSwitch.apply(
             mutationSchemata: mutationSchemata,

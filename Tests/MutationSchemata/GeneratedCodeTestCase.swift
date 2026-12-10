@@ -135,12 +135,14 @@ class GeneratedCodeTestCase: MuterTestCase {
     /// not a type check, which misses errors found later, such as a `guard` body that falls through. `arguments` go to
     /// the compiler as well. It throws if the program doesn't compile. With `recovering`, a failed build is tried once
     /// more, as `CompileRecovery` does, with each switch the compiler says a result builder can't take in a closure
-    /// called on the spot.
+    /// called on the spot. `inChains` switches every list's mutants in a chain, as before each copy could go in a
+    /// closure of its own (`MutationSwitch.inClosures`).
     func compileMutated(
         _ mutated: [String: String],
         plain: [String: String] = [:],
         arguments: [String] = [],
-        recovering: Bool = false
+        recovering: Bool = false,
+        inChains: Bool = false
     ) throws -> Compiled {
         var mappings: [String: SchemataMutationMapping] = [:]
         var rewritten: [String: String] = [:]
@@ -159,13 +161,20 @@ class GeneratedCodeTestCase: MuterTestCase {
                 "\(name) holds no mutant"
             )
             mapping.dropNestedSchemataInOpaqueBodies(of: source.code)
+            if inChains {
+                for schema in mapping.mutationSchemata {
+                    _ = mapping.switchInAChain(theListOf: schema.id)
+                }
+            }
             XCTAssertFalse(mapping.mutationSchemata.isEmpty, "\(name) holds no mutant")
             mappings[name] = mapping
             trees[name] = source.code
             rewritten[name] = MuterRewriter(mapping).visit(source.code).description
         }
 
-        var compiled = try compile(rewritten, plain: plain, arguments: arguments)
+        // A program of its own, so that one compiled in chains beside it doesn't replace it.
+        let programName = inChains ? "program-in-chains" : "program"
+        var compiled = try compile(rewritten, plain: plain, arguments: arguments, programName: programName)
         if compiled.run.status != 0, recovering {
             for (name, code) in rewritten {
                 let locator = MutantLocator(rewritten: code, filePath: "/path/to/\(name)")
@@ -174,11 +183,14 @@ class GeneratedCodeTestCase: MuterTestCase {
                 for id in Set(errors.compactMap(locator.switchABuilderCantTake)) {
                     _ = mappings[name]?.switchInAClosureCalledOnTheSpot(theListOf: id)
                 }
+                for id in Set(locator.listsToSwitchInAChain(for: errors).values.joined()) {
+                    _ = mappings[name]?.switchInAChain(theListOf: id)
+                }
                 if let mapping = mappings[name], let tree = trees[name] {
                     rewritten[name] = MuterRewriter(mapping).visit(tree).description
                 }
             }
-            compiled = try compile(rewritten, plain: plain, arguments: arguments)
+            compiled = try compile(rewritten, plain: plain, arguments: arguments, programName: programName)
         }
         guard compiled.run.status == 0 else {
             throw Failure(description: "the generated code didn't compile:\n\(compiled.run.errors)")
@@ -190,7 +202,8 @@ class GeneratedCodeTestCase: MuterTestCase {
     private func compile(
         _ rewritten: [String: String],
         plain: [String: String],
-        arguments: [String]
+        arguments: [String],
+        programName: String
     ) throws -> (program: URL, run: Run) {
         var files = rewritten.merging(plain) { _, _ in
             XCTFail("a file is both mutated and plain")
@@ -205,7 +218,7 @@ class GeneratedCodeTestCase: MuterTestCase {
             return file.path
         }
 
-        let program = directory.appendingPathComponent("program")
+        let program = directory.appendingPathComponent(programName)
         let compiled = try runCompiler(
             ["-swift-version", "6"] + arguments + [
                 "-enable-upcoming-feature", "MemberImportVisibility",

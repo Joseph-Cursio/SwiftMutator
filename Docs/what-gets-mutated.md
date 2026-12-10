@@ -177,6 +177,17 @@ mutant can be blamed, or 20 builds have failed:
 
   A closure of more than one expression, or one that reads `$0`, can't be switched that way, so its
   mutants are taken out.
+- **Copies in closures that don't compile.** What the code can't show, such as a value a call sends to
+  another isolation domain from a closure, is a compile error in the closures that hold a list's copies
+  (see [When the baseline crashes](running.md#when-the-baseline-crashes)). An error in the closure that holds the
+  code as it was, around the function, or in at least half of the copies, switches that list in an
+  `if`/`else if` chain instead, and the build runs again with its mutants still in:
+
+  ```
+  🔁 The build failed in the closures that held copies of mutated code, so SwiftMutator is building again with 2 mutants switched in an if/else chain instead.
+  ```
+
+  An error in fewer of the copies is those mutants' own, and takes them out.
 - **What still stops a run.** An error in a file with no mutants left, in a file SwiftMutator didn't
   rewrite, or in an `import`, is your project's own: the run stops as it would have, exiting with 3,
   with the log of the last build. Earlier SwiftMutators exited with 255 for xcodebuild. An error in the code SwiftMutator adds

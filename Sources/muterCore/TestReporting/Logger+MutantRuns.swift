@@ -41,12 +41,20 @@ extension Logger {
         progress("🔁 The build failed where \(mutants).")
     }
 
-    func buildingAgainWithSwitchesInAClosure(count: Int) {
-        let mutants = count == 1 ? "1 mutant" : "\(count) mutants"
-        progress(
-            "🔁 The build failed where a result builder can't take an `if`, so SwiftMutator is building again with "
-                + "the switch of \(mutants) in a closure called on the spot."
-        )
+    func buildingAgainWithSwitchesMoved(inAClosure: Int, inAChain: Int) {
+        let mutants = { (count: Int) in count == 1 ? "1 mutant" : "\(count) mutants" }
+        if inAClosure > 0 {
+            progress(
+                "🔁 The build failed where a result builder can't take an `if`, so SwiftMutator is building again with "
+                    + "the switch of \(mutants(inAClosure)) in a closure called on the spot."
+            )
+        }
+        if inAChain > 0 {
+            progress(
+                "🔁 The build failed in the closures that held copies of mutated code, so SwiftMutator is building "
+                    + "again with \(mutants(inAChain)) switched in an if/else chain instead."
+            )
+        }
     }
 
     func stoppedTakingOutMutants(afterBuilds builds: Int) {

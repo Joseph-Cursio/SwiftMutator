@@ -33,7 +33,7 @@ struct MutatorStepsTests {
 
                 """,
             failingStep: "the mutants come from these operators, in any order:",
-            message: "the feature has 2 row(s), and there are 3"
+            message: "the feature has 2 rows, and the result has 3 rows"
         ),
         Case(
             testDescription: "an operator's mutants counted once too many",
@@ -47,7 +47,7 @@ struct MutatorStepsTests {
 
                 """,
             failingStep: "the mutants come from these operators, in any order:",
-            message: "the feature has 4 row(s), and there are 3"
+            message: "the feature has 4 rows, and the result has 3 rows"
         ),
         Case(
             testDescription: "changes with a mutant left out",
@@ -59,7 +59,7 @@ struct MutatorStepsTests {
 
                 """,
             failingStep: "the changes are:",
-            message: "the feature has 1 row(s), and there are 2"
+            message: "the feature has 1 row, and the result has 2 rows"
         ),
         Case(
             testDescription: "changes with a header and no rows",
@@ -70,7 +70,7 @@ struct MutatorStepsTests {
 
                 """,
             failingStep: "the changes are:",
-            message: "the feature has 0 row(s), and there are 1"
+            message: "the feature has 0 rows, and the result has 1 row"
         ),
         Case(
             testDescription: "changes in the wrong order",
@@ -106,7 +106,7 @@ struct MutatorStepsTests {
 
                 """,
             failingStep: "the mutated code is:",
-            message: "the feature has 1 row(s), and there are 2"
+            message: "the feature has 1 row, and the result has 2 rows"
         ),
         Case(
             testDescription: "mutated code with a space taken out",

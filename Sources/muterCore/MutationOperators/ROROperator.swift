@@ -18,7 +18,7 @@ struct ComparisonMutants {
 /// Gives each comparison the mutants of Kaminski, Ammann and Offutt's sufficient set ("Better predicate testing",
 /// 2011): any tests that kill these few, with RelationalBoundary's, kill every other mutant of an ordering
 /// comparison's operator. An ordering comparison gets its operator swapped, `<` and `>` for `!=`, `<=` and `>=` for
-/// `==`, and is replaced whole with the constant it gives when its operands are apart: `false` for `<` and `>`, `true`
+/// `==`, and is replaced whole with the constant it gives when its operands are equal: `false` for `<` and `>`, `true`
 /// for `<=` and `>=`. RelationalBoundary gives the third, `<` to `<=`. An equality check, `==` or `!=`, is replaced
 /// with `true`, and in a second mutant with `false`: the paper's `<=` and `>=` for `==` don't compile on a type that
 /// is only `Equatable`, and the tree has no types.
@@ -105,7 +105,7 @@ enum ROROperator {
     /// identity check for another.
     static let comparisons: Set<String> = ["==", "!=", "<", "<=", ">", ">="]
 
-    /// The constants that replace a comparison of `comparison`: the one it gives when its operands are apart for an
+    /// The constants that replace a comparison of `comparison`: the one it gives when its operands are equal for an
     /// ordering operator, and both for an equality operator, the one it gives when they're equal first.
     static func constants(for comparison: String) -> [Keyword] {
         switch comparison {
