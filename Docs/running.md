@@ -254,7 +254,95 @@ A whole-project run can take hours. On macOS, `run`, `run-without-mutating` and
 on battery too, so `caffeinate` isn't needed. `pmset -g assertions` lists this as a
 `PreventUserIdleSystemSleep` assertion named "SwiftMutator is running mutation tests". It ends with
 the run, however the run ends, and for as long as Ctrl-Z has
-[suspended](../README.md#stopping-a-run) the run, as nothing is running then.
+[suspended](#stopping-a-run) the run, as nothing is running then.
 
 The display can still sleep. Closing the lid still sleeps the Mac, and the run then makes no
 progress until the Mac wakes. Linux is left as it is.
+
+## Stopping a run
+
+Press Ctrl-C once to stop a run and keep what it tested. SIGTERM, which `kill` sends, and SIGHUP,
+which a closed terminal sends, stop it the same way. SwiftMutator then:
+
+1. Stops the test runs under way and kills every process it started, so no test runner is left
+   running. A test run that the stop ended is never recorded, so it can't count as a killed mutant.
+   What it had written stays in `running/` in the log folder, as does the output of a run that had
+   finished but wasn't recorded yet.
+2. Says on standard error that it is stopping. Standard error reaches the terminal even when the
+   same Ctrl-C has ended a `| tee`.
+3. Ends `results.jsonl` with an `end` line whose `detail` names the signal, such as `"SIGINT"`, and
+   writes the partial report described below.
+4. Says on standard error how many mutants it tested, the mutation score so far, where the results
+   file is, the `swift-mutator report` command that makes a report of them all from it, in any
+   format, and the command that continues the run (see [Resuming a run](../README.md#resuming-a-run)). The
+   commands are left out when no mutant has a result, or when the results file couldn't be written
+   in full. A run of a test plan's command is `run-without-mutating` again, with the plan and
+   `--resume`.
+5. Removes its worker clones, `<project>_mutated_worker<n>.noindex`, the active-mutant files and
+   activation markers beside the mutated project and the clones, what SwiftPM workers' runs left in
+   their temporary directories, and an xcodebuild run's derived data,
+   `<project>_mutated.DerivedData.noindex` and `<project>_mutated_worker<n>.DerivedData.noindex`,
+   with its workers' `muter-worker<n>.xctestrun` files. The mutated project,
+   `<project>_mutated.noindex`, is kept, as after a finished run. Last, it deletes the simulators an xcodebuild run made for its workers, named
+   `swiftmutator-<project hash>-<pid>-<start>-w<n>`, which takes a few seconds when they are
+   booted. A finished run deletes them the same way.
+6. Exits by the same signal, so the shell sees status 130 for SIGINT, 143 for SIGTERM or 129 for
+   SIGHUP, and a script or loop that runs SwiftMutator stops too.
+
+A stop before the baseline has passed, or while the worker clones build or the timed test run runs
+after it, has nothing to keep: the results file starts only after them all.
+
+- **The partial report.** With `-o report.txt`, the mutants tested so far are reported in
+  `report.partial.txt` beside it, in the format `-f` chose, and `-o report` gives `report.partial`.
+  The stop never writes or removes `report.txt`, so a complete report from an earlier run is kept.
+  A later run that finishes leaves an old partial report alone. Each report `--report` or
+  `reports:` asks for gets its own beside it, in its own format, with `-o` or without:
+  `markdown:summary.md` gives `summary.partial.md`. Without any of them there is no partial report:
+  the summary and `results.jsonl` say what was tested, and `swift-mutator report` makes a report
+  from `results.jsonl` in any format. If no mutant had finished, there is no partial report either.
+- **Stopping at once.** Press Ctrl-C again, or send any second SIGINT, SIGTERM or SIGHUP, to stop at
+  once. Ctrl-\\ (SIGQUIT) stops at once even as the first signal. SwiftMutator does the same by
+  itself if stopping takes more than 30 seconds. It still kills every process it started, ends
+  `results.jsonl` with an `end` line whose `detail` names the first signal, unless it had already
+  written one, and exits by the first signal. But the partial report is there only if it had
+  already written it, and worker clones, their active-mutant files, derived data and worker
+  simulators can be left behind, as can a test process whose parent had already ended, which runs
+  until its tests end. A SIGHUP after a first SIGHUP is ignored, because zsh sends two
+  when its terminal closes: closing a terminal stops a run the same way as one Ctrl-C.
+- **Suspending.** Ctrl-Z suspends SwiftMutator with every process it started, which the terminal's
+  Ctrl-Z doesn't reach: each leads a process group of its own. `fg` or `bg` continues them all. No
+  time limit counts the time suspended, and no test run's duration includes it, though a test that
+  measures time itself can still see it pass. Under xcodebuild, a simulator runs the tests in a
+  process of its own, which SwiftMutator didn't start, and doesn't suspend. A run that is
+  stopping isn't suspended: it is about to end.
+- **Leftovers.** The next `run` removes `<project>_mutated.noindex` and any worker clones,
+  active-mutant files and `.DerivedData.noindex` and `.Activation.noindex` folders an earlier run left behind, such as one
+  stopped at once, killed with SIGKILL, or crashed. It also removes what a SwiftMutator from before
+  the `.noindex` names left under the names it gave them, `<project>_mutated` with any fix in it,
+  `<project>_mutated_worker<n>`, the `.DerivedData` folders and the files beside them, so the first
+  run after an upgrade leaves none of them. It holds the lock that SwiftMutator took, so it never
+  touches a run of it still under way, and `run --mutant` removes only what runs of one mutant left.
+  An older SwiftMutator doesn't know the `.noindex` names, so going back to one leaves them to
+  remove by hand. The next xcodebuild run, before its baseline, deletes the worker
+  simulators an earlier run of the project left, and those of any run, of any project, whose
+  process has ended; a run of another project that is still under way keeps its own. Until then, a
+  booted one holds memory. No other simulator is touched: only SwiftMutator's own are named
+  `swiftmutator-<project hash>-…`.
+  SwiftMutator can't handle SIGKILL or a crash itself, so once its tests start, it starts a watcher,
+  `swift-mutator watch-test-processes`, which kills the test processes of a run that dies, as soon as
+  it dies, and ends with SwiftMutator. If the watcher is killed too, as by `killall -9 swift-mutator`,
+  the lock file lists them, and the next command to take the lock kills them before it removes or
+  uses anything they run in, and names them in a warning. Either kill also takes what is left of
+  each test process's process group, so a process whose parent had already ended goes too when it
+  is in that group, as under a shell or a direct run; `swift test` starts its helpers in groups of
+  their own, so there it takes only what `swift test` itself left. So does the kill at a time limit
+  of the coverage run, the build for testing, or any other command SwiftMutator times.
+- **`nohup` and scripts.** A signal that was ignored when SwiftMutator started stays ignored. So a
+  run started with `nohup` outlives its terminal, and SIGINT and SIGTERM still stop it. In a script,
+  a run started in the background with `&` ignores SIGINT: stop it with SIGTERM.
+- **Errors.** When an error stops mutation testing, such as 5 build errors in a row, SwiftMutator
+  writes the same summary and partial report, then shows the error and exits with status 4. A
+  signal that comes after the error, such as a Ctrl-C while the worker clones are removed, doesn't
+  hide it: SwiftMutator still shows the error, then exits by the signal.
+- **Pipes.** SwiftMutator ignores SIGPIPE, so piping its output into `head`, or quitting a `less` it
+  writes to, doesn't stop a run: it runs to the end and still writes its results file and report.

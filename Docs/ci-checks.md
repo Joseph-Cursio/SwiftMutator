@@ -53,7 +53,7 @@
   `--mutant` that names no mutant, or a `--since` that git can't answer. Earlier SwiftMutators
   exited with 255, not 3, for an xcodebuild project that didn't build for testing.
 - **128 plus the signal** when a signal stopped the run: 130 for SIGINT, 143 for SIGTERM and 129 for
-  SIGHUP (see [Stopping a run](../README.md#stopping-a-run)).
+  SIGHUP (see [Stopping a run](running.md#stopping-a-run)).
 
 Earlier SwiftMutators exited with 255 for a refused resume or reuse, for a run refused by
 another's lock, for a failed baseline and for an abort, so a script that checked for 255 there
