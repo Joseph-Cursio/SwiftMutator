@@ -148,17 +148,18 @@ takes the mutants a failed build's errors are in out of the code, from the prepa
 counts a resume and a shard merge check, depend on every mutant being there, and each gets a result
 line. Under xcodebuild `BuildForTesting` does this instead. The workers are then set up, which can
 leave fewer than planned, and unless `mutationTestTimeout` is set a timed test run sets the time limit
-for that many ([`MutantTimeLimits.swift`](../Sources/muterCore/MutationSteps/MutantTimeLimits.swift),
+for that many
+([`PerformMutationTesting+MutantTimeLimits.swift`](../Sources/muterCore/MutationSteps/PerformMutationTesting+MutantTimeLimits.swift),
 [`TimedTestRun.swift`](../Sources/muterCore/MutationSteps/TimedTestRun.swift)). Only then does the
 results file get its header, which records them. Then
-[`WorkerPool.swift`](../Sources/muterCore/MutationSteps/WorkerPool.swift) tests the mutants,
-`mutationTestWorkers` at a time, or as many as `MuterConfiguration.workerCount(testing:sharingBuild:)` gives when
-that isn't set:
+[`PerformMutationTesting+WorkerPool.swift`](../Sources/muterCore/MutationSteps/PerformMutationTesting+WorkerPool.swift)
+tests the mutants, `mutationTestWorkers` at a time, or as many as
+`MuterConfiguration.workerCount(testing:sharingBuild:)` gives when that isn't set:
 
 - SwiftPM: worker 0 tests in the copy. Each other worker tests in a clone of it, built once
-  ([`WorkerClones.swift`](../Sources/muterCore/MutationSteps/WorkerClones.swift)). With the default
-  count, a clone that can't be made or doesn't pass its baseline leaves one worker; with a count that
-  was asked for, it stops the run. Every worker's runs have a temporary folder of their own
+  ([`PerformMutationTesting+WorkerClones.swift`](../Sources/muterCore/MutationSteps/PerformMutationTesting+WorkerClones.swift)).
+  With the default count, a clone that can't be made or doesn't pass its baseline leaves one worker;
+  with a count that was asked for, it stops the run. Every worker's runs have a temporary folder of their own
   ([`BuildSystems/Swift/WorkerTemporaryFolder.swift`](../Sources/muterCore/BuildSystems/Swift/WorkerTemporaryFolder.swift)).
   No clones are made when mutants run their test bundles directly and the run that checks that wrote
   nothing in the copy
@@ -181,7 +182,8 @@ that isn't set:
   gives the reason the run prints.
 
 Among the mutants it runs control runs, with no mutant on, to find flaky tests
-([`ControlRuns.swift`](../Sources/muterCore/MutationSteps/ControlRuns.swift)). With several
+([`PerformMutationTesting+ControlRuns.swift`](../Sources/muterCore/MutationSteps/PerformMutationTesting+ControlRuns.swift)).
+With several
 workers it runs the timeouts again at lower load at the end
 ([`MutationTesting/TimeoutReruns.swift`](../Sources/muterCore/MutationTesting/TimeoutReruns.swift)).
 It tests again, alone, the kills only suspect tests failed for
