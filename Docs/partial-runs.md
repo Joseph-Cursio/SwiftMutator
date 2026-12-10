@@ -177,10 +177,10 @@ swift-mutator run --shard 1/2
     `report`, with `--fail-under 80` to fail on a low score, or `--baseline muter.baseline.yml` to
     fail on new survivors: `report` reads no configuration, so it needs each check as a flag, and
     the shard jobs don't check the flags it is given. A shard does check the gate keys in
-    `muter.conf.yml`, on its own part (see [Running in CI](../README.md#running-in-ci)). If none was written,
+    `muter.conf.yml`, on its own part (see [Running in CI](running-in-ci.md)). If none was written,
     as when every shard was empty, skip it: `report` given no file is a usage error, with status 64.
   - A later run can start from every shard's file with `--reuse` given once for each, as above.
-  - [Running in CI](../README.md#running-in-ci) has a GitHub Actions workflow, and says how to split it into
+  - [Running in CI](running-in-ci.md) has a GitHub Actions workflow, and says how to split it into
     shards.
 
 ## Testing a sample of the mutants
