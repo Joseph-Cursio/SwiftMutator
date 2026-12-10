@@ -91,7 +91,7 @@ Each part's failures are compared with both controls: with the change, where eve
 ### Repeats and order
 
 - **Each variant runs N times,** `--repeats N`, `ablationRepeats` in `muter.conf.yml`, 3 by default. A test fails a variant when it fails all N runs, and is *flaky* there when it fails some but not all.
-- **The change is run N times too.** A test that fails in any of its runs is flaky whatever the variants show, as a test that fails in a [control run](../README.md#control-runs) is now, and isn't counted as detecting a part. If the branch's tests fail on every run of the change, nothing is ablated, and the run exits with 3, as a failed baseline does now.
+- **The change is run N times too.** A test that fails in any of its runs is flaky whatever the variants show, as a test that fails in a [control run](results-and-logs.md#control-runs) is now, and isn't counted as detecting a part. If the branch's tests fail on every run of the change, nothing is ablated, and the run exits with 3, as a failed baseline does now.
 - **Runs are interleaved,** variant by variant within each round, so a change in load across the run doesn't line up with one variant.
 - **No stop at the first failed test.** Every run goes to its end, as `--mutant` runs do, so the table can name every test that fails.
 - **Timeouts are their own outcome,** *hung*. For a leak or deadlock fix, a test that hangs when a part is removed is the signal. The time limit is the default one SwiftMutator times now; a hang counts as a failure of every test the log doesn't show passing, and the table marks it.

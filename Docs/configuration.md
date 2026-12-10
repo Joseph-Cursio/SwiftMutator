@@ -77,21 +77,21 @@ as it is.
 | `mutationTestWorkers` | How many mutants to test at once, at least 1. See [Workers and release mode](#workers-and-release-mode) and [xcodebuild workers](#xcodebuild-workers) | SwiftPM: half the processors, at most 4, and, when each needs a clone, fewer for fewer than 150 mutants. xcodebuild on a Mac whose tests no app hosts: half the processors, at most 4. xcodebuild on a simulator: half the processors, one for each 16 GB of memory, at most 2, and 1 for fewer than 50 mutants or with `oneWorkerSimulator: false`. Others: 1 | SwiftPM; xcodebuild projects that test on a simulator, which get one simulator per worker, or on a Mac with no app-hosted or UI test target; others test one at a time |
 | `workersShareBuild` | Whether workers may test from one build when a direct run of the tests, with no mutant on, wrote nothing in the copy, unless the direct run includes XCTest tests and `propertyTestFilter` is set; `false` gives each worker a clone. See [Workers and release mode](#workers-and-release-mode) | `true` | SwiftPM, when mutants' test bundles run directly |
 | `oneWorkerSimulator` | Whether one worker tests on a simulator SwiftMutator makes: `true` whenever the destination is a simulator, `false` never, which also keeps the default count of xcodebuild workers on a simulator at 1. See [One worker on a simulator of its own](#one-worker-on-a-simulator-of-its-own) | Unset: when the project and its baseline show it is faster | xcodebuild, with a simulator as the first `-destination` |
-| `keepAllLogs` | Keep the log of every mutant's test run, a kill's too. See [Results file](../README.md#results-file) | `false`: a mutant killed by a failed test its results line names keeps none | All |
-| `keepLogFolders` | How many runs' log folders to keep in `<project>_muter_logs`, this run's included: a whole number, at least 2, so the run before this one is always kept. Earlier runs' folders beyond it are removed once nothing can refuse the run, before its build. See [Results file](../README.md#results-file) | Unset: none is removed | All |
+| `keepAllLogs` | Keep the log of every mutant's test run, a kill's too. See [Results file](results-and-logs.md#results-file) | `false`: a mutant killed by a failed test its results line names keeps none | All |
+| `keepLogFolders` | How many runs' log folders to keep in `<project>_muter_logs`, this run's included: a whole number, at least 2, so the run before this one is always kept. Earlier runs' folders beyond it are removed once nothing can refuse the run, before its build. See [Results file](results-and-logs.md#results-file) | Unset: none is removed | All |
 | `keepSwiftLintPhases` | Keep SwiftLint running in the build phases of the copy's Xcode projects. SwiftMutator otherwise turns off each command in them that runs it, never in your project, as each mutated file turns every rule off anyway. See [Before a long run](../README.md#before-a-long-run) | `false`: turned off in the copy | xcodebuild |
 | `failUnder` | A percent from 0 to 100, up to 6 decimals: a finished run whose headline score is below it exits with 2, once its reports are written. See [Failing on a low score](ci-checks.md#failing-on-a-low-score) | Unset: none is checked | All |
 | `baseline` | A baseline file, which `--write-baseline` saves, relative to the project's folder: a finished run with more new survivors than `maxNewSurvivors` allows exits with 2. Every run that tests reads it as it starts, shards and `--mutant` included, and exits with 8 if it can't, so commit the file with the key; a run whose `--write-baseline` names the file without `--baseline` sets the key aside. See [Failing on new survivors](ci-checks.md#failing-on-new-survivors) | Unset: none is compared | All |
 | `maxNewSurvivors` | How many new survivors pass against the baseline file: a whole number, 0 or more. Needs `baseline` or `--baseline` | `0` | All |
 | `maxScoreDrop` | How many points, from 0 to 100, up to 6 decimals, a finished whole run's score may fall below the baseline file's. Needs `baseline` or `--baseline`. See [Failing on a score drop](ci-checks.md#failing-on-a-score-drop) | Unset: none is checked | All |
 | `maxDoubtfulKills` | How many kills may be doubtful, a whole number, 0 or more, before a finished run exits with 2. See [Failing on doubtful kills](ci-checks.md#failing-on-doubtful-kills) | Unset: none is checked | All |
-| `suspectTestFilePercent` | The share of the files with a killed mutant naming a test, from 1 to 100, that a test must have failed for mutants in to be suspect. See [Killing tests and suspect tests](../README.md#killing-tests-and-suspect-tests) | `15` | All |
+| `suspectTestFilePercent` | The share of the files with a killed mutant naming a test, from 1 to 100, that a test must have failed for mutants in to be suspect. See [Killing tests and suspect tests](results-and-logs.md#killing-tests-and-suspect-tests) | `15` | All |
 | `suspectTestMinimumFiles` | How many files with such a kill there must be, at least 1, before a test can be suspect, and how many of them it must have failed for mutants in | `10` | All |
-| `controlRunEvery` | How many mutants to test for each control run, a run with no mutant on among theirs, whose failed tests are flaky: a whole number, 0 for none. See [Control runs](../README.md#control-runs) | `100` | All |
-| `suspectKillReruns` | How many kills a run tests again alone because only suspect tests failed for them: a whole number, 0 for none. See [Kills tested again alone](../README.md#kills-tested-again-alone) | `100` | All |
-| `propertyTests` | A list of globs that pick out property tests, by name or by the file their issue was recorded in, so the reports split the kills between example tests and property tests. See [Example tests and property tests](../README.md#example-tests-and-property-tests) | Unset: none are split | All |
+| `controlRunEvery` | How many mutants to test for each control run, a run with no mutant on among theirs, whose failed tests are flaky: a whole number, 0 for none. See [Control runs](results-and-logs.md#control-runs) | `100` | All |
+| `suspectKillReruns` | How many kills a run tests again alone because only suspect tests failed for them: a whole number, 0 for none. See [Kills tested again alone](results-and-logs.md#kills-tested-again-alone) | `100` | All |
+| `propertyTests` | A list of globs that pick out property tests, by name or by the file their issue was recorded in, so the reports split the kills between example tests and property tests. See [Example tests and property tests](results-and-logs.md#example-tests-and-property-tests) | Unset: none are split | All |
 | `propertyTestFilter` | A list of test filters that select the property tests alone, as `swift test --filter` or xcodebuild's `-only-testing:` takes them: once every mutant is tested, each kill whose recorded tests include no property test is tested again with only those tests, and, under SwiftPM, each kill only property tests were recorded making, in a list cut short, is tested again with every test but those. Needs `propertyTests` or `--property-tests` | Unset: none is tested again | SwiftPM and xcodebuild |
-| `propertySurvivorReruns` | How many times each survivor whose code ran is tested again with only the tests `propertyTestFilter` selects, stopping at the first run that doesn't pass, as a property test tries a sample of inputs; 0 for none. It changes no result. See [Testing survivors again with the property tests](../README.md#testing-survivors-again-with-the-property-tests). Needs `propertyTestFilter` or `--property-test-filter` | Unset: none is tested again | SwiftPM and xcodebuild |
+| `propertySurvivorReruns` | How many times each survivor whose code ran is tested again with only the tests `propertyTestFilter` selects, stopping at the first run that doesn't pass, as a property test tries a sample of inputs; 0 for none. It changes no result. See [Testing survivors again with the property tests](results-and-logs.md#testing-survivors-again-with-the-property-tests). Needs `propertyTestFilter` or `--property-test-filter` | Unset: none is tested again | SwiftPM and xcodebuild |
 | `propertySurvivorRerunLimit` | How many survivors a run tests again with the property tests, however many sessions it takes; 0 for none | 100 | SwiftPM and xcodebuild |
 | `reports` | A list of more reports a run saves beside `-f`'s, each `format:path`, as `markdown:summary.md`; a relative path is the project's; never `xcode`. See [Several reports, and the Markdown report](reports.md#several-reports-and-the-markdown-report) | Unset: none | All |
 
@@ -380,7 +380,7 @@ line, keeps them from counting.
 
 The rerun's result is the one the report gives. The results file keeps both: the rerun's line, with
 `rerun`, follows the first run's. Each keeps a log of its own by the rule for mutants' logs (see
-[Results file](../README.md#results-file)), the rerun's with ` (rerun)` before `.log`, and its line names it only
+[Results file](results-and-logs.md#results-file)), the rerun's with ` (rerun)` before `.log`, and its line names it only
 then: a rerun killed by a failed test its line names keeps none, unless `keepAllLogs: true` is set
 (see [Docs/results-file.md](results-file.md)). A run on one worker, as an xcodebuild
 run that doesn't test on a simulator always is, has no lower load to offer, and runs nothing again.
@@ -447,7 +447,7 @@ mutant always run to their end.
   set `stopAtFirstFailure: false` for one.
 - **Lines that only look like a failure.** A passing baseline, or an xcodebuild worker's run with
   no mutant on, that prints a line shaped like a failed test or a crash turns stopping off for the
-  run, and says so (see [Killing tests and suspect tests](../README.md#killing-tests-and-suspect-tests)).
+  run, and says so (see [Killing tests and suspect tests](results-and-logs.md#killing-tests-and-suspect-tests)).
 
 `stopAtFirstFailure: true` with a test command that can't stop says why as mutation testing starts,
 or, for a lone xcodebuild worker that tests in parallel, once the worker is known, and its runs go
@@ -623,7 +623,7 @@ speed.
 **Control runs can find these tests.** A control run runs beside the other workers, with no mutant
 on, so a test that fails in one is marked flaky, and the reports count a kill only such tests were
 recorded failing for as one without them. There's one for each 100 mutants by default, so none in
-a run below 100 (see [Control runs](../README.md#control-runs)). With `controlRunEvery: 4` on the fixed suite's
+a run below 100 (see [Control runs](results-and-logs.md#control-runs)). With `controlRunEvery: 4` on the fixed suite's
 run above, all 3 control runs failed and named the test, and each kill read `(suspect only)`.
 
 ### xcodebuild workers

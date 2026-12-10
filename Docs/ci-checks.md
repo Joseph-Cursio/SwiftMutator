@@ -59,7 +59,7 @@ Earlier SwiftMutators exited with 255 for a refused resume or reuse, for a run r
 another's lock, for a failed baseline and for an abort, so a script that checked for 255 there
 needs to check for 5, 6, 3 and 4 instead
 ([#96](https://github.com/Joseph-Cursio/SwiftMutator/issues/96)). `report` has statuses of its own
-(see [Results file](../README.md#results-file) and [Exit status](results-file.md#exit-status)).
+(see [Results file](results-and-logs.md#results-file) and [Exit status](results-file.md#exit-status)).
 
 ## Failing on a low score
 
@@ -70,7 +70,7 @@ decimals, such as `80` or `72.5`; anything else, such as `1e2` or `0x50`, is a u
 for the key a configuration error, 255.
 
 - **Which score.** The headline score, the one every report prints, which counts kills by suspect
-  tests too, but not one that [no longer failed when tested again alone](../README.md#kills-tested-again-alone).
+  tests too, but not one that [no longer failed when tested again alone](results-and-logs.md#kills-tested-again-alone).
   The exact score is compared, killed over scored, never the whole percent the reports
   show, so a change in how the score is shown can't change the verdict, and a score equal to the
   threshold passes: 29 killed of 50 scored is 58%, and passes `--fail-under 58`.
@@ -357,7 +357,7 @@ which the flag takes the place of; `report` takes the flag alone. A kill is doub
 
 - **only suspect tests made it**, and no rerun alone settled it: a kill past `suspectKillReruns`, a
   reused one, or one whose rerun timed out or failed to build (see
-  [Kills tested again alone](../README.md#kills-tested-again-alone)); or
+  [Kills tested again alone](results-and-logs.md#kills-tested-again-alone)); or
 - **its code never ran**, though its tests failed or it crashed: a flaky test or a crash at launch
   may be to blame (see [Whether a mutant's code ran](running.md#whether-a-mutants-code-ran)).
 
@@ -379,7 +379,7 @@ A kill that is both counts once. The verdict comes last, with each doubtful kill
   `report` of a run that didn't finish with mutants left to test, as a resume tests those, then the
   suspect kills again alone. A run stopped during those reruns, with no mutant left, is counted as it
   stands: a resume with nothing to test reruns nothing (see
-  [Kills tested again alone](../README.md#kills-tested-again-alone)).
+  [Kills tested again alone](results-and-logs.md#kills-tested-again-alone)).
 - **Merged shards.** Each shard judges its own suspect tests, by the files with kills it reached, and
   tests their kills again alone. `report` of every shard, merged, judges each kill by its own
   shard's suspects, not by the merge's: a test that reaches enough files only across the shards is
