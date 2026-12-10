@@ -1,0 +1,66 @@
+# Step vocabulary
+
+The phrases the feature files in `Features/` may use, what each one means to a reader, and what its step definition does. Keep the list small: a new phrase belongs here only when no existing one can say it. Steps describe what a user sees (the code, the mutants, the report's text), never how the tool is built, so no step names `schemataMappings` or a visitor.
+
+The step definitions are in `MutatorSpecs/MutatorSteps.swift`, exactly the phrases below, and the state a scenario builds up is in `MutatorSpecs/MutatorWorld.swift`. `MutatorSpecs/MutatorStepsTests.swift` runs each Then against a scenario that says something false, so a check that stopped checking would fail there. They need `@testable import muterCore`, as the operators and discovery are internal. Each scenario gets a world of its own and uses the real dependencies, never changing `current`, so scenarios run in parallel.
+
+A phrase is literal text with four parameters: `{int}`, `{float}`, `{word}` (anything up to whitespace) and `{string}` (in double or single quotes, which the value leaves out). That is a subset of Cucumber Expressions: `(s)` and `/` are literal, not optional text or alternatives, and `\{` stands for a brace. A phrase matches a step's whole text, whatever its keyword. A step two phrases match fails as ambiguous.
+
+## Steps the features use now
+
+### Given
+
+| Phrase | Means | Step definition |
+|---|---|---|
+| `Given the Swift file:` and a `"""swift` doc string | The one file mutated, at `/project/Sources/File.swift`. | `Parser.parse(source:)` of the doc string, wrapped in `SourceCodeInfo(path:code:)`, as `sourceCode(_:)` does in the unit tests (Tests/TestDoubles/MuterConfiguration+Fixture.swift:95-99). |
+
+### When
+
+| Phrase | Means | Step definition |
+|---|---|---|
+| `When {word} looks for mutants` | One operator, named as reports and `--operators` name it, finds its mutants in the file, with no coverage and no configuration. A name that isn't an operator fails, listing those that are. | `MutationOperator.Id(rawValue:)`, then `.visitor(nil, info, .empty)` and `walk(source)` (MutationOperator.swift:18-53), as `DirectiveTests.changes(in:by:)` does. |
+| `When every operator looks for mutants` | A run's discovery with every operator, so the rules between operators apply. | `DiscoverMutationPoints` with `state.mutationOperatorList = .allOperators`, as `operators(discoveredIn:by:)` does (Tests/MutationSteps/DiscoverMutationPointsTests+Operators.swift:149-159), on the code written to a file alone in a new temporary folder, which is removed afterwards. Unlike that test it prepares the file as a run does, with the import and comments discovery adds, and it reads "no mutation points" as no mutants. |
+
+### Then
+
+The tables list every mutant, in the order of the file (by line, then column), unless the phrase says `in any order`. A table with fewer or more rows than there are mutants fails.
+
+| Phrase | Means | Step definition |
+|---|---|---|
+| `Then the changes are:` and a table with `line`, `before`, `after` and `description` columns, any of which may be left out | Each mutant as a report names it: its line and the change's text. Any other column fails. | `position.line`, `snapshot.before`, `snapshot.after` and `snapshot.description`. |
+| `Then the mutated code is:` and a one-column table | Each mutant's code, as the build sees it with its switch on, with runs of whitespace (newlines included) collapsed to one space. It is the statement list that holds the mutant, so a mutant inside a closure shows the closure's statements, not the whole function. | `syntaxMutation.description`, whitespace collapsed (as ROROperatorTests.swift:32-35 does). |
+| `Then there are no mutants` | The operator finds nothing to mutate. | `mutationSchemata.isEmpty`. |
+| `Then the mutants come from these operators, in any order:` and a one-column table | Which operators gave the run's mutants, one row per mutant. | `mutationOperatorId` of each discovered mutant, compared as a multiset. |
+
+### Tags
+
+| Tag | Means |
+|---|---|
+| `@operator:{Name}` | The feature documents that operator. `OperatorCoverageTests` checks that every `MutationOperator.Id` has one, or is in its list of operators with no feature yet, and that the list holds no operator that has one. It also fails on an `@operator:` tag that names no operator, or that isn't on the Feature. |
+| `@undecided` | The scenario states what happens today, which may not be what should happen. Its comment says what the question is. It runs like any other scenario, and its test case's name ends in `[@undecided]`. |
+| `@wip` | The scenario isn't expected to pass yet. Its failure is recorded as a known issue; once it passes, the test fails at the scenario's line, saying to take the tag off. |
+
+Any other tag is a note for the reader, and changes nothing.
+
+## Steps planned for the next features
+
+From the mapping of every operator, the outcomes and the score. Each is listed with the first feature that needs it.
+
+| Phrase | First needed by |
+|---|---|
+| `Given the operators {list}` / `Given every operator except {list}`, with `When mutants are discovered` | `shared/operator_interplay.feature` |
+| `Then {Operator}'s mutated code is:` (the mutants of one operator, from discovery) | `shared/operator_interplay.feature` |
+| `Then the mutated code is exactly:` and a doc string, for layout that collapsing whitespace would hide | `operators/swap_ternary.feature`, `operators/remove_side_effects.feature` |
+| `Then the mutants are reported at:` and a `line` / `column` table | `shared/where_mutants_are_reported.feature` |
+| `Then the mutants have distinct switch ids` | `shared/operator_interplay.feature` |
+| `Given the tests never ran {line}:{column} to {line}:{column}` | `exclusions/coverage.feature` |
+| `Given excludeCalls lists {names}` | `operators/remove_side_effects.feature` |
+| `Then the dropped mutants are:` and a `line` / `reason` table | `exclusions/compiler_directives.feature` |
+| `Given a mutant's test run exits with status {n} and logs:`, `When the run is classified`, `Then the mutant is "{words}"` | `outcomes/classifying_a_test_run.feature` |
+| `Given mutants with these results:`, `When the report is built`, `Then the mutation score is {n}%` | `outcomes/mutation_score.feature` |
+
+## What the vocabulary can't say well
+
+- **`||` in a table.** Gherkin needs `\|\|` in a table cell, so a scenario whose code has `||` uses a doc string, not an Examples table.
+- **Multi-line code in Examples.** An Outline's rows are one line each. Code that needs several lines gets a scenario of its own.
+- **Exact whitespace.** `the mutated code is:` collapses it. Use `the mutated code is exactly:` where the layout is the point.

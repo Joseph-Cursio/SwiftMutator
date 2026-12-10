@@ -101,6 +101,27 @@ let package = Package(
                 "__Snapshots__",
                 "runRegressionTests.sh"
             ]
-        )
+        ),
+        // The living documentation in Specs: a Gherkin parser and runner of its own, with no dependencies, its tests,
+        // and the step definitions that run Specs/Features against muterCore. See Specs/README.md.
+        .target(
+            name: "Gherkin",
+            path: "Specs/Gherkin"
+        ),
+        .testTarget(
+            name: "GherkinTests",
+            dependencies: ["Gherkin"],
+            path: "Specs/GherkinTests"
+        ),
+        .testTarget(
+            name: "muterSpecs",
+            dependencies: [
+                "Gherkin",
+                "muterCore",
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "SwiftParser", package: "swift-syntax"),
+            ],
+            path: "Specs/MutatorSpecs"
+        ),
     ]
 )
