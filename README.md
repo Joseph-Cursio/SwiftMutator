@@ -35,7 +35,7 @@ what SwiftMutator does, as examples that run as tests.
   [Leaving code out](#leaving-code-out), [Choosing the files](#choosing-the-files),
   [Choosing the operators](#choosing-the-operators)
 - Running: [Time limits before the first mutant](Docs/running.md#time-limits-before-the-first-mutant),
-  [When the baseline crashes](Docs/running.md#when-the-baseline-crashes), [Test plans](#test-plans),
+  [When the baseline crashes](Docs/running.md#when-the-baseline-crashes), [Test plans](Docs/running.md#test-plans),
   [Testing one mutant](#testing-one-mutant), [Progress](#progress),
   [Workers and release mode](#workers-and-release-mode),
   [Keeping the Mac awake](#keeping-the-mac-awake), [Stopping a run](#stopping-a-run)
@@ -151,7 +151,7 @@ file stays, made with the permissions your umask gives new files, so anyone who 
 can lock it.
 
 `swift-mutator mutate-without-running` writes a test plan without testing anything, and
-`swift-mutator run-without-mutating` tests it (see [Test plans](#test-plans)). `--mutant` tests one
+`swift-mutator run-without-mutating` tests it (see [Test plans](Docs/running.md#test-plans)). `--mutant` tests one
 mutant on its own (see [Testing one mutant](#testing-one-mutant)).
 
 ### Setting up
@@ -293,54 +293,6 @@ wrong either way: an argument for a check the build doesn't make changes nothing
   `arguments`, or `--skip` in `swift test`'s.
 - **The score.** 100% is rarely reachable: some survivors no test can kill. Label them rather than
   chase them (see [Triaging survivors](#triaging-survivors)).
-
-## Test plans
-
-`swift-mutator mutate-without-running` makes the copy, puts every mutant's switch into it, and
-writes a test plan, `muter-mappings.json`, without testing anything, so you can fix the copy by hand
-first, such as code the rewriting left unable to compile. `swift-mutator run-without-mutating
-muter-mappings.json` then tests it. See [The test plan](Docs/test-plan.md).
-
-- **Choosing the mutants.** Like `run`, `mutate-without-running` takes `--files-to-mutate`,
-  `--exclude`, `--operators`, `--skip-operators`, `--since`, `--changed-lines`, `--sample` and
-  `--seed`, and follows the `operators` and `skipOperators` keys. The plan records the result, and
-  so does the results file of a run that tests it, which then looks at neither key, so its reports
-  say what changed, or give a sample's margin, as a run's do. `--exclude` is the exception: the
-  plan's mutants leave its files out, but neither the plan nor the run that tests it records its
-  entries. A plan chosen by `--since` or `--sample` is in format 3, which an older SwiftMutator
-  refuses rather than test as a whole run's mutants.
-- **Fixing the copy by hand.** The run tests the copy as it is, and says which files with mutants
-  differ from what `mutate-without-running` wrote. Its results file records each file's SHA-256 as
-  tested.
-- **Run it from the project folder,** as `mutate-without-running` was, or name that folder with
-  `--project-folder`: the plan's paths are relative, and it finds its copy and loads
-  `muter.conf.yml` from there. A plan made with `--project-folder` says to test it with the same
-  flag, and names its copy in full. The configuration comes
-  first: a folder without one, and with nothing to work one out from, as the project's `Sources`,
-  stops on the missing file, with exit status 255, before the plan is read. A folder with a
-  configuration, or one worked out, that holds none of the files the plan mutates is refused, with
-  exit status 7.
-- **A changed project.** A file the plan mutates that changed in the project since the plan was made
-  refuses the plan, with exit status 7. Make the plan again, or give `--plan-ignoring <glob>` to test
-  the copy as it is. A change to any other file, such as a test, is only said.
-- **Resuming.** A stopped run of a plan is continued by `run-without-mutating` with the same plan and
-  `--resume`, as its summary's Continue line gives it (see
-  [Resuming a run of the plan](Docs/test-plan.md#resuming-a-run-of-the-plan)).
-- **Shards.** `run-without-mutating muter-mappings.json --shard k/n` tests only the plan's mutants
-  in shard k of n, by the rule `run --shard` splits a discovery's, so every shard tests the same plan
-  and its copy, fixed by hand once. `report` merges their results files as a run's shards' (see
-  [Splitting a run across machines](#splitting-a-run-across-machines)), and refuses shards of
-  different plans: on several machines, copy the plan and its copy, or make the plan on each of
-  the same sources, which gives the same bytes, and make the same fixes.
-- **One mutant.** `run-without-mutating muter-mappings.json --mutant <mutant>` tests only that
-  mutant of the plan, in the plan's copy as it is, and leaves the copy unchanged (see
-  [Testing one mutant](#testing-one-mutant)).
-- **A run leaves the copy alone.** The plan's copy is `<project>_plan.noindex`, and `swift-mutator
-  run` tests in a copy of its own, so it never removes a fix in the plan's. Making the plan again
-  replaces the copy, but refuses, with exit status 7, when a file with mutants in it differs from
-  what the plan recorded, as after a fix by hand; `--discard-fixes` lets it remove the fix (see
-  [Making the plan again](Docs/test-plan.md#making-the-plan-again)). A plan made by an earlier
-  SwiftMutator keeps its `<project>_mutated.noindex` copy, which a later `run` still removes.
 
 ## Testing one mutant
 
@@ -1832,7 +1784,7 @@ swift-mutator run --since origin/main --changed-lines -o report.txt
   can't be given with `--since`, as a baseline file holds a whole run's survivors.
 - **Test plans.** `mutate-without-running --since <ref>` writes a plan of only the mutants
   `--since` and `--changed-lines` choose, and records what they chose, which the run that tests the
-  plan records in its results file (see [Test plans](#test-plans)).
+  plan records in its results file (see [Test plans](Docs/running.md#test-plans)).
 - **Measured** on SwiftProjectLint, with 4 workers
   ([Docs/since-2026-11.md](Docs/since-2026-11.md)): a four-file pull request took 2.7 min by
   whole files and 50 s by changed lines, against 27.3 min for the whole project, with every verdict
@@ -1871,7 +1823,7 @@ swift-mutator run --shard 1/2
   `--skip-operators`, which
   choose the mutants that are split.
 - **Test plans.** `run-without-mutating --shard k/n` splits a test plan's mutants the same way, and
-  `report` merges the shards of one plan (see [Test plans](#test-plans)).
+  `report` merges the shards of one plan (see [Test plans](Docs/running.md#test-plans)).
 - **Resuming.** The results file's header records the shard, and a resume must give the same one;
   the Continue line keeps it. `--reuse` keeps the earlier run's results for this shard's mutants,
   whichever shard, or whole run, that was.
@@ -2011,7 +1963,7 @@ symmetric margin, gave 5.0 points. Every one of the 200 verdicts was the whole r
 - **Test plans.** `mutate-without-running --sample N` writes a plan of only the sample's mutants,
   so the copy holds fewer switches to fix by hand. The plan records the sample, and the run that
   tests it records it in its results file, so its reports give the margin (see
-  [Test plans](#test-plans)).
+  [Test plans](Docs/running.md#test-plans)).
 - **Resuming.** The results file's header records the sample, and a resume must take the same one,
   so it needs `--seed`; the Continue line gives it, chosen or not. `--reuse` keeps the earlier run's results for
   this sample's mutants, whatever sample, or whole run, that was. After a change, new mutants can
@@ -3304,7 +3256,7 @@ as it does `maxNewSurvivors` and `maxScoreDrop`. For `report` they are a usage e
 ### mutate-without-running
 
 Makes the copy and writes a test plan, `muter-mappings.json`, without testing anything (see
-[Test plans](#test-plans)). It takes `run`'s `--files-to-mutate`, `--exclude`, `--exclude-calls`,
+[Test plans](Docs/running.md#test-plans)). It takes `run`'s `--files-to-mutate`, `--exclude`, `--exclude-calls`,
 `--coverage-threshold`, `--operators`, `--skip-operators`, `--since`, `--changed-lines`,
 `--sample`, `--seed`, `-c`, `--project-folder`, `--skip-coverage`, `--skip-update-check`,
 `--verbose`, `--quiet`, `--build-timeout`, `--build-system`, `--workspace`, `--project`, `--scheme`,
@@ -3319,7 +3271,7 @@ and no other of `run`'s flags. As on `run`, `--since` can't be given with `--fil
 ### run-without-mutating
 
 Tests the test plan that `mutate-without-running` wrote, in the copy as it is now (see [Test
-plans](#test-plans)). Run it from the project's folder, or name that folder with `--project-folder`.
+plans](Docs/running.md#test-plans)). Run it from the project's folder, or name that folder with `--project-folder`.
 It takes `run`'s `--shard`, `--mutant`, `-c`, `--project-folder`, `--skip-coverage`, `--skip-update-check`,
 `--verbose`, `--quiet`, `--build-timeout`, `--build-system`, `--keep-log-folders`, `--workers`,
 `--timeout`, `--stop-at-first-failure`, `--workers-share-build`, `--one-worker-simulator` and
@@ -3336,7 +3288,7 @@ with `--shard`, `--resume`, `--reuse` or `--write-baseline`, nor `--shard` with 
 | Flag | Meaning | Default |
 |---|---|---|
 | `<plan>` | The test plan, such as `muter-mappings.json`. Without it, the command exits with 1 | Required |
-| `--plan-ignoring <glob>` | Test the plan although files it mutates that match this changed since it was made. Repeatable ([Test plans](#test-plans)) | None |
+| `--plan-ignoring <glob>` | Test the plan although files it mutates that match this changed since it was made. Repeatable ([Test plans](Docs/running.md#test-plans)) | None |
 
 ### report
 

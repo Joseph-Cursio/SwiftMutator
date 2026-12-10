@@ -50,3 +50,51 @@ name under `Failing tests:`.
 
 To go on, leave that function out: its file with `exclude`, or the function alone with
 `// muter:disable-declaration` above it (see [Leaving code out](../README.md#leaving-code-out)).
+
+## Test plans
+
+`swift-mutator mutate-without-running` makes the copy, puts every mutant's switch into it, and
+writes a test plan, `muter-mappings.json`, without testing anything, so you can fix the copy by hand
+first, such as code the rewriting left unable to compile. `swift-mutator run-without-mutating
+muter-mappings.json` then tests it. See [The test plan](test-plan.md).
+
+- **Choosing the mutants.** Like `run`, `mutate-without-running` takes `--files-to-mutate`,
+  `--exclude`, `--operators`, `--skip-operators`, `--since`, `--changed-lines`, `--sample` and
+  `--seed`, and follows the `operators` and `skipOperators` keys. The plan records the result, and
+  so does the results file of a run that tests it, which then looks at neither key, so its reports
+  say what changed, or give a sample's margin, as a run's do. `--exclude` is the exception: the
+  plan's mutants leave its files out, but neither the plan nor the run that tests it records its
+  entries. A plan chosen by `--since` or `--sample` is in format 3, which an older SwiftMutator
+  refuses rather than test as a whole run's mutants.
+- **Fixing the copy by hand.** The run tests the copy as it is, and says which files with mutants
+  differ from what `mutate-without-running` wrote. Its results file records each file's SHA-256 as
+  tested.
+- **Run it from the project folder,** as `mutate-without-running` was, or name that folder with
+  `--project-folder`: the plan's paths are relative, and it finds its copy and loads
+  `muter.conf.yml` from there. A plan made with `--project-folder` says to test it with the same
+  flag, and names its copy in full. The configuration comes
+  first: a folder without one, and with nothing to work one out from, as the project's `Sources`,
+  stops on the missing file, with exit status 255, before the plan is read. A folder with a
+  configuration, or one worked out, that holds none of the files the plan mutates is refused, with
+  exit status 7.
+- **A changed project.** A file the plan mutates that changed in the project since the plan was made
+  refuses the plan, with exit status 7. Make the plan again, or give `--plan-ignoring <glob>` to test
+  the copy as it is. A change to any other file, such as a test, is only said.
+- **Resuming.** A stopped run of a plan is continued by `run-without-mutating` with the same plan and
+  `--resume`, as its summary's Continue line gives it (see
+  [Resuming a run of the plan](test-plan.md#resuming-a-run-of-the-plan)).
+- **Shards.** `run-without-mutating muter-mappings.json --shard k/n` tests only the plan's mutants
+  in shard k of n, by the rule `run --shard` splits a discovery's, so every shard tests the same plan
+  and its copy, fixed by hand once. `report` merges their results files as a run's shards' (see
+  [Splitting a run across machines](../README.md#splitting-a-run-across-machines)), and refuses shards of
+  different plans: on several machines, copy the plan and its copy, or make the plan on each of
+  the same sources, which gives the same bytes, and make the same fixes.
+- **One mutant.** `run-without-mutating muter-mappings.json --mutant <mutant>` tests only that
+  mutant of the plan, in the plan's copy as it is, and leaves the copy unchanged (see
+  [Testing one mutant](../README.md#testing-one-mutant)).
+- **A run leaves the copy alone.** The plan's copy is `<project>_plan.noindex`, and `swift-mutator
+  run` tests in a copy of its own, so it never removes a fix in the plan's. Making the plan again
+  replaces the copy, but refuses, with exit status 7, when a file with mutants in it differs from
+  what the plan recorded, as after a fix by hand; `--discard-fixes` lets it remove the fix (see
+  [Making the plan again](test-plan.md#making-the-plan-again)). A plan made by an earlier
+  SwiftMutator keeps its `<project>_mutated.noindex` copy, which a later `run` still removes.
