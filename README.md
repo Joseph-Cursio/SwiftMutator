@@ -17,7 +17,8 @@ that times out with no failure or crash in its log isn't caught, as
 
 [Docs/mutation_operators.md](Docs/mutation_operators.md) describes each operator, and
 [Docs/mutation_score_vs_test_code_coverage.md](Docs/mutation_score_vs_test_code_coverage.md) how
-the score differs from code coverage.
+the score differs from code coverage. [Behavior](#behavior) points to the specs that show exactly
+what SwiftMutator does, as examples that run as tests.
 
 ## Contents
 
@@ -45,7 +46,7 @@ the score differs from code coverage.
   [Testing a sample of the mutants](#testing-a-sample-of-the-mutants),
   [Resuming a run](#resuming-a-run), [Reusing an earlier run](#reusing-an-earlier-run)
 - Reference: [Configuration](#configuration), [Running in CI](#running-in-ci),
-  [Commands and flags](#commands-and-flags), [Development](#development)
+  [Commands and flags](#commands-and-flags), [Behavior](#behavior), [Development](#development)
 
 ## Also look at swift-mutation-testing
 
@@ -4386,10 +4387,30 @@ use package plugins or macros, the arguments skip Xcode's check that you trust t
 | `--force` | Replace a `muter.conf.yml` that is already there | Off: `init` leaves it as it is, says so, and exits with 1 |
 | `--project-folder <path>` | Write it in this folder, for the project there; a path that isn't a folder is a usage error | The current folder |
 
+## Behavior
+
+[Specs/Features](Specs/Features) says exactly what SwiftMutator does, as Gherkin scenarios: each
+gives some Swift code and the mutants SwiftMutator makes of it. They run as tests, locally and in
+CI, so they can't drift from the code the way prose can. Where
+[Docs/mutation_operators.md](Docs/mutation_operators.md) says why an operator exists, a feature
+shows what it does, edge cases included.
+
+So far:
+
+- [RelationalBoundary](Specs/Features/operators/relational_boundary.feature): which comparisons it
+  moves and which it leaves alone, how it sits beside RelationalOperatorReplacement, what a report
+  shows, and how `muter:` comments leave a comparison out.
+
+The other operators, the ways code is left out, and how a run counts its results are to come.
+[Specs/README.md](Specs/README.md) says how to read a feature and run the specs, and
+[Specs/STEPS.md](Specs/STEPS.md) what each step means.
+
 ## Development
 
-`make test` runs the unit tests (the `muterTests` target). CI runs them on every pull request
-and every push to `main`, on two Xcode versions (see [ci.yml](.github/workflows/ci.yml)).
+`make test` runs the unit tests (the `muterTests` target), and
+`swift test --filter '^(GherkinTests|muterSpecs)\.'` runs the [specs](#behavior) and their
+runner's own tests. CI runs both on every pull request and every push to `main`, on two Xcode
+versions and on Linux (see [ci.yml](.github/workflows/ci.yml)).
 [CONTRIBUTING.md](CONTRIBUTING.md) covers the toolchain you need, the acceptance and regression
 tests, which CI doesn't run, and pull requests. [Docs/Architecture.md](Docs/Architecture.md) says
 how the code is laid out: the steps of a run, how a mutant is switched on, and the results file.
