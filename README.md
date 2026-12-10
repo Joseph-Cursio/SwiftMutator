@@ -38,7 +38,7 @@ what SwiftMutator does, as examples that run as tests.
   [When the baseline crashes](Docs/running.md#when-the-baseline-crashes), [Test plans](Docs/running.md#test-plans),
   [Testing one mutant](Docs/running.md#testing-one-mutant), [Progress](Docs/running.md#progress),
   [Workers and release mode](Docs/configuration.md#workers-and-release-mode),
-  [Keeping the Mac awake](#keeping-the-mac-awake), [Stopping a run](#stopping-a-run)
+  [Keeping the Mac awake](Docs/running.md#keeping-the-mac-awake), [Stopping a run](#stopping-a-run)
 - Results: [Reports](Docs/reports.md), [Triaging survivors](Docs/reports.md#triaging-survivors),
   [summary.json](Docs/reports.md#summaryjson), [Results file](Docs/results-and-logs.md#results-file)
 - Less than a whole run: [Mutating only what a branch changed](Docs/partial-runs.md#mutating-only-what-a-branch-changed),
@@ -293,18 +293,6 @@ wrong either way: an argument for a check the build doesn't make changes nothing
   `arguments`, or `--skip` in `swift test`'s.
 - **The score.** 100% is rarely reachable: some survivors no test can kill. Label them rather than
   chase them (see [Triaging survivors](Docs/reports.md#triaging-survivors)).
-
-## Keeping the Mac awake
-
-A whole-project run can take hours. On macOS, `run`, `run-without-mutating` and
-`mutate-without-running`, resumed runs included, keep the Mac from going to sleep while it is idle,
-on battery too, so `caffeinate` isn't needed. `pmset -g assertions` lists this as a
-`PreventUserIdleSystemSleep` assertion named "SwiftMutator is running mutation tests". It ends with
-the run, however the run ends, and for as long as Ctrl-Z has
-[suspended](#stopping-a-run) the run, as nothing is running then.
-
-The display can still sleep. Closing the lid still sleeps the Mac, and the run then makes no
-progress until the Mac wakes. Linux is left as it is.
 
 ## Stopping a run
 
@@ -927,7 +915,7 @@ jobs:
   runner's processors, at most 4, and a run that tests several at once says how many.
   `--workers` sets another count (see [Workers and release mode](Docs/configuration.md#workers-and-release-mode)).
 - **Sleep.** The run keeps a Mac from sleeping by itself (see
-  [Keeping the Mac awake](#keeping-the-mac-awake)), which a self-hosted Mac may need.
+  [Keeping the Mac awake](Docs/running.md#keeping-the-mac-awake)), which a self-hosted Mac may need.
 
 ### Long runs in CI
 
