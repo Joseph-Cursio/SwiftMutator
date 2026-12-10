@@ -11,6 +11,14 @@ Confirmed by running, for RelationalBoundary:
 - A `// muter:disable` between a comparison's left operand and its operator was ignored, and so was a `// muter:enable` there. Fixed on 2026-12-10 (open question 1). **(run)**
 - A comment beside the operator is part of the change's text, as `changed < /* edge */ to <=`. **(run)**
 
+Confirmed by running, for RelationalOperatorReplacement, and now pinned in Specs/Features/operators/relational_operator_replacement.feature:
+
+- Every comparison that gets no constant has its operator swapped, `==` and `!=` included (item 7): a statement of its own, a function's one statement when it writes no return type, a closure's only `$0`, a sequence with an unknown operator, a `try` over more than the comparison (`&&` or a ternary), and `try?`. **(run)**
+- `!=`'s two mutants come out `true` first, then `false`, as each is placed (item 6). **(run)**
+- A loop's condition loses the constant that would keep it going through `||` and `!`, and keeps both beside `&&` or after a comma. **(run)**
+- A `muter:disable-next-line` that leaves out only the line where a comparison ends leaves out its swap on the line before too. When the comparison is a whole condition, NegateConditional's negation comes back. **(run)**
+- Corrected on 2026-12-10, found while checking the feature: Docs/mutation_operators.md said only a loop's condition changes the mutant counts, left `unsafe` out beside `try` and `await`, and didn't say that a directive brings NegateConditional back. ROROperator.swift said the constant is what an ordering comparison gives when its operands are "apart"; it is what it gives when they are equal. Comparison.swift's list of comparisons with no constant left out `try` and `try?`.
+
 ## Where the docs and the code disagree
 
 **Operators**

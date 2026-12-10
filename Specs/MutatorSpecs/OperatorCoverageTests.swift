@@ -7,7 +7,6 @@ struct OperatorCoverageTests {
     /// The operators no feature documents yet. A new feature takes its operator off, and the test fails until it does,
     /// so the list can't go stale.
     static let operatorsWithoutAFeature: Set<MutationOperator.Id> = [
-        .ror,
         .removeSideEffects,
         .logicalOperator,
         .swapTernary,

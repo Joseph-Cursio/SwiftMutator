@@ -30,7 +30,8 @@ struct Comparison {
     let last: TokenSyntax
 
     /// The comparison whose operator is `node`, or nil when it gets no constant: the standard table can't fold its
-    /// sequence, or its value is thrown away, or it holds the only use of a closure's highest `$` argument.
+    /// sequence, or a `try`, `await` or `unsafe` in front covers more than it, or it is under a `try?`, or its value is
+    /// thrown away, or it holds the only use of a closure's highest `$` argument.
     init?(withOperator node: BinaryOperatorExprSyntax) {
         guard let parentSequence = node.parent?.parent?.as(SequenceExprSyntax.self),
               let foldedSequence = try? OperatorTable.standardOperators.foldSingle(parentSequence),
