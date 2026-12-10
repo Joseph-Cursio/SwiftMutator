@@ -92,7 +92,8 @@ files are links to your project's files, so a test that rewrites one in place, s
 changes your project, and a test that runs `git` can fail. On a package, its workers share that
 sandbox, so tests that write files there at fixed paths can give false kills, and its workers share
 the temporary directory, where each of SwiftMutator's has its own. On macOS, SwiftMutator gives each
-worker's directly run Swift Testing tests their own `UserDefaults` (see Test bundles run directly);
+worker's directly run Swift Testing tests their own `UserDefaults` (see Test bundles run directly,
+in [Why a fork of Muter](Docs/why-a-fork.md));
 swift-mutation-testing's workers share them ([#92](https://github.com/Joseph-Cursio/SwiftMutator/issues/92)).
 
 swift-mutation-testing needs macOS 15 or later, and installs with Homebrew.
