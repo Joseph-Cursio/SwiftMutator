@@ -114,7 +114,7 @@ key's list. Three kinds differ:
 - `--workspace`, `--project`, `--scheme` and `--destination` also take the place of the same options
   in `arguments` (see [xcodebuild's arguments](#xcodebuilds-arguments)).
 
-A command takes the flag of each key its run reads (see [Commands and flags](../README.md#commands-and-flags)):
+A command takes the flag of each key its run reads (see [Commands and flags](commands.md)):
 `run` takes them all. `mutate-without-running` takes those that choose the mutants, `--exclude`,
 `--exclude-calls`, `--coverage-threshold`, `--operators` and `--skip-operators`, and
 `--keep-swiftlint-phases`, as it makes the copy. `run-without-mutating` takes those that test the
