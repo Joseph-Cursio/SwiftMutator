@@ -193,7 +193,7 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   with mutants that can't be read. Under xcodebuild, a mutant whose `muter.xctestrun`, or its
   worker's `muter-worker<n>.xctestrun`, can't be written stops mutation testing, since the file
   left by the run before would switch that mutant on. These prove a switch is there, not that a
-  run switched it on: [whether a mutant's code ran](../README.md#whether-a-mutants-code-ran) does that.
+  run switched it on: [whether a mutant's code ran](running.md#whether-a-mutants-code-ran) does that.
 - **xcodebuild mutant runs leave no derived data behind:** each mutant's `xcodebuild
   test-without-building` keeps its derived data in `<project>_mutated.DerivedData.noindex`, beside
   the copy, emptied before each run and removed when the run ends, and each other worker's in

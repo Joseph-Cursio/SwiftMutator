@@ -158,3 +158,91 @@ To run its tests with it on:
   `--sample`, `--resume` or `--reuse`. A run of one mutant prints no Continue line: the same command
   tests it again. Its reports, the one `-o` saves and those `report` makes of its results file,
   say its score isn't the project's, and the JSON report gives the mutant as `mutant`.
+
+## Progress
+
+In a terminal, a progress bar counts the mutants tested and estimates the time left from the time
+per mutant so far. Elsewhere, as with `> run.log` or `| tee run.log`, the bar's redraws would fill
+the log with cursor movements. So SwiftMutator prints a line once the baseline passes and one as
+each mutant finishes instead, and flushes each line as it prints it:
+
+```
+[13:13:25] 1103 of 2497 (44%) | 838 killed, 262 survived, 3 timed out | 47 min left | survived at Sources/Lint/Rules.swift:42:17 (changed < to !=)
+```
+
+Each line names the mutant by its file's path relative to the project, as the reports do, so two
+files of the same name in different modules differ. So does the line printed each minute that no
+mutant finishes, which names the mutants still running. The runs before the mutants' get the same
+line once they have run for a minute, and each minute after, as `still testing | the coverage run
+for 75 s`, there and on a terminal, before the bar starts: the coverage run, xcodebuild's build for
+testing, the baseline, each worker clone's baseline or each xcodebuild worker's run with no mutant
+on, named by its worker as its log is (`worker 1's baseline run`), the direct test run and the
+timed test run. Without `buildTimeout`, nothing else would show that one hangs.
+
+So `tail -f run.log` follows the run, and `grep 'survived at' run.log` lists the survivors so far,
+and `grep 'not covered at' run.log` the mutants [no test reached](#whether-a-mutants-code-ran).
+A resumed run's lines count only the mutants it tests, so they leave out the results it kept;
+`swift-mutator report` gives them all. Standard output counts as a terminal where colour can show:
+it's a tty, and `TERM` is set and isn't `dumb`. `NO_COLOR` turns off the colour, not the bar.
+
+The Swift files a run finds, then how many mutants are in each file that has any, are listed only
+with `--verbose`.
+
+`--quiet` leaves out SwiftMutator's own progress: the banner, the update check's lines, each step's
+line, the progress bar or lines, and the ℹ️ notices. The update check itself still runs;
+`--skip-update-check` skips it. Warnings and errors still print, and so do the ⚙️ line that names
+the test command a run without a configuration file uses, the seed it chose for a sample, the test
+plan's lines, the 📝 line that says where a stopped run's record is, and the summary at the end,
+with the report and the checks' verdicts. Off a terminal, the line that names the mutants under
+way still prints once no mutant has finished for a minute, and each minute after, so a log still
+shows a hung run, and so does the one for the runs before the mutants'. A run whose mutants keep finishing prints nothing between the baseline and the
+summary, so leave `--quiet` off on a CI service that stops a job after some minutes without
+output. Like `--verbose`, it has no configuration key, and the two can't be given together.
+
+### Whether a mutant's code ran
+
+Each mutant's run records whether its code ran, as `activated` on its line in the
+[results file](results-file.md#mutant). The generated code creates a marker file the first time
+the mutant's block runs in a test process, and a second file the first time the process reads any
+mutant's switch, which shows it could have made the first. They sit in
+`<project>_mutated.Activation.noindex`, beside the project.
+
+- **A survivor whose code never ran is _not covered_.** No test reached it, so nothing could have
+  killed it. The reports list these apart from survivors, and the progress lines and counts say
+  "not covered". The score counts them as it counts survivors, so they weigh against it, and a
+  survivor turning into one changes neither the score nor `--fail-under`. That is by design: a
+  mutant no test reaches is as much a gap in the tests as one they reach and miss, so leaving it out
+  would raise the score for untested code. And since [not every run can show](#whether-a-mutants-code-ran)
+  whether a mutant's code ran, a score without them would differ between two runs of the same tests.
+  Its line in the results file still says `passed`, with `activated: false`. A label in the triage
+  file stays on it.
+- **A kill whose code never ran is tested again, by itself.** A flaky test or a crash at launch may
+  have failed it, and what this run shows stands in its place: a kill if its code runs and its tests
+  fail, a survivor if its code runs and they pass, not covered if neither. So a kill can turn out not
+  to be one, which lowers the score, and `--fail-under` with it, by correcting it. One that fails
+  again without running its code stays a kill, and the run ends with a warning, its log kept. Its
+  tests fail whatever the mutant, so there's no other verdict to give it.
+- **A timeout whose code never ran** is tested again the same way, on one worker. With more, every
+  timeout is [tested again](../README.md#timeouts-are-run-again) already.
+- **Not every run can show this.** In a session none of whose runs shows either file, every verdict
+  stands as it would have, with no `activated`, nothing is tested again, and the session says so. A
+  sandboxed test host can't write beside the project, as a run under the App Sandbox showed, and a test
+  on a device can't reach it, though a test host on a simulator can. A run of a test plan made by an older SwiftMutator has no markers
+  either. A scheme that mixes the two has one limit: if its unhosted tests can write and a mutant
+  runs only in a sandboxed host, that mutant reads as not having run.
+- **A run that switches on no mutant stops.** After five mutants' `swift test` runs show nothing,
+  though coverage says the tests reach them, SwiftMutator stops rather than report every mutant as
+  a survivor: a wrapper script is probably dropping `SWIFTMUTATOR_ACTIVE_MUTANT_FILE`. Without
+  coverage, under xcodebuild, or for a test plan, it only warns, as any of those can be healthy.
+  `--resume` tests that session's mutants again.
+
+A marker says the block around the mutant was entered, not that the mutated expression ran: an early
+`return` above it can leave a mutant unrun with its marker made. So "not covered" is the strong
+signal, and with coverage on it should be rare, as the coverage run has already left out the code
+no test reaches. On SwiftCloneDetector it found none with coverage on, and 8 of the 15 mutants
+coverage leaves out with `--skip-coverage`. The other 7 are in blocks the tests enter.
+
+`run --mutant` reports what its one run shows and tests nothing again.
+
+"Not covered" counts only mutants that were made and tested. With coverage on, a mutant in code no
+test ran is never made, so no report or count has it: see [Reports](../README.md#reports).

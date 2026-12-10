@@ -359,7 +359,7 @@ which the flag takes the place of; `report` takes the flag alone. A kill is doub
   reused one, or one whose rerun timed out or failed to build (see
   [Kills tested again alone](../README.md#kills-tested-again-alone)); or
 - **its code never ran**, though its tests failed or it crashed: a flaky test or a crash at launch
-  may be to blame (see [Whether a mutant's code ran](../README.md#whether-a-mutants-code-ran)).
+  may be to blame (see [Whether a mutant's code ran](running.md#whether-a-mutants-code-ran)).
 
 A kill that is both counts once. The verdict comes last, with each doubtful kill, up to 20:
 

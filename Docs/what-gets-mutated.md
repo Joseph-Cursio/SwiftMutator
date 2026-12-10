@@ -19,7 +19,7 @@ a closure called on the spot, as a macro can't be a branch's value by itself.
 Coverage says less about this code. Swift's coverage has a region for an instance property's initial value, and for the
 right-hand side of `&&`, `||` or `??` anywhere, but none for the rest of a global's or a `static` property's value, or
 of a default argument. So it can't show that a test never reached those, and their mutants are tested either way. One
-no test reaches is [not covered](../README.md#whether-a-mutants-code-ran), and counts against the score, so `// muter:disable` or `exclude` can leave out a default that
+no test reaches is [not covered](running.md#whether-a-mutants-code-ran), and counts against the score, so `// muter:disable` or `exclude` can leave out a default that
 is there for callers your tests aren't. Two more things follow:
 
 - A file with nothing but such values is named by no coverage data. SwiftMutator keeps it when a file the data does name
