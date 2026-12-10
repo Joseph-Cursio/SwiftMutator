@@ -22,11 +22,12 @@ what SwiftMutator does, as examples that run as tests.
 
 ## Contents
 
-This page covers what SwiftMutator is, and how to install it and start. The rest of the guide is in
-[Docs](Docs), a page for each part:
+This page covers what SwiftMutator is, how to install it and start, and the checks a CI job can
+use. The rest of the guide is in [Docs](Docs), a page for each part:
 
 - Getting started, on this page: [Install](#install), [Build and run](#build-and-run),
-  [Setting up](#setting-up), [Before a long run](#before-a-long-run)
+  [Setting up](#setting-up), [Before a long run](#before-a-long-run),
+  [Checks for CI](#checks-for-ci)
 - [Exit status and CI checks](Docs/ci-checks.md): [Exit status](Docs/ci-checks.md#exit-status),
   [Failing on a low score](Docs/ci-checks.md#failing-on-a-low-score),
   [Failing on new survivors](Docs/ci-checks.md#failing-on-new-survivors),
@@ -306,6 +307,30 @@ wrong either way: an argument for a check the build doesn't make changes nothing
   `arguments`, or `--skip` in `swift test`'s.
 - **The score.** 100% is rarely reachable: some survivors no test can kill. Label them rather than
   chase them (see [Triaging survivors](Docs/reports.md#triaging-survivors)).
+
+## Checks for CI
+
+A CI job can fail on mutation testing without parsing a report: `run`, `run-without-mutating` and
+`report` exit with status 2 when a check fails. There are four, and a run can use any of them:
+
+- **A low score.** `--fail-under 80`, or `failUnder` in `muter.conf.yml`, fails a run whose
+  headline score is below 80%. See [Failing on a low score](Docs/ci-checks.md#failing-on-a-low-score).
+- **New survivors.** `--write-baseline muter.baseline.yml`, on the main branch, saves a whole run's
+  survivors, and `--baseline muter.baseline.yml`, on a pull request, fails the run when more of its
+  survivors are new than `--max-new-survivors` allows, 0 by default. See
+  [Failing on new survivors](Docs/ci-checks.md#failing-on-new-survivors).
+- **A score drop.** `--max-score-drop <points>`, with `--baseline`, fails a run whose score fell
+  more than that many points below the baseline file's. See
+  [Failing on a score drop](Docs/ci-checks.md#failing-on-a-score-drop).
+- **Doubtful kills.** `--max-doubtful-kills <count>` fails a run that counts more kills than that
+  which its own evidence doesn't back: kills only suspect tests made, or whose code never
+  ran. See [Failing on doubtful kills](Docs/ci-checks.md#failing-on-doubtful-kills).
+
+The other statuses say what stopped a run, such as 3 when the tests fail with no mutant on:
+[Exit status](Docs/ci-checks.md#exit-status) lists them all. [Running in CI](Docs/running-in-ci.md)
+has a GitHub Actions workflow that mutates only what a pull request changed and fails on survivors
+it adds, and on the main branch checks the score and writes the baseline file that pull requests
+compare with.
 
 ## Behavior
 
