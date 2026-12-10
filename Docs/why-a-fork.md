@@ -90,10 +90,10 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   switched around the macro, not inside it, where the macro would expand the switch along with the
   mutant and fail to build. A body whose value is the macro returns it from each branch. A macro at a
   file's or a type's top level, such as `#Preview`, has nothing around it that can hold a switch, so
-  its mutants are left out, and [said to be](../README.md#mutants-outside-function-bodies).
+  its mutants are left out, and [said to be](what-gets-mutated.md#mutants-outside-function-bodies).
 - **Mutants outside function bodies:** a stored property's initial value, a global, a default argument
   and a `main.swift`'s statements are mutated too, each switched by itself
-  (see [Mutants outside function bodies](../README.md#mutants-outside-function-bodies)).
+  (see [Mutants outside function bodies](what-gets-mutated.md#mutants-outside-function-bodies)).
 - **Parallel workers:** a SwiftPM project tests several mutants at once by default, each in its own
   APFS clone of the mutated project (see [Workers and release mode](../README.md#workers-and-release-mode)).
   `mutationTestWorkers: N` or `--workers N` chooses how many. Each clone is built once before

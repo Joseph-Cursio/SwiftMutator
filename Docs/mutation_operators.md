@@ -368,7 +368,7 @@ The purpose of this operator is to highlight whether your tests see a value both
 A value is:
 
 * **What a body returns:** the value of a `return`, or the one expression of a body that returns it, in a function, a getter of a computed property, a `get` accessor, a subscript, or a closure whose signature writes its return type, as in `{ (item) -> Bool in item.isReady }`.
-* **The initial value of a `let` or `var` of one name,** in a function, or as a stored property, a `static` or a global. A stored property's, a `static`'s and a global's value are switched in the value itself, as other operators' mutants there are (see [Mutants outside function bodies](../README.md#mutants-outside-function-bodies)).
+* **The initial value of a `let` or `var` of one name,** in a function, or as a stored property, a `static` or a global. A stored property's, a `static`'s and a global's value are switched in the value itself, as other operators' mutants there are (see [Mutants outside function bodies](what-gets-mutated.md#mutants-outside-function-bodies)).
 
 A syntax tree has no types, so a value counts when the code shows it is a Bool:
 
