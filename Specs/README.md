@@ -7,8 +7,7 @@ What SwiftMutator does, written as Gherkin scenarios that run as tests, so the d
 ## Running them
 
 ```
-swift test --filter muterSpecs                          # the scenarios
-swift test --filter '^(GherkinTests|muterSpecs)\.'      # and the runner's own tests, as CI runs them
+swift test --filter '^muterSpecs\.'      # the scenarios, and the tests of their steps, as CI runs them
 ```
 
 Each scenario's test case is named by its file, line and name, such as `relational_boundary.feature:30 < becomes <=`; an outline's line is its example row's. A failure says which step failed and why, with the feature's rows beside the actual ones, and points at the step's line in the `.feature` file, so Xcode opens the feature there. A step no definition matches fails too, with the definition to write, and so does a scenario with no steps.
@@ -21,14 +20,12 @@ Specs/
   STEPS.md           the step vocabulary: every phrase a feature may use, and what it does
   Features/
     operators/       one feature per mutation operator
-  Gherkin/           the Gherkin target: parser, pickle compiler, step matching and runner, with no dependencies
-  GherkinTests/      its tests
   MutatorSpecs/      the muterSpecs target: the step definitions, their own tests, and the tests that run every feature
 ```
 
 Planned, from a mapping of the whole tool: `shared/` (how operators split the work, and where a report places each mutant), `exclusions/` (`muter:` comments, `#if`, coverage, file excludes, choosing operators), `schemata/`, `outcomes/` (how a test run is classified, and how the score is counted) and `checks/` (`--fail-under`, `--max-score-drop`, `--max-doubtful-kills`).
 
-The runner is our own, not Cucumber's, so the specs add no dependency and run in Swift Testing wherever the unit tests do. The features need little of Gherkin, so it reads English keywords only, and its step phrases are a subset of Cucumber Expressions (STEPS.md says which). It is stricter than Cucumber wherever a slip would let a scenario pass having checked nothing: a scenario with no steps fails, an outline needs at least one example row, and a line under a Scenario, Background or Examples that looks like a step or keyword written wrongly (`then` in lower case, `Scenario` without its colon) is a parse error, not description.
+The parser and runner are [SwiftGherkin](https://github.com/Joseph-Cursio/SwiftGherkin)'s, not Cucumber's: a package with no dependencies of its own, which only the muterSpecs target uses, so the specs run in Swift Testing wherever the unit tests do. The features need little of Gherkin, so it reads English keywords only, and its step phrases are a subset of Cucumber Expressions (STEPS.md says which). It is stricter than Cucumber wherever a slip would let a scenario pass having checked nothing: a scenario with no steps fails, an outline needs at least one example row, and a line under a Scenario, Background or Examples that looks like a step or keyword written wrongly (`then` in lower case, `Scenario` without its colon) is a parse error, not description.
 
 ## Reading a feature
 
