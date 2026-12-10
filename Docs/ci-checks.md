@@ -96,7 +96,7 @@ for the key a configuration error, 255.
 - **What isn't checked.** A run of one mutant (`--mutant`), whose score isn't the project's, and a
   shard of a `--shard` split, whose score isn't the whole run's, say so in their last line and exit
   with 0; check the merged report with `report --fail-under` instead (see
-  [Splitting a run across machines](../README.md#splitting-a-run-across-machines)). A run that a signal or an
+  [Splitting a run across machines](partial-runs.md#splitting-a-run-across-machines)). A run that a signal or an
   error stopped exits for that, and says nothing of the threshold. A `--sample` and a `--since`
   run are checked, on the score they report.
 - **`report --fail-under`** checks the results file's score, or the merged score of shards' files,

@@ -243,7 +243,7 @@ swift-mutator run-without-mutating muter-mappings.json --reuse '/…/results.jso
 swift-mutator run-without-mutating muter-mappings.json --shard 1/2
 ```
 
-- A mutant's shard follows from where it is, by the rule `run --shard` splits a discovery's (see [Splitting a run across machines](../README.md#splitting-a-run-across-machines)). The plan and its copy hold every mutant, so the copy is fixed by hand once, and each shard builds all of its switches but tests only its own mutants.
+- A mutant's shard follows from where it is, by the rule `run --shard` splits a discovery's (see [Splitting a run across machines](partial-runs.md#splitting-a-run-across-machines)). The plan and its copy hold every mutant, so the copy is fixed by hand once, and each shard builds all of its switches but tests only its own mutants.
 - Every shard must test the same plan: `report` merges the shards' results files only when their headers' `testPlan` has the same SHA-256, and their copies' files are the same, as for a run's shards (`--merge-ignoring` lets a file through). On several machines, copy the plan with its copy, or make the plan on each machine of the same sources, which gives the same bytes, and make the same fixes in each copy.
 - A plan made with `--sample` is split as a run's sample is: the shards split the sample.
 - The plan's mutants of code no test ran are recorded by the shard that a run's shard would record them in, so merged shards record each once.

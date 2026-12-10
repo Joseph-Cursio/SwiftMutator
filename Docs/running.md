@@ -86,7 +86,7 @@ muter-mappings.json` then tests it. See [The test plan](test-plan.md).
 - **Shards.** `run-without-mutating muter-mappings.json --shard k/n` tests only the plan's mutants
   in shard k of n, by the rule `run --shard` splits a discovery's, so every shard tests the same plan
   and its copy, fixed by hand once. `report` merges their results files as a run's shards' (see
-  [Splitting a run across machines](../README.md#splitting-a-run-across-machines)), and refuses shards of
+  [Splitting a run across machines](partial-runs.md#splitting-a-run-across-machines)), and refuses shards of
   different plans: on several machines, copy the plan and its copy, or make the plan on each of
   the same sources, which gives the same bytes, and make the same fixes.
 - **One mutant.** `run-without-mutating muter-mappings.json --mutant <mutant>` tests only that

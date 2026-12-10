@@ -42,7 +42,7 @@ what SwiftMutator does, as examples that run as tests.
 - Results: [Reports](Docs/reports.md), [Triaging survivors](Docs/reports.md#triaging-survivors),
   [summary.json](Docs/reports.md#summaryjson), [Results file](#results-file)
 - Less than a whole run: [Mutating only what a branch changed](Docs/partial-runs.md#mutating-only-what-a-branch-changed),
-  [Splitting a run across machines](#splitting-a-run-across-machines),
+  [Splitting a run across machines](Docs/partial-runs.md#splitting-a-run-across-machines),
   [Testing a sample of the mutants](#testing-a-sample-of-the-mutants),
   [Resuming a run](#resuming-a-run), [Reusing an earlier run](#reusing-an-earlier-run)
 - Reference: [Configuration](Docs/configuration.md), [Running in CI](#running-in-ci),
@@ -293,136 +293,6 @@ wrong either way: an argument for a check the build doesn't make changes nothing
   `arguments`, or `--skip` in `swift test`'s.
 - **The score.** 100% is rarely reachable: some survivors no test can kill. Label them rather than
   chase them (see [Triaging survivors](Docs/reports.md#triaging-survivors)).
-
-## Splitting a run across machines
-
-`run --shard k/n` tests only the kth of n shards of the mutants, so n runs, on as many machines,
-test each mutant once between them
-([#74](https://github.com/Joseph-Cursio/SwiftMutator/issues/74)). Every run still copies the
-project, gathers coverage and runs the baseline, so two machines take a little more than half as
-long as one.
-
-```
-swift-mutator run --shard 1/2
-✅ In total, SwiftMutator discovered 2463 mutants, and shard 1 of 2 holds 1228 of them, in 287 files
-```
-
-- **Which mutants a shard holds** follows from where each one is, by a hash of its path, operator,
-  line and column. No plan is passed between the machines: each discovers the mutants itself, and
-  keeps its own. Every machine needs the same project, configuration, SwiftMutator build and
-  toolchain: commit the configuration rather than running `init` on each machine, which writes the
-  test command's full path, and build SwiftMutator once and share the binary, as every build has a
-  SHA-256 of its own. The destination is part of the configuration, compared through `arguments`:
-  give every shard, and the run that writes a committed baseline file, the same one, as one
-  `--destination` for all of them, or `report` refuses the merge and `--baseline` the comparison.
-- **Shards are about even** in mutants, not in time: survivors take longest, and they fall where
-  they fall.
-- **A shard with no mutant isn't a failure.** With fewer mutants than shards, as for a small
-  `--since` change, a shard can hold none. SwiftMutator then says so, writes no report or results
-  file, and exits with 0. In CI, upload its results file with `if-no-files-found: ignore`.
-- **`--shard 1/1`** is the whole run, so a matrix of one entry needs no special case.
-- **One shard at a time on one machine.** Every shard of a project uses the same mutated copy,
-  `<project>_mutated.noindex`, so a second one started while the first runs is refused.
-- **It combines** with `--since`, `--changed-lines`, `--files-to-mutate`, `--operators` and
-  `--skip-operators`, which
-  choose the mutants that are split.
-- **Test plans.** `run-without-mutating --shard k/n` splits a test plan's mutants the same way, and
-  `report` merges the shards of one plan (see [Test plans](Docs/running.md#test-plans)).
-- **Resuming.** The results file's header records the shard, and a resume must give the same one;
-  the Continue line keeps it. `--reuse` keeps the earlier run's results for this shard's mutants,
-  whichever shard, or whole run, that was.
-- **The reports say so.** The plain and HTML reports say which shard was tested, of how many
-  mutants in all, and the JSON report gives it as `shards`.
-- **At most 1000 shards.** Each header counts every shard's mutants, so it stays short.
-- **`report` merges the shards.** Give it every shard's results file, or log folder, and it makes
-  the whole run's report, in any format:
-
-  ```
-  swift-mutator report shard-1/results.jsonl shard-2/results.jsonl -f html -o report.html
-  Report of 2463 of 2463 mutants, merged from the results files of 2 of 2 shards.
-  Shard 1 of 2, 1228 of its 1228 mutants, from shard-1/results.jsonl: the run finished.
-  Shard 2 of 2, 1235 of its 1235 mutants, from shard-2/results.jsonl: the run finished.
-  ```
-
-  - **What it refuses.** It checks each shard against shard 1, or the lowest one given, as a
-    resume checks a run: the configuration, the operators, `--files-to-mutate`, `--skip-coverage`
-    and `--since`, the SwiftMutator build and the toolchain, and the project's files. It refuses
-    files that aren't shards, shards of different splits, a shard given twice, a header whose
-    counts don't hold together, and a mutant with a result in two files. `--force-merge` lets a
-    different build or toolchain through, and `--merge-ignoring <glob>` project files that differ,
-    such as a file one machine left in its checkout. Each refusal says which.
-  - **What it says.** On standard error, as for one file: how many mutants the report covers, and
-    how each shard's run ended and, if it was resumed or reused, which sessions tested its results.
-    A shard whose file isn't given is named with the mutants it holds. A shard that holds no mutant
-    has no file, and is only said.
-  - **When it fails.** Whenever the report is known to lack results: a shard stopped on an error,
-    has fewer results than mutants, as when its job was cancelled or killed, or holds mutants but
-    its file isn't given, as for a shard whose baseline failed, whose file holds only why. It then exits
-    with the status of the first shard, by its index, that stopped on an error, as that shard's run
-    did, 4 or 255, and otherwise with 4, and doesn't check `--fail-under`. So a CI job that checks
-    the merged report fails as one that checked every shard would. Earlier SwiftMutators exited
-    with 255 here.
-  - **`--fail-under`** checks the merged score, the whole run's (see
-    [Failing on a low score](Docs/ci-checks.md#failing-on-a-low-score)). A shard's own run doesn't check it.
-  - **`--baseline` and `--write-baseline`** compare the merged survivors with a baseline file's, and
-    save them as one (see [Failing on new survivors](Docs/ci-checks.md#failing-on-new-survivors)). A shard's own run
-    compares only its own mutants, and can't write one. A merge that lacks results compares nothing,
-    and one of only some shards writes none.
-  - **`--max-score-drop`** compares the merged score with the baseline file's, as only every shard,
-    merged, has the whole run's (see [Failing on a score drop](Docs/ci-checks.md#failing-on-a-score-drop)). A shard's
-    own run doesn't compare it, nor does a merge whose shards' runs didn't discover the same
-    mutants.
-  - **`--max-doubtful-kills`** counts the merged kills, each judged by its own shard's suspect tests,
-    as that shard's run judged them when it chose which kills to test again alone (see
-    [Failing on doubtful kills](Docs/ci-checks.md#failing-on-doubtful-kills)). So the merge counts no kill a shard
-    couldn't have settled, and a shard's own run checks the same kills.
-  - **One shard's file alone** is a merge of one, so a CI glob that finds one file is judged as one
-    that finds two: its report says it covers that shard, and `report` fails if the others hold
-    mutants. If they hold none, as in a small `--since` change, it is the whole run's report. The
-    merge flags are accepted with one file, and do nothing. With no file at all, every shard was
-    empty, and there is nothing to report.
-  - **The report** is the whole run's: the mutants in the order a whole run tests them, the
-    coverage and paths of the lowest shard given, and the longest shard's time, as the shards are
-    meant to run at once. If some shards are missing, it says which ones it covers. If the
-    machines' coverage differed, so that their discoveries did, `report` says so: a mutant only
-    some of them discovered may have no result.
-- **`--reuse` takes every shard's file.** Give `--reuse` once for each shard's results file, or log
-  folder, and the next run, a whole run or a shard of any split, starts from all of them as from a
-  whole run's file ([#287](https://github.com/Joseph-Cursio/SwiftMutator/issues/287)):
-
-  ```
-  swift-mutator run --reuse shard-1/results.jsonl --reuse shard-2/results.jsonl
-  ♻️ Reusing the results in shard-1/results.jsonl and shard-2/results.jsonl: all 22 results still hold, so nothing is left to test.
-  ```
-
-  - **What it refuses.** What `report` refuses of the files themselves: a file that isn't a shard's,
-    shards of different splits, a shard given twice, a header whose counts don't hold together, and
-    a mutant with a result in two files. Then each file is checked against this run as a reuse of it
-    alone is (see [Reusing an earlier run](#reusing-an-earlier-run)), and the first that can't be
-    reused is named. `--reuse-ignoring` and `--force-reuse` apply to every file. The files needn't
-    match each other's project files: a reuse judges each result by what changed since the session
-    that tested it.
-  - **Some shards' files** keep those shards' results, and the run says which shards they cover.
-    Every shard that holds a mutant counts as the whole run, so a shard with no mutant, which writes
-    no file, is never missing.
-  - **The new run's results file is the merged file.** It holds every result it kept, each with the
-    file and session that tested it (`reusedFrom`), and its header names every file it reused
-    (`reusedFrom` for the lowest shard's, `alsoReusedFrom` for the rest). `report` and a later
-    `--reuse` or `--resume` read it as any run's. No command merges shards' files without a run.
-- **In CI**, run the shards as a matrix, one job per shard, then merge them in a job after it.
-  - Every shard needs the same binary: build SwiftMutator once, or install one release.
-  - Each shard's results file is in `<project>_muter_logs/<run>/results.jsonl`, beside the
-    checkout, and the run prints its path. Upload it, allowing for none, as an empty shard writes
-    none.
-  - The merging job downloads them, outside any checkout a later run uses, and gives them all to
-    `report`, with `--fail-under 80` to fail on a low score, or `--baseline muter.baseline.yml` to
-    fail on new survivors: `report` reads no configuration, so it needs each check as a flag, and
-    the shard jobs don't check the flags it is given. A shard does check the gate keys in
-    `muter.conf.yml`, on its own part (see [Running in CI](#running-in-ci)). If none was written,
-    as when every shard was empty, skip it: `report` given no file is a usage error, with status 64.
-  - A later run can start from every shard's file with `--reuse` given once for each, as above.
-  - [Running in CI](#running-in-ci) has a GitHub Actions workflow, and says how to split it into
-    shards.
 
 ## Testing a sample of the mutants
 
@@ -1192,7 +1062,7 @@ only what the change can affect ([#71](https://github.com/Joseph-Cursio/SwiftMut
 It takes the earlier run's results file, or a log folder of any of its sessions, finished or not,
 and writes a results file of its own in its own log folder: the earlier file is only read. Given more
 than once, it takes every shard's file of a split run (see
-[Splitting a run across machines](#splitting-a-run-across-machines)).
+[Splitting a run across machines](Docs/partial-runs.md#splitting-a-run-across-machines)).
 
 ```
 swift-mutator run --skip-coverage -o report.txt --reuse '/…/Oct 31, 2026 at 7:08 PM/results.jsonl'
@@ -1596,7 +1466,7 @@ When a whole run is too long for one job:
 - **Run it less often**, on a `schedule` instead of on every push to `main`. The baseline file is
   then as old as the last scheduled run.
 - **Split it** with `--shard k/n`, one job per shard in a matrix, and merge the shards in a job
-  after them (see [Splitting a run across machines](#splitting-a-run-across-machines)). Each
+  after them (see [Splitting a run across machines](Docs/partial-runs.md#splitting-a-run-across-machines)). Each
   shard job runs `swift-mutator run --skip-update-check --shard ${{ matrix.shard }}/4` and uploads
   its `results.jsonl`, allowing for none, as a shard with no mutant writes none. The merging job
   checks out the project, downloads them all, and gives them to `swift-mutator report`, with the
@@ -1691,7 +1561,7 @@ as it goes (see [Results file](#results-file)). Its exit status says how it ende
 | `--skip-operators <name>…` | Leave these operators out, in place of `skipOperators` ([Choosing the operators](Docs/configuration.md#choosing-the-operators)) | `skipOperators` |
 | `--since <ref>` | Only mutate the Swift files changed since the merge base of the ref and HEAD ([Mutating only what a branch changed](Docs/partial-runs.md#mutating-only-what-a-branch-changed)) | Every file |
 | `--changed-lines` | With `--since`, only the lines the change added or changed ([Mutating only what a branch changed](Docs/partial-runs.md#mutating-only-what-a-branch-changed)) | Off |
-| `--shard <k/n>` | Only test shard k of n, n at most 1000 ([Splitting a run across machines](#splitting-a-run-across-machines)) | `1/1`, the whole run |
+| `--shard <k/n>` | Only test shard k of n, n at most 1000 ([Splitting a run across machines](Docs/partial-runs.md#splitting-a-run-across-machines)) | `1/1`, the whole run |
 | `--sample <N>` | Only test a sample of about N mutants, 1 or more ([Testing a sample of the mutants](#testing-a-sample-of-the-mutants)) | Every mutant |
 | `--seed <S>` | With `--sample`, the seed that chooses the sample; needed with `--shard` or `--resume` ([Testing a sample of the mutants](#testing-a-sample-of-the-mutants)) | Chosen and printed |
 | `--mutant <mutant>` | Test only this mutant, `path:line[:column] [Operator]`, and print its log and verdict ([Testing one mutant](Docs/running.md#testing-one-mutant)) | None |
@@ -1735,7 +1605,7 @@ as it goes (see [Results file](#results-file)). Its exit status says how it ende
 | `--resume <results>` | Continue a stopped run from its results file or log folder ([Resuming a run](#resuming-a-run)) | None |
 | `--resume-ignoring <glob>` | With `--resume`, let changes to the files this matches through. Repeatable ([When a resume is refused](#when-a-resume-is-refused)) | None |
 | `--force-resume` | With `--resume`, let a changed SwiftMutator, toolchain or SDK through ([When a resume is refused](#when-a-resume-is-refused)) | Off |
-| `--reuse <results>` | Start a new run from an earlier run's results, testing only what may have changed ([Reusing an earlier run](#reusing-an-earlier-run)). Repeatable, for every shard's file of a split run ([Splitting a run across machines](#splitting-a-run-across-machines)) | None |
+| `--reuse <results>` | Start a new run from an earlier run's results, testing only what may have changed ([Reusing an earlier run](#reusing-an-earlier-run)). Repeatable, for every shard's file of a split run ([Splitting a run across machines](Docs/partial-runs.md#splitting-a-run-across-machines)) | None |
 | `--reuse-ignoring <glob>` | With `--reuse`, let changes to the files this matches through, never test files. Repeatable ([Reusing an earlier run](#reusing-an-earlier-run)) | None |
 | `--force-reuse` | With `--reuse`, let a changed SwiftMutator, toolchain or SDK through ([Reusing an earlier run](#reusing-an-earlier-run)) | Off |
 
@@ -1807,8 +1677,8 @@ check fails, as a run does, and with the status of a run that stopped on an erro
 | Flag | Meaning | Default |
 |---|---|---|
 | `<results>…` | A results file, or a log folder of the run; one for each shard to merge them ([Results file](#results-file)) | Required |
-| `--force-merge` | Merge shards although their SwiftMutator build, toolchain or SDK differ ([Splitting a run across machines](#splitting-a-run-across-machines)) | Off |
-| `--merge-ignoring <glob>` | Merge shards although project files this matches differ between them. Repeatable ([Splitting a run across machines](#splitting-a-run-across-machines)) | None |
+| `--force-merge` | Merge shards although their SwiftMutator build, toolchain or SDK differ ([Splitting a run across machines](Docs/partial-runs.md#splitting-a-run-across-machines)) | Off |
+| `--merge-ignoring <glob>` | Merge shards although project files this matches differ between them. Repeatable ([Splitting a run across machines](Docs/partial-runs.md#splitting-a-run-across-machines)) | None |
 | `--summary <path>` | Also save the run's `summary.json` at this path ([summary.json](Docs/reports.md#summaryjson)) | None |
 | `--triage <path>` | Show the labels in this triage file ([Triaging survivors](Docs/reports.md#triaging-survivors)) | `muter.triage.yml` in the run's project, else the current folder |
 
