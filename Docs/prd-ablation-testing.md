@@ -105,7 +105,7 @@ Each part's failures are compared with both controls: with the change, where eve
 
 ### Keeping the source safe
 
-- **The project is never edited.** All variants run in `<project>_ablation.noindex` and its clones, beside `<project>_mutated.noindex` and `<project>_mutant.noindex`. The README's advice to ignore `*_mutated*` and `*_mutant*` gains `*_ablation*`.
+- **The project is never edited.** All variants run in `<project>_ablation.noindex` and its clones, beside `<project>_mutated.noindex` and `<project>_mutant.noindex`. The advice in Docs/why-a-fork.md to ignore `*_mutated*` and `*_mutant*` gains `*_ablation*`.
 - **Each variant starts from the copy as made.** A clone is removed after its variant. Before each variant, the files it reverts are checked against the copy's SHA-256s, which `FingerprintProjectTree` records now.
 - **At the end, the project is checked unchanged:** its fingerprints, and the same `git status`. A difference is an error, though no step of an ablation should be able to cause one.
 - **A stopped run** (Ctrl-C) removes its clones as a stopped mutation run does. Resume is out of scope until milestone 3.
@@ -190,7 +190,7 @@ The command is another step list for `MutationTestHandler`, like `run`, `mutate-
 | Whether a mutant's code ran | `ActivationMarker.swift` | Milestone 4, to tell untested parts from unneeded ones. |
 | Results file and `report` | `Results/`, `ReportWriter.swift` | Reused, with new line kinds. |
 | Markdown, JSON and plain reports, `--report` | `TestReporting/Markdown`, `Json`, `PlainText` | New report bodies; the saving, paths and `--report` handling are reused. |
-| Exit statuses | README, Exit status | Reused: 0, 2 for a failed check, 3 for a failed control, 6 for a held lock, 64, 255. |
+| Exit statuses | Docs/ci-checks.md, Exit status | Reused: 0, 2 for a failed check, 3 for a failed control, 6 for a held lock, 64, 255. |
 | Operators, discovery, coverage step, sampling, shards, baselines | | Not used. |
 
 </details>
