@@ -8,7 +8,7 @@
 /// comparable (`BaselineScope`). Saved sorted, so a commit's diff shows only what changed; read strictly, as a file a
 /// person may edit by hand, so a misspelled key isn't taken for an absent one.
 struct BaselineFile: Equatable {
-    /// The name the README recommends, at the project's root.
+    /// The name Docs/ci-checks.md recommends, at the project's root.
     static let fileName = "muter.baseline.yml"
     /// Raised when a key is taken out or changes its meaning. A file of a newer format is refused, as its keys may
     /// mean what this SwiftMutator can't tell.

@@ -260,7 +260,7 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   `RelationalOperatorReplacement` is on, a value that is a comparison is left to that operator's
   constants, as below. A run recorded before it is continued as above, by naming that run's
   operators with `--operators`, and a baseline file written before it is refused, as it records the
-  run's operators (see [Failing on new survivors](../README.md#failing-on-new-survivors)). See
+  run's operators (see [Failing on new survivors](ci-checks.md#failing-on-new-survivors)). See
   [mutation_operators.md](mutation_operators.md#replace-boolean-value).
 - **Return values** ([#256](https://github.com/Joseph-Cursio/SwiftMutator/issues/256)):
   `ReplaceReturnValue` replaces what a function, a getter or a closure that writes its return type
@@ -271,7 +271,7 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   any other way, as `some`, a typealias or a generic parameter, gets no mutant, and a Bool is
   `ReplaceBooleanValue`'s. It runs by default. A run recorded before it is continued as above, by
   naming that run's operators with `--operators`, and a baseline file written before it is refused,
-  as it records the run's operators (see [Failing on new survivors](../README.md#failing-on-new-survivors)). See
+  as it records the run's operators (see [Failing on new survivors](ci-checks.md#failing-on-new-survivors)). See
   [mutation_operators.md](mutation_operators.md#replace-return-value).
 - **Nil coalescing** ([#257](https://github.com/Joseph-Cursio/SwiftMutator/issues/257)):
   `ReplaceNilCoalescing` replaces a nil-coalescing expression, `a ?? b`, with its fallback, `b`, so
@@ -288,7 +288,7 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   Swift won't assign a variable to itself. It runs by default. A run recorded before it is
   continued as above, by naming that run's operators with
   `--operators`, and a baseline file written before it is refused, as it records the run's
-  operators (see [Failing on new survivors](../README.md#failing-on-new-survivors)). See
+  operators (see [Failing on new survivors](ci-checks.md#failing-on-new-survivors)). See
   [mutation_operators.md](mutation_operators.md#replace-nil-coalescing).
 - **Comparisons:** `RelationalOperatorReplacement` gives an ordering comparison the mutants of
   Kaminski, Ammann and Offutt's sufficient set, whose tests, with `RelationalBoundary`'s, kill every
@@ -306,7 +306,7 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   loop going until the time limit. The operator keeps its name, but nearly every one of its mutants
   changes, so a baseline file written before sees its old survivors as not tested and its new ones
   as new, and a run fails on them until a whole run writes a new file (see [Failing on new
-  survivors](../README.md#failing-on-new-survivors)). A triage label on one of its mutants from before matches
+  survivors](ci-checks.md#failing-on-new-survivors)). A triage label on one of its mutants from before matches
   no mutant now, except on an equality check's swap where it still gets one, as a statement of its
   own, and its mutants need labelling again (see [Triaging survivors](../README.md#triaging-survivors)). A
   `--resume` or `--reuse` of a run recorded before is refused, as by any other SwiftMutator; with

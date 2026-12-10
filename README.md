@@ -25,10 +25,10 @@ what SwiftMutator does, as examples that run as tests.
 - Getting started: [Install](#install), [Build and run](#build-and-run),
   [Setting up](#setting-up), [Before a long run](#before-a-long-run),
   [Exit status](Docs/ci-checks.md#exit-status)
-- Checks for CI: [Failing on a low score](#failing-on-a-low-score),
-  [Failing on new survivors](#failing-on-new-survivors),
-  [Failing on a score drop](#failing-on-a-score-drop),
-  [Failing on doubtful kills](#failing-on-doubtful-kills)
+- Checks for CI: [Failing on a low score](Docs/ci-checks.md#failing-on-a-low-score),
+  [Failing on new survivors](Docs/ci-checks.md#failing-on-new-survivors),
+  [Failing on a score drop](Docs/ci-checks.md#failing-on-a-score-drop),
+  [Failing on doubtful kills](Docs/ci-checks.md#failing-on-doubtful-kills)
 - What gets mutated: [Mutants outside function bodies](#mutants-outside-function-bodies),
   [Code an `#if` leaves out](#code-an-if-leaves-out),
   [Mutants that don't compile](#mutants-that-dont-compile),
@@ -293,333 +293,6 @@ wrong either way: an argument for a check the build doesn't make changes nothing
   `arguments`, or `--skip` in `swift test`'s.
 - **The score.** 100% is rarely reachable: some survivors no test can kill. Label them rather than
   chase them (see [Triaging survivors](#triaging-survivors)).
-
-### Failing on a low score
-
-`--fail-under <percent>`, on `run`, `run-without-mutating` and `report`, or `failUnder` in
-`muter.conf.yml`, which `--fail-under` replaces for one run, fails a CI job whose score is too low
-without parsing a report. It is a percent from 0 to 100, written in plain digits with up to 6
-decimals, such as `80` or `72.5`; anything else, such as `1e2` or `0x50`, is a usage error, 64, or
-for the key a configuration error, 255.
-
-- **Which score.** The headline score, the one every report prints, which counts kills by suspect
-  tests too, but not one that [no longer failed when tested again alone](#kills-tested-again-alone).
-  The exact score is compared, killed over scored, never the whole percent the reports
-  show, so a change in how the score is shown can't change the verdict, and a score equal to the
-  threshold passes: 29 killed of 50 scored is 58%, and passes `--fail-under 58`.
-- **When it is checked.** Once the run finishes, after every report, the results file and
-  `summary.json` are written. Below the threshold, the run exits with 2. Its verdict is its last
-  line, after where each result is:
-
-  ```
-  ❌ Mutation score 71.4% is below the required 80%.
-  ✅ Mutation score 83.0% meets the required 80%.
-  ```
-
-  The score shows as many decimals as the threshold has, at least one, truncated, so it never
-  shows on the other side of the threshold.
-- **When nothing was scored.** A run whose every mutant was a build error, as when none compiles,
-  fails, with status 2: there was something to measure, and nothing shows the threshold is met. A
-  run with nothing to mutate, as for a `--since` change with no Swift file, or a `--shard` that
-  holds no mutant, exits with 0 as before, and says nothing of it.
-- **Mutants left out of the score.** The score leaves out build errors, so taking mutants that don't
-  compile out of a run can raise it, and the verdict's line says how many there were. A mutant taken out
-  with others may compile, so taking it out can't help a run pass: the threshold is checked against
-  the headline score with such mutants counted as not killed, and the line gives that score.
-- **What isn't checked.** A run of one mutant (`--mutant`), whose score isn't the project's, and a
-  shard of a `--shard` split, whose score isn't the whole run's, say so in their last line and exit
-  with 0; check the merged report with `report --fail-under` instead (see
-  [Splitting a run across machines](#splitting-a-run-across-machines)). A run that a signal or an
-  error stopped exits for that, and says nothing of the threshold. A `--sample` and a `--since`
-  run are checked, on the score they report.
-- **`report --fail-under`** checks the results file's score, or the merged score of shards' files,
-  and says its verdict last, on standard error. It reads no configuration, so the run's own
-  `failUnder` isn't checked again. A run that stopped on an error exits as it did, and shards whose
-  merged report lacks results exit with 4, without checking. A run that was interrupted, or has no
-  end line, is checked on what it tested, and the verdict says how many of its mutants have
-  results. With none yet for the mutants it discovered, as when it was stopped just after its
-  baseline, it exits with 2: nothing shows the threshold is met.
-- **summary.json** records the verdict in `gate` (see [summary.json](#summaryjson)).
-
-A resume lets the threshold change, as no result depends on it: the change is only said.
-
-### Failing on new survivors
-
-A project with survivors it hasn't killed yet can't fail a pull request on any survivor at all, and
-`--fail-under` lets a change add survivors as long as the score stays above the threshold.
-`--baseline <file>` fails a run that adds survivors instead
-([#120](https://github.com/Joseph-Cursio/SwiftMutator/issues/120)): it compares the run's survivors
-with those of a *baseline file*, which `--write-baseline <file>` saves from a whole run, and the
-run fails when more of them are new than `--max-new-survivors` allows, 0 unless it says otherwise.
-The three flags are on `run`, `run-without-mutating` and `report`. A run also takes the first two
-as keys in `muter.conf.yml`, `baseline` and `maxNewSurvivors` (see [Configuration](#configuration)),
-and each flag takes the place of its own key alone: `--max-new-survivors` with a `baseline` key
-counts against the key's file. A key's path is relative to the project's folder. `report` reads no
-configuration, so it takes the flags alone. `--write-baseline` has no key. A baseline file isn't
-the baseline run, the run with no mutant on that exits with 3 when it fails.
-
-**A `baseline` key applies to every run that tests.** `run` and `run-without-mutating` read its file
-as they start, as `--baseline` would, a shard, a `--since`, `--sample` or `--files-to-mutate` run
-and a `--mutant` run included, and each exits with 8 if the file is missing or can't be read, or,
-but for `--mutant`, records another scope. So commit the baseline file in the same change as the
-key, or every run exits with 8; the refusal says that the key named the file. The one exception is
-the run that writes the key's file: with `--write-baseline` naming that file and no `--baseline`,
-a run sets `baseline` and its counts, `maxNewSurvivors` and `maxScoreDrop`, aside, so it can write
-the first file, or one of a new scope. Add `--baseline` with the same file for a run that compares
-with the file before it replaces it. No other flag turns the key off: a run that shouldn't compare
-needs a configuration without it, as one `-c` names. Where only some runs should compare, leave the
-keys out and give those runs the flags. `mutate-without-running` tests nothing, and ignores the
-keys.
-
-The workflow: a job on the main branch runs with `--write-baseline muter.baseline.yml` and commits
-the file, and each pull request's job runs with `--baseline muter.baseline.yml`. The same path can
-be given to both flags, as a main-branch job that checks itself and updates the file does: the file
-is read as the run starts, and replaced at the end.
-
-```yaml
-# On a pull request.
-- run: swift-mutator --baseline muter.baseline.yml --report markdown:"$GITHUB_STEP_SUMMARY"
-
-# On the main branch, then commit muter.baseline.yml.
-- run: swift-mutator --write-baseline muter.baseline.yml
-```
-
-- **What a survivor is.** A mutant the tests didn't kill: one that survived, timed out, or whose
-  code no test ran. A timeout and a survivor flip between runs (see
-  [Timeouts are run again](#timeouts-are-run-again)), and both count against the score, so the file
-  counts them as one: a survivor that times out now is still the same survivor. The file records
-  how each survived, for reading only.
-- **Code no test ran counts.** With coverage on, as by default, a run makes no mutant in code no test
-  ran, so a pull request that adds a function no test calls, or a file no test reaches, would add no
-  survivor. Here such mutants count as survivors not covered, though no score counts them: those of
-  a region no test ran, and those of a file the coverage data names at or below
-  `coverageThreshold`, a file of a target the tests build that no test reaches included. Discovery
-  keys them as a run with `--skip-coverage` would, so the file records them (`outcome: notCovered`),
-  a new one fails the check, and one a test comes to run is fixed if the test kills it, and still
-  survives if not. A file of a target no test builds, as an example app's or an unused target's, is
-  in no coverage data, so it is left out, as it is from every run with coverage: a pull request that
-  adds such a target adds no survivor. The verdict marks them `(coverage left it out)`: with a
-  `coverageThreshold` above 0, a file below it is left out whole, lines a test ran included. With
-  `--skip-coverage` they are made and tested instead; the file records which (`scope.skipCoverage`),
-  and refuses a run that differs.
-- **When only such code changed.** A `--since` run whose chosen code holds no mutant to test, but
-  mutants of code no test ran, as for a change that adds only a function no test calls, or only a
-  file no test reaches, would have nothing to mutate, and pass. With `--baseline` it compares those
-  mutants as discovery ends instead, says so, and exits with the check's status, 2 when too many are
-  new; so does a whole run, or one of `--files-to-mutate`, with no file to mutate but such files.
-  Nothing is tested, so no report, results file or `summary.json` is written, and no other check
-  can fail: `--max-score-drop` says the score isn't compared, and `--max-doubtful-kills` finds none,
-  each in its line after the survivors'. Of a split, the first shard compares them.
-- **Test plans.** `mutate-without-running` records the mutants of code no test ran in the plan, and
-  `run-without-mutating` compares them, and records them, as a run does. A plan an older
-  SwiftMutator made doesn't record them: its run writes no baseline file, and says so, and its
-  verdict says new code no test ran isn't seen.
-- **How a survivor is matched.** A mutant's key holds its line and column, which any edit above it
-  changes, so a survivor is matched by what it changes, as a triage label is (see
-  [Triaging survivors](#triaging-survivors)): its file, operator, the code it replaces and with what,
-  and the line it's on, without its indent. One recorded at its own key matches there; otherwise it
-  follows its code to a survivor anywhere in its file that changes the same thing on the same line.
-  Survivors are counted, not named, so two identical survivors on two identical lines match two
-  entries, and a third is new. The file's entries are matched with the run's survivors first, then
-  with its kills, which are *fixed*; an entry that matches neither is *not tested*.
-- **Its limits.** An edit to a mutant's own line, such as a renamed variable or a reformat, makes it
-  a new survivor, and its entry not tested. So does a file that was renamed or moved: nothing maps
-  its old path to its new one. When a file changed since the run tested it, or can't be read, as for
-  `report` on another machine than the run's, its line isn't known, and a survivor is matched by its
-  change alone; the verdict says how many were. A change that spans lines, or that its line holds more
-  than once, has no line either, in any run, so it is always matched by its change alone, and isn't
-  counted.
-- **When it is checked.** Once the run finishes, after every report and the baseline file
-  `--write-baseline` asks for are saved, and `summary.json` is written. Its verdict is the run's last
-  line, after the score's, then each new survivor, up to 20:
-
-  ```
-  ✅ No new survivors against the baseline file muter.baseline.yml: 41 still survive, 3 fixed.
-  ❌ 2 new survivors against the baseline file muter.baseline.yml, more than the 0 allowed: 41 still survive, 3 fixed.
-    Sources/Lint/Rules.swift:42:17 RelationalBoundary: < → <=
-    Sources/Lint/Report.swift:88:9 RemoveSideEffects: print(line) → removed line (coverage left it out)
-  ```
-
-  A file written by another SwiftMutator version is noted in a line before it: a new or changed
-  operator's mutants may show as new survivors.
-- **Runs that test only some mutants** are compared on the mutants they tested: a shard, `--since`,
-  `--sample` and `--files-to-mutate`. An entry for code the run didn't test is not tested, never
-  fixed, and never matches an identical survivor the run did test, which would hide it: the run
-  knows the mutants it left out, and matches their entries with them. `report` of a sample's, a
-  `--changed-lines` run's or an unfinished run's results doesn't know them, so it matches an entry
-  only at its own key, and a survivor that moved is new there. A run of one mutant (`--mutant`) says the survivors aren't compared, and a run that a
-  signal or an error stopped exits for that, and says nothing of them.
-- **The scope must be the same.** A run of other operators, or with or without `--skip-coverage`
-  where the file's run differed (its `scope.skipCoverage`), or with another `arguments`, `buildSystem`,
-  `coverageThreshold`, `exclude`, `excludeCalls` or `mutationTestTimeout`, after the flags that
-  override them, discovers or judges other mutants, so the file is refused as the run starts, with
-  status 8, and every difference listed. An `--exclude` adds to `exclude`, so a run with one needs a
-  baseline file written with it. An upgrade that adds an operator that runs by default, as
-  `ReplaceBooleanValue`, `ReplaceReturnValue` and `ReplaceNilCoalescing` did, changes the operators
-  of a run that names none, so a file written before it is refused until a whole run writes a new
-  one; to keep the old file meanwhile, leave the new operator out, as with
-  `skipOperators: [ReplaceNilCoalescing]` in `muter.conf.yml`. An upgrade
-  that changes what an operator's mutants are, as `RelationalOperatorReplacement`'s Kaminski set
-  did, isn't refused, as the operators are the same: the file's survivors of the old mutants are
-  not tested, and the new mutants' survivors are new, so the check fails. Its mutants are harder
-  to kill than the old ones, so the score falls too, and `--max-score-drop`, which compares with
-  the file's `score`, can fail as well. The survivors of `NegateConditional` on a condition that is
-  one comparison, and of `ReplaceBooleanValue` on a comparison value, are not tested either, as
-  those operators now leave such code to it. Write a new file with a whole run after such an
-  upgrade, or, for the first run only, let it through with `--max-new-survivors` set to its count
-  of new survivors and without `--max-score-drop` (and with any `--fail-under` loosened). The note of a file written by another version comes only when the
-  version number differs, which a build of `main` may not change.
-  `executable` isn't compared: it is an absolute path, which differs between machines. A missing
-  file, one that can't be read, an unknown key, a newer format and a `score` no run gives, as more
-  killed than scored, are refused the same way.
-- **Which results write one.** Only a whole run's: `--write-baseline` with `--mutant`, `--shard`,
-  `--sample`, `--since` or `--files-to-mutate` is a usage error, 64. `--max-new-survivors` and
-  `--max-score-drop` without `--baseline` are one for `report`; a run with neither `--baseline` nor
-  `baseline` refuses them, and `maxNewSurvivors` and `maxScoreDrop`, as a configuration error, 255.
-  A run that stops writes none, and says so in a warning, as for a report that
-  couldn't be saved; that changes no exit status. So does a run whose every mutant was a build error,
-  which tested none. `report --write-baseline` writes one from a results file of a run that
-  finished, or from every shard of a split, merged, when the shards discovered the same mutants;
-  not from results that don't record the mutants of code no test ran, as an older SwiftMutator's,
-  with coverage on, don't, and `report --baseline` of those says new code no test ran isn't seen.
-  `--write-baseline`'s path is made absolute against the folder the command was given in, as `-o`'s is.
-- **`report --baseline`** compares a results file's survivors, or the merged shards', and says its
-  verdict last, on standard error. The scope is the results header's. A run that stopped on an
-  error exits as it did, and shards whose merged report lacks results exit with 4, without
-  comparing, and without checking the scope; a run of one mutant (`--mutant`) is said not to be
-  compared, as a run says it. A run that didn't finish is compared on the results it has, and the
-  verdict says how many those are.
-- **The file.** YAML, sorted by path, line, column and operator, so its diff in a pull request
-  shows only the survivors that came and went. It records the score's counts too, which
-  `--max-score-drop` compares (see [Failing on a score drop](#failing-on-a-score-drop)). Name it `muter.baseline.yml` at the project's root: the project's files leave it out,
-  as they do `muter.triage.yml`, so committing a new one refuses no `--resume` and tests nothing
-  again in a `--reuse`. A baseline file elsewhere in the project is a project file.
-
-  ```yaml
-  # Written by swift-mutator --write-baseline. Commit it, and compare runs with it with --baseline.
-  formatVersion: 1
-  swiftMutator: 0.1.0
-  score:
-    killed: 812
-    scored: 1003
-  scope:
-    operators:
-    - RelationalBoundary
-    - …
-    skipCoverage: false
-    configuration:
-      arguments:
-      - test
-      coverageThreshold: 0
-      exclude: []
-      excludeCalls: []
-  survivors:
-  - mutant: Sources/Lint/Rules.swift:42:17 RelationalBoundary
-    outcome: survived
-    before: <
-    after: <=
-    line: if count < limit {
-  ```
-- **summary.json** records the verdict in `newSurvivors`, and the Markdown report shows it, with the
-  score's, in a Checks section near its top, with a table of the new survivors.
-
-### Failing on a score drop
-
-`--max-score-drop <points>`, with `--baseline`, fails a run whose score fell more than that many
-points below the score the baseline file records, so a pull request can't lower it by killing
-fewer of its own mutants while it adds no survivor
-([#120](https://github.com/Joseph-Cursio/SwiftMutator/issues/120)). It is a number of points from 0
-to 100, written as `--fail-under`'s percent is, with up to 6 decimals; anything else is a usage
-error, 64. A run also takes it as the `maxScoreDrop` key, which the flag takes the place of, and
-either needs a baseline file, from `--baseline` or the `baseline` key: without one, a run refuses
-it as a configuration error, 255, and `report`, which reads no configuration, refuses the flag as a
-usage error.
-
-```yaml
-# On a pull request.
-- run: swift-mutator --baseline muter.baseline.yml --max-score-drop 2 --max-doubtful-kills 0 --report markdown:"$GITHUB_STEP_SUMMARY"
-```
-
-- **How much to allow.** Flaky tests alone move a project's score a point or two between runs
-  ([#82](https://github.com/Joseph-Cursio/SwiftMutator/issues/82)), so `--max-score-drop 0` fails at
-  random. Allow what your project's runs move by.
-- **Which scores.** The run's is the one `--fail-under` checks: killed of scored, with any mutant
-  taken out of the build with others counted as not killed. The file's is its `score`, the same
-  counts of the run that wrote it. Both are compared exactly, from the counts, never as the reports
-  show them, so a drop equal to the limit passes, and a rise always passes.
-- **When it is checked.** Once the run finishes, with the other checks. Its verdict comes after the
-  survivors':
-
-  ```
-  ✅ Mutation score 81.2% is 1.4 points below the baseline file muter.baseline.yml's 82.6%, within the 2 allowed.
-  ❌ Mutation score 79.9% is 2.8 points below the baseline file muter.baseline.yml's 82.6%, more than the 2 allowed.
-  ✅ Mutation score 84.0% is 1.4 points above the baseline file muter.baseline.yml's 82.6%.
-  ```
-
-  Both scores show as many decimals as the limit has, at least one, truncated as `--fail-under`'s
-  are, and the drop, or the rise, as the difference of the two shown, so the line adds up; a drop
-  within the limit never shows past it. A drop past it that would show within it shows with more
-  decimals, until it shows past it: a file at 82.09% and a run at 80% with 2 allowed show
-  `80.00% is 2.09 points below … 82.09%`. `summary.json`'s `drop` is exact, so it is above
-  `maxScoreDrop` just when the check failed.
-- **What isn't checked.** The file holds a whole run's score, so only a whole run's compares with it:
-  a run of one mutant (`--mutant`), a shard, a `--sample`, a `--since` run, with or without
-  `--changed-lines`, and a `--files-to-mutate` run say in their line that the score isn't compared,
-  and pass; so does a run, or a file, that scored no mutant, and a run that ends in discovery with
-  only mutants of code no test ran (see
-  [When only such code changed](#failing-on-new-survivors)), which tested none. Check a split's
-  merged report with `report --baseline … --max-score-drop` instead. A run that a signal or an error
-  stopped exits for that, and says nothing of it. Nor does the check know that an upgrade changed
-  what an operator's mutants are, as `RelationalOperatorReplacement`'s Kaminski set did, which can
-  lower the score with no change to the tests (see [Failing on new survivors](#failing-on-new-survivors)).
-- **`report --max-score-drop`** compares a results file's score, or every shard's merged, and says its
-  verdict on standard error. It doesn't compare a run that didn't finish, one that stopped on an
-  error, merged shards that lack results or miss a shard, nor shards whose runs didn't discover the
-  same mutants, as some may then have no result, and says why; `--write-baseline` writes none of
-  those either.
-- **summary.json** records the verdict in `scoreDrop` (see [summary.json](#summaryjson)), and the
-  Markdown report's Checks section shows it.
-
-### Failing on doubtful kills
-
-`--max-doubtful-kills <count>` fails a run whose score counts more kills than that whole number that
-the run's own evidence doesn't back
-([#120](https://github.com/Joseph-Cursio/SwiftMutator/issues/120)). It needs no baseline file, and is
-on `run`, `run-without-mutating` and `report`. A run also takes it as the `maxDoubtfulKills` key,
-which the flag takes the place of; `report` takes the flag alone. A kill is doubtful when:
-
-- **only suspect tests made it**, and no rerun alone settled it: a kill past `suspectKillReruns`, a
-  reused one, or one whose rerun timed out or failed to build (see
-  [Kills tested again alone](#kills-tested-again-alone)); or
-- **its code never ran**, though its tests failed or it crashed: a flaky test or a crash at launch
-  may be to blame (see [Whether a mutant's code ran](#whether-a-mutants-code-ran)).
-
-A kill that is both counts once. The verdict comes last, with each doubtful kill, up to 20:
-
-```
-❌ 3 doubtful kills, more than the 0 allowed: 2 kills only suspect tests made, which no rerun alone settled, and 1 kill whose code never ran.
-  Sources/Lint/Rules.swift:42:17 RelationalBoundary: < → <= (only suspect tests killed it)
-```
-
-- **Small runs rarely find one.** A test is suspect by its reach only once there are at least 10
-  files with a kill (`suspectTestMinimumFiles`), and a control run comes every 100 mutants
-  (`controlRunEvery`), so a `--since` run, a small project or a sample seldom has a suspect-only
-  kill; a kill whose code never ran is found in any run.
-- **Which runs are checked.** Every run that tested mutants, those that tested only some included,
-  as it counts what was tested: a shard, `--since`, `--sample`, `--files-to-mutate` and `--mutant`. A
-  run that a signal or an error stopped exits for that, and says nothing of it. `report` of a run
-  that stopped on an error, or of merged shards that lack results, says they aren't counted; so does
-  `report` of a run that didn't finish with mutants left to test, as a resume tests those, then the
-  suspect kills again alone. A run stopped during those reruns, with no mutant left, is counted as it
-  stands: a resume with nothing to test reruns nothing (see
-  [Kills tested again alone](#kills-tested-again-alone)).
-- **Merged shards.** Each shard judges its own suspect tests, by the files with kills it reached, and
-  tests their kills again alone. `report` of every shard, merged, judges each kill by its own
-  shard's suspects, not by the merge's: a test that reaches enough files only across the shards is
-  suspect in none, so no shard, and no resume of one, could have tested its kills again alone, and
-  they aren't counted. The merged report's Killing Tests section still judges the merge's.
-- **summary.json** records the verdict in `doubtfulKills`, and the Markdown report's Checks section
-  shows it, with a table of them.
 
 ## Mutants outside function bodies
 
@@ -1436,10 +1109,10 @@ status and its log say why it stopped.
 | `report` | The report `-o` saved, or a stopped run's partial report beside it. Left out when none was saved. |
 | `reports` | The other reports saved, in order: those `--report` or `reports:` asked for, or a stopped run's partial reports beside them. Left out when none was saved. |
 | `run` | As the JSON report's. Left out when the results file couldn't be made, or written in full. |
-| `newSurvivors` | With `--baseline` or `baseline`, the verdict on the survivors against its file: `baseline`, the file's path, made absolute, a key's against the project's folder; `maxNewSurvivors`; `passed`; `new`, how many are new, and `newMutants`, each by its key; `newNotCovered`, how many of them no test ran the code of; `stillSurvive`, `fixed` and `notTested`, of the file's entries; and `matchedWithoutLine`. When they weren't compared, `notChecked`, one of `oneMutant`, `endedEarly`, `stoppedOnAnError` and `lacksResults`, without `passed`. Left out without `--baseline` or `baseline`. See [Failing on new survivors](#failing-on-new-survivors). |
-| `scoreDrop` | With `--max-score-drop` or `maxScoreDrop`, the verdict on the score against the baseline file's: `baseline`, the file's path, as `newSurvivors`'; `maxScoreDrop`; `baselineScore`, the file's exact score, and `score`, the run's, as `gate`'s; `drop`, how many points the run's fell below the file's, negative for a rise, worked out exactly from the counts, so it is above `maxScoreDrop` just when the check failed; and `passed`. When they weren't compared, `notChecked`, one of `oneMutant`, `shard`, `sample`, `since`, `filesToMutate`, `unfinished`, `nothingScored`, `endedEarly`, `stoppedOnAnError`, `lacksResults` and `discoveriesDiffer`, without the scores and `passed`. Left out without `--max-score-drop` or `maxScoreDrop`. See [Failing on a score drop](#failing-on-a-score-drop). |
-| `doubtfulKills` | With `--max-doubtful-kills` or `maxDoubtfulKills`, the verdict on the kills the run's evidence doesn't back: `maxDoubtfulKills`; `passed`; `count`, how many kills are doubtful, each once, of which `suspectOnly` only suspect tests made and `codeNeverRan` never ran their code, which may be the same ones; and `mutants`, each by its key. When they weren't counted, `notChecked`, one of `endedEarly`, `stoppedOnAnError`, `lacksResults` and `unfinished`, without `passed`. Left out without `--max-doubtful-kills` or `maxDoubtfulKills`. See [Failing on doubtful kills](#failing-on-doubtful-kills). |
-| `gate` | With a `--fail-under` or `failUnder`, the verdict on the score: `failUnder`, the threshold checked; `score`, the exact score compared, which is `mutationScore`'s but with any mutant taken out of the build with others counted as not killed; `passed`; or, when it wasn't checked, `notChecked`, one of `oneMutant`, `shard`, `endedEarly`, `stoppedOnAnError` and `lacksResults`, without `score` and `passed`. A run whose every mutant was a build error has `passed` false and no `score`. Left out without a threshold. See [Failing on a low score](#failing-on-a-low-score). |
+| `newSurvivors` | With `--baseline` or `baseline`, the verdict on the survivors against its file: `baseline`, the file's path, made absolute, a key's against the project's folder; `maxNewSurvivors`; `passed`; `new`, how many are new, and `newMutants`, each by its key; `newNotCovered`, how many of them no test ran the code of; `stillSurvive`, `fixed` and `notTested`, of the file's entries; and `matchedWithoutLine`. When they weren't compared, `notChecked`, one of `oneMutant`, `endedEarly`, `stoppedOnAnError` and `lacksResults`, without `passed`. Left out without `--baseline` or `baseline`. See [Failing on new survivors](Docs/ci-checks.md#failing-on-new-survivors). |
+| `scoreDrop` | With `--max-score-drop` or `maxScoreDrop`, the verdict on the score against the baseline file's: `baseline`, the file's path, as `newSurvivors`'; `maxScoreDrop`; `baselineScore`, the file's exact score, and `score`, the run's, as `gate`'s; `drop`, how many points the run's fell below the file's, negative for a rise, worked out exactly from the counts, so it is above `maxScoreDrop` just when the check failed; and `passed`. When they weren't compared, `notChecked`, one of `oneMutant`, `shard`, `sample`, `since`, `filesToMutate`, `unfinished`, `nothingScored`, `endedEarly`, `stoppedOnAnError`, `lacksResults` and `discoveriesDiffer`, without the scores and `passed`. Left out without `--max-score-drop` or `maxScoreDrop`. See [Failing on a score drop](Docs/ci-checks.md#failing-on-a-score-drop). |
+| `doubtfulKills` | With `--max-doubtful-kills` or `maxDoubtfulKills`, the verdict on the kills the run's evidence doesn't back: `maxDoubtfulKills`; `passed`; `count`, how many kills are doubtful, each once, of which `suspectOnly` only suspect tests made and `codeNeverRan` never ran their code, which may be the same ones; and `mutants`, each by its key. When they weren't counted, `notChecked`, one of `endedEarly`, `stoppedOnAnError`, `lacksResults` and `unfinished`, without `passed`. Left out without `--max-doubtful-kills` or `maxDoubtfulKills`. See [Failing on doubtful kills](Docs/ci-checks.md#failing-on-doubtful-kills). |
+| `gate` | With a `--fail-under` or `failUnder`, the verdict on the score: `failUnder`, the threshold checked; `score`, the exact score compared, which is `mutationScore`'s but with any mutant taken out of the build with others counted as not killed; `passed`; or, when it wasn't checked, `notChecked`, one of `oneMutant`, `shard`, `endedEarly`, `stoppedOnAnError` and `lacksResults`, without `score` and `passed`. A run whose every mutant was a build error has `passed` false and no `score`. Left out without a threshold. See [Failing on a low score](Docs/ci-checks.md#failing-on-a-low-score). |
 | `formatVersion` | 2, since `mutantsByOutcome.survived` no longer holds [mutants no test reached](#whether-a-mutants-code-ran), which are in `notCovered`. It goes up only when a key is taken out or changes its meaning. |
 
 `swift-mutator report --summary <path>` writes one from a results file, or from shards' files
@@ -1565,11 +1238,11 @@ as it is.
 | `keepAllLogs` | Keep the log of every mutant's test run, a kill's too. See [Results file](#results-file) | `false`: a mutant killed by a failed test its results line names keeps none | All |
 | `keepLogFolders` | How many runs' log folders to keep in `<project>_muter_logs`, this run's included: a whole number, at least 2, so the run before this one is always kept. Earlier runs' folders beyond it are removed once nothing can refuse the run, before its build. See [Results file](#results-file) | Unset: none is removed | All |
 | `keepSwiftLintPhases` | Keep SwiftLint running in the build phases of the copy's Xcode projects. SwiftMutator otherwise turns off each command in them that runs it, never in your project, as each mutated file turns every rule off anyway. See [Before a long run](#before-a-long-run) | `false`: turned off in the copy | xcodebuild |
-| `failUnder` | A percent from 0 to 100, up to 6 decimals: a finished run whose headline score is below it exits with 2, once its reports are written. See [Failing on a low score](#failing-on-a-low-score) | Unset: none is checked | All |
-| `baseline` | A baseline file, which `--write-baseline` saves, relative to the project's folder: a finished run with more new survivors than `maxNewSurvivors` allows exits with 2. Every run that tests reads it as it starts, shards and `--mutant` included, and exits with 8 if it can't, so commit the file with the key; a run whose `--write-baseline` names the file without `--baseline` sets the key aside. See [Failing on new survivors](#failing-on-new-survivors) | Unset: none is compared | All |
+| `failUnder` | A percent from 0 to 100, up to 6 decimals: a finished run whose headline score is below it exits with 2, once its reports are written. See [Failing on a low score](Docs/ci-checks.md#failing-on-a-low-score) | Unset: none is checked | All |
+| `baseline` | A baseline file, which `--write-baseline` saves, relative to the project's folder: a finished run with more new survivors than `maxNewSurvivors` allows exits with 2. Every run that tests reads it as it starts, shards and `--mutant` included, and exits with 8 if it can't, so commit the file with the key; a run whose `--write-baseline` names the file without `--baseline` sets the key aside. See [Failing on new survivors](Docs/ci-checks.md#failing-on-new-survivors) | Unset: none is compared | All |
 | `maxNewSurvivors` | How many new survivors pass against the baseline file: a whole number, 0 or more. Needs `baseline` or `--baseline` | `0` | All |
-| `maxScoreDrop` | How many points, from 0 to 100, up to 6 decimals, a finished whole run's score may fall below the baseline file's. Needs `baseline` or `--baseline`. See [Failing on a score drop](#failing-on-a-score-drop) | Unset: none is checked | All |
-| `maxDoubtfulKills` | How many kills may be doubtful, a whole number, 0 or more, before a finished run exits with 2. See [Failing on doubtful kills](#failing-on-doubtful-kills) | Unset: none is checked | All |
+| `maxScoreDrop` | How many points, from 0 to 100, up to 6 decimals, a finished whole run's score may fall below the baseline file's. Needs `baseline` or `--baseline`. See [Failing on a score drop](Docs/ci-checks.md#failing-on-a-score-drop) | Unset: none is checked | All |
+| `maxDoubtfulKills` | How many kills may be doubtful, a whole number, 0 or more, before a finished run exits with 2. See [Failing on doubtful kills](Docs/ci-checks.md#failing-on-doubtful-kills) | Unset: none is checked | All |
 | `suspectTestFilePercent` | The share of the files with a killed mutant naming a test, from 1 to 100, that a test must have failed for mutants in to be suspect. See [Killing tests and suspect tests](#killing-tests-and-suspect-tests) | `15` | All |
 | `suspectTestMinimumFiles` | How many files with such a kill there must be, at least 1, before a test can be suspect, and how many of them it must have failed for mutants in | `10` | All |
 | `controlRunEvery` | How many mutants to test for each control run, a run with no mutant on among theirs, whose failed tests are flaky: a whole number, 0 for none. See [Control runs](#control-runs) | `100` | All |
@@ -2404,7 +2077,7 @@ swift-mutator run --since origin/main --changed-lines -o report.txt
   only in case, without `git mv`, is followed by its name on disk.
 - **New survivors.** `--baseline muter.baseline.yml` fails a pull request's run on the survivors
   its change adds, against a baseline file a whole run on the main branch wrote (see
-  [Failing on new survivors](#failing-on-new-survivors)). A `--since` run compares only the mutants
+  [Failing on new survivors](Docs/ci-checks.md#failing-on-new-survivors)). A `--since` run compares only the mutants
   it tested: a survivor in a file it didn't choose is not tested, never fixed. `--write-baseline`
   can't be given with `--since`, as a baseline file holds a whole run's survivors.
 - **Test plans.** `mutate-without-running --since <ref>` writes a plan of only the mutants
@@ -2484,18 +2157,18 @@ swift-mutator run --shard 1/2
     the merged report fails as one that checked every shard would. Earlier SwiftMutators exited
     with 255 here.
   - **`--fail-under`** checks the merged score, the whole run's (see
-    [Failing on a low score](#failing-on-a-low-score)). A shard's own run doesn't check it.
+    [Failing on a low score](Docs/ci-checks.md#failing-on-a-low-score)). A shard's own run doesn't check it.
   - **`--baseline` and `--write-baseline`** compare the merged survivors with a baseline file's, and
-    save them as one (see [Failing on new survivors](#failing-on-new-survivors)). A shard's own run
+    save them as one (see [Failing on new survivors](Docs/ci-checks.md#failing-on-new-survivors)). A shard's own run
     compares only its own mutants, and can't write one. A merge that lacks results compares nothing,
     and one of only some shards writes none.
   - **`--max-score-drop`** compares the merged score with the baseline file's, as only every shard,
-    merged, has the whole run's (see [Failing on a score drop](#failing-on-a-score-drop)). A shard's
+    merged, has the whole run's (see [Failing on a score drop](Docs/ci-checks.md#failing-on-a-score-drop)). A shard's
     own run doesn't compare it, nor does a merge whose shards' runs didn't discover the same
     mutants.
   - **`--max-doubtful-kills`** counts the merged kills, each judged by its own shard's suspect tests,
     as that shard's run judged them when it chose which kills to test again alone (see
-    [Failing on doubtful kills](#failing-on-doubtful-kills)). So the merge counts no kill a shard
+    [Failing on doubtful kills](Docs/ci-checks.md#failing-on-doubtful-kills)). So the merge counts no kill a shard
     couldn't have settled, and a shard's own run checks the same kills.
   - **One shard's file alone** is a merge of one, so a CI glob that finds one file is judged as one
     that finds two: its report says it covers that shard, and `report` fails if the others hold
@@ -2731,9 +2404,9 @@ swift-mutator report "../SwiftProjectLint_muter_logs/Oct 4, 2026 at 1:16 PM" -f 
   [Docs/results-file.md](Docs/results-file.md#stopped)).
 - **It exits with status 2** when `--fail-under` is given and the score is below it, every mutant
   was a build error, or a run that didn't finish has no results, once the report
-  is made (see [Failing on a low score](#failing-on-a-low-score)), or when `--baseline` is given and
+  is made (see [Failing on a low score](Docs/ci-checks.md#failing-on-a-low-score)), or when `--baseline` is given and
   more survivors are new than `--max-new-survivors` allows (see
-  [Failing on new survivors](#failing-on-new-survivors)). A run's error status wins, and then
+  [Failing on new survivors](Docs/ci-checks.md#failing-on-new-survivors)). A run's error status wins, and then
   nothing is checked. It exits with 8 when it refuses `--baseline`'s file, before any report.
 
 [Reports from the file](Docs/results-file.md#reports-from-the-file) has the details.
@@ -3660,14 +3333,14 @@ jobs:
   [Mutating only what a branch changed](#mutating-only-what-a-branch-changed)). `--baseline` fails
   it on a survivor it adds, and `--max-doubtful-kills 0` on a kill that only a suspect test made or
   whose code never ran, which points to a flaky test (see
-  [Failing on doubtful kills](#failing-on-doubtful-kills)). It leaves out `--max-score-drop`, which
+  [Failing on doubtful kills](Docs/ci-checks.md#failing-on-doubtful-kills)). It leaves out `--max-score-drop`, which
   a `--since` run doesn't compare, and `--fail-under`, which would check the score of the changed
   files alone: a pull request that touches one file with weak tests would fail. A `failUnder` in
   `muter.conf.yml` still applies there.
 - **The checks on `main`.** The whole run checks `--fail-under 80`, and, once there is a baseline
   file, the same `--baseline` and `--max-doubtful-kills 0` a pull request does over the whole
   project, and `--max-score-drop 2`, as a pull request can lower the score without adding a
-  survivor (see [Failing on a score drop](#failing-on-a-score-drop)). A pull request that changes
+  survivor (see [Failing on a score drop](Docs/ci-checks.md#failing-on-a-score-drop)). A pull request that changes
   only tests mutates nothing and passes, so a survivor its change makes shows up here. Choose the
   numbers for your project: flaky tests move a score a point or two between runs and turn a kill
   into a survivor now and then; add `--max-new-survivors <n>` here to allow for that. These fail
@@ -3686,7 +3359,7 @@ jobs:
   `SWIFTMUTATOR_REF` that changes what the scope records, as one that adds an operator does. A
   push that changes only the baseline file doesn't start a run. Give pull requests and `main` the
   same flags that change the scope, such as `--skip-coverage`, `--operators` and `--exclude` (see
-  [Failing on new survivors](#failing-on-new-survivors)).
+  [Failing on new survivors](Docs/ci-checks.md#failing-on-new-survivors)).
 - **The configuration** is the committed `muter.conf.yml`. `init` writes the test command's full
   path in `executable`, such as `/usr/bin/swift`, which has to exist on the runner too; the
   baseline file doesn't compare it. To test with another Xcode than the runner's default, set
@@ -3846,12 +3519,12 @@ as it goes (see [Results file](#results-file)). Its exit status says how it ende
 | `-f`, `--format <format>` | The report's format: `plain`, `json`, `html`, `xcode`, `markdown`, `stryker` or `sarif` ([Reports](#reports)) | `plain` |
 | `-o`, `--output <path>` | Save the report to this file instead of printing it ([Reports](#reports)) | Printed |
 | `--report <format:path>` | Also save a report in another format, not `xcode`. Repeatable ([Several reports, and the Markdown report](#several-reports-and-the-markdown-report)) | `reports` |
-| `--fail-under <percent>` | Exit with 2 when the score is below this, from 0 to 100 ([Failing on a low score](#failing-on-a-low-score)) | `failUnder`, else none |
-| `--baseline <path>` | Exit with 2 when more survivors are new against this baseline file than allowed, in place of `baseline` ([Failing on new survivors](#failing-on-new-survivors)) | `baseline`, else none |
-| `--max-new-survivors <count>` | With `--baseline` or `baseline`, how many new survivors pass, in place of `maxNewSurvivors` ([Failing on new survivors](#failing-on-new-survivors)) | `maxNewSurvivors`, else 0 |
-| `--max-score-drop <points>` | With `--baseline` or `baseline`, exit with 2 when the score falls more than this below the file's, in place of `maxScoreDrop` ([Failing on a score drop](#failing-on-a-score-drop)) | `maxScoreDrop`, else not checked |
-| `--max-doubtful-kills <count>` | Exit with 2 when more kills than this are doubtful, in place of `maxDoubtfulKills` ([Failing on doubtful kills](#failing-on-doubtful-kills)) | `maxDoubtfulKills`, else not checked |
-| `--write-baseline <path>` | Save the survivors of a whole run as a baseline file ([Failing on new survivors](#failing-on-new-survivors)) | None |
+| `--fail-under <percent>` | Exit with 2 when the score is below this, from 0 to 100 ([Failing on a low score](Docs/ci-checks.md#failing-on-a-low-score)) | `failUnder`, else none |
+| `--baseline <path>` | Exit with 2 when more survivors are new against this baseline file than allowed, in place of `baseline` ([Failing on new survivors](Docs/ci-checks.md#failing-on-new-survivors)) | `baseline`, else none |
+| `--max-new-survivors <count>` | With `--baseline` or `baseline`, how many new survivors pass, in place of `maxNewSurvivors` ([Failing on new survivors](Docs/ci-checks.md#failing-on-new-survivors)) | `maxNewSurvivors`, else 0 |
+| `--max-score-drop <points>` | With `--baseline` or `baseline`, exit with 2 when the score falls more than this below the file's, in place of `maxScoreDrop` ([Failing on a score drop](Docs/ci-checks.md#failing-on-a-score-drop)) | `maxScoreDrop`, else not checked |
+| `--max-doubtful-kills <count>` | Exit with 2 when more kills than this are doubtful, in place of `maxDoubtfulKills` ([Failing on doubtful kills](Docs/ci-checks.md#failing-on-doubtful-kills)) | `maxDoubtfulKills`, else not checked |
+| `--write-baseline <path>` | Save the survivors of a whole run as a baseline file ([Failing on new survivors](Docs/ci-checks.md#failing-on-new-survivors)) | None |
 | `--property-tests <glob>` | Split the kills between example tests and the property tests this matches. Repeatable ([Example tests and property tests](#example-tests-and-property-tests)) | `propertyTests` |
 | `--resume <results>` | Continue a stopped run from its results file or log folder ([Resuming a run](#resuming-a-run)) | None |
 | `--resume-ignoring <glob>` | With `--resume`, let changes to the files this matches through. Repeatable ([When a resume is refused](#when-a-resume-is-refused)) | None |
