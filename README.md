@@ -22,31 +22,44 @@ what SwiftMutator does, as examples that run as tests.
 
 ## Contents
 
-- Getting started: [Install](#install), [Build and run](#build-and-run),
-  [Setting up](#setting-up), [Before a long run](#before-a-long-run),
-  [Exit status](Docs/ci-checks.md#exit-status)
-- Checks for CI: [Failing on a low score](Docs/ci-checks.md#failing-on-a-low-score),
+This page covers what SwiftMutator is, and how to install it and start. The rest of the guide is in
+[Docs](Docs), a page for each part:
+
+- Getting started, on this page: [Install](#install), [Build and run](#build-and-run),
+  [Setting up](#setting-up), [Before a long run](#before-a-long-run)
+- [Exit status and CI checks](Docs/ci-checks.md): [Exit status](Docs/ci-checks.md#exit-status),
+  [Failing on a low score](Docs/ci-checks.md#failing-on-a-low-score),
   [Failing on new survivors](Docs/ci-checks.md#failing-on-new-survivors),
   [Failing on a score drop](Docs/ci-checks.md#failing-on-a-score-drop),
   [Failing on doubtful kills](Docs/ci-checks.md#failing-on-doubtful-kills)
-- What gets mutated: [Mutants outside function bodies](Docs/what-gets-mutated.md#mutants-outside-function-bodies),
+- [What gets mutated](Docs/what-gets-mutated.md):
+  [Mutants outside function bodies](Docs/what-gets-mutated.md#mutants-outside-function-bodies),
   [Code an `#if` leaves out](Docs/what-gets-mutated.md#code-an-if-leaves-out),
   [Mutants that don't compile](Docs/what-gets-mutated.md#mutants-that-dont-compile),
-  [Leaving code out](Docs/what-gets-mutated.md#leaving-code-out), [Choosing the files](Docs/configuration.md#choosing-the-files),
+  [Leaving code out](Docs/what-gets-mutated.md#leaving-code-out), and in Configuration,
+  [Choosing the files](Docs/configuration.md#choosing-the-files) and
   [Choosing the operators](Docs/configuration.md#choosing-the-operators)
-- Running: [Time limits before the first mutant](Docs/running.md#time-limits-before-the-first-mutant),
-  [When the baseline crashes](Docs/running.md#when-the-baseline-crashes), [Test plans](Docs/running.md#test-plans),
-  [Testing one mutant](Docs/running.md#testing-one-mutant), [Progress](Docs/running.md#progress),
-  [Workers and release mode](Docs/configuration.md#workers-and-release-mode),
-  [Keeping the Mac awake](Docs/running.md#keeping-the-mac-awake), [Stopping a run](Docs/running.md#stopping-a-run)
+- [Running](Docs/running.md):
+  [Time limits before the first mutant](Docs/running.md#time-limits-before-the-first-mutant),
+  [When the baseline crashes](Docs/running.md#when-the-baseline-crashes),
+  [Test plans](Docs/running.md#test-plans), [Testing one mutant](Docs/running.md#testing-one-mutant),
+  [Progress](Docs/running.md#progress), [Keeping the Mac awake](Docs/running.md#keeping-the-mac-awake),
+  [Stopping a run](Docs/running.md#stopping-a-run), and in Configuration,
+  [Workers and release mode](Docs/configuration.md#workers-and-release-mode)
 - Results: [Reports](Docs/reports.md), [Triaging survivors](Docs/reports.md#triaging-survivors),
-  [summary.json](Docs/reports.md#summaryjson), [Results file](Docs/results-and-logs.md#results-file)
-- Less than a whole run: [Mutating only what a branch changed](Docs/partial-runs.md#mutating-only-what-a-branch-changed),
+  [summary.json](Docs/reports.md#summaryjson), [Results and logs](Docs/results-and-logs.md),
+  [the results file's format](Docs/results-file.md)
+- [Less than a whole run](Docs/partial-runs.md):
+  [Mutating only what a branch changed](Docs/partial-runs.md#mutating-only-what-a-branch-changed),
   [Splitting a run across machines](Docs/partial-runs.md#splitting-a-run-across-machines),
   [Testing a sample of the mutants](Docs/partial-runs.md#testing-a-sample-of-the-mutants),
-  [Resuming a run](Docs/partial-runs.md#resuming-a-run), [Reusing an earlier run](Docs/partial-runs.md#reusing-an-earlier-run)
+  [Resuming a run](Docs/partial-runs.md#resuming-a-run),
+  [Reusing an earlier run](Docs/partial-runs.md#reusing-an-earlier-run)
 - Reference: [Configuration](Docs/configuration.md), [Running in CI](Docs/running-in-ci.md),
-  [Commands and flags](Docs/commands.md), [Behavior](#behavior), [Development](#development)
+  [Commands and flags](Docs/commands.md), [Mutation operators](Docs/mutation_operators.md),
+  [Test plans in full](Docs/test-plan.md), [Behavior](#behavior), [Development](#development)
+- [Why a fork of Muter](Docs/why-a-fork.md): what SwiftMutator changed, and what Muter has that it
+  doesn't
 
 ## Also look at swift-mutation-testing
 
