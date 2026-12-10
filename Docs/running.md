@@ -49,7 +49,7 @@ the top of the crashed thread. Swift Testing's tests under xcodebuild leave no s
 name under `Failing tests:`.
 
 To go on, leave that function out: its file with `exclude`, or the function alone with
-`// muter:disable-declaration` above it (see [Leaving code out](../README.md#leaving-code-out)).
+`// muter:disable-declaration` above it (see [Leaving code out](what-gets-mutated.md#leaving-code-out)).
 
 ## Test plans
 

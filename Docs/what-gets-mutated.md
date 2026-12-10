@@ -198,3 +198,41 @@ mutant can be blamed, or 20 builds have failed:
 If every mutant fails to compile, nothing is tested, and a run with a threshold fails. A run with none
 exits with 0, as a finished run does, having said it tested nothing. `summary.json` then has no
 `mutationScore`, and the Xcode format lists the warning as an issue.
+
+## Leaving code out
+
+A comment that starts with a `muter:` directive leaves code out of a run:
+
+```swift
+// muter:disable-declaration
+func render() {          // render and all it holds are left out
+    draw()
+}
+
+func update() {
+    // muter:disable-next-line
+    cache.removeAll()    // this line is left out
+    recompute()          // this one is mutated
+}
+
+// muter:disable
+func a() { … }           // left out, as is everything up to the muter:enable
+// muter:enable
+```
+
+- `muter:disable-declaration` leaves out the declaration it is above, past any doc comment, attribute
+  (a `#if` of attributes too) or modifier between them: a function, initializer, type, extension,
+  property, subscript, accessor, enum case or `#if`. Above anything else, it leaves out the statement,
+  `switch` case, element or argument that starts there. Beside code, it leaves out the declaration
+  that starts the line, a multi-line string's first line included.
+- `muter:disable-next-line` leaves out the mutants on the line after the comment's own, beside code
+  or not: those whose code starts there, and those reported there, as a ternary's swap is at its end.
+  A blank line after it leaves out nothing.
+- `muter:disable` leaves out what follows, until a `muter:enable` or the end of the file. Beside code,
+  a `disable` also covers the statement, case, element or argument it ends, and an `enable` starts
+  after the code it's beside. Of several together, the last one decides.
+
+A directive is the comment's first word, so `// muter:disable because it's generated` counts, and
+`// see muter:disable` or `// muter:disabled` doesn't. Any kind of comment works: `//`, `///`,
+`/* */` and `/** */`. Code a directive leaves out has no mutants, and isn't counted among those
+dropped. A file is left out by [`exclude`](../README.md#choosing-the-files).

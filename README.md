@@ -32,7 +32,7 @@ what SwiftMutator does, as examples that run as tests.
 - What gets mutated: [Mutants outside function bodies](Docs/what-gets-mutated.md#mutants-outside-function-bodies),
   [Code an `#if` leaves out](Docs/what-gets-mutated.md#code-an-if-leaves-out),
   [Mutants that don't compile](Docs/what-gets-mutated.md#mutants-that-dont-compile),
-  [Leaving code out](#leaving-code-out), [Choosing the files](#choosing-the-files),
+  [Leaving code out](Docs/what-gets-mutated.md#leaving-code-out), [Choosing the files](#choosing-the-files),
   [Choosing the operators](#choosing-the-operators)
 - Running: [Time limits before the first mutant](Docs/running.md#time-limits-before-the-first-mutant),
   [When the baseline crashes](Docs/running.md#when-the-baseline-crashes), [Test plans](Docs/running.md#test-plans),
@@ -293,44 +293,6 @@ wrong either way: an argument for a check the build doesn't make changes nothing
   `arguments`, or `--skip` in `swift test`'s.
 - **The score.** 100% is rarely reachable: some survivors no test can kill. Label them rather than
   chase them (see [Triaging survivors](Docs/reports.md#triaging-survivors)).
-
-## Leaving code out
-
-A comment that starts with a `muter:` directive leaves code out of a run:
-
-```swift
-// muter:disable-declaration
-func render() {          // render and all it holds are left out
-    draw()
-}
-
-func update() {
-    // muter:disable-next-line
-    cache.removeAll()    // this line is left out
-    recompute()          // this one is mutated
-}
-
-// muter:disable
-func a() { … }           // left out, as is everything up to the muter:enable
-// muter:enable
-```
-
-- `muter:disable-declaration` leaves out the declaration it is above, past any doc comment, attribute
-  (a `#if` of attributes too) or modifier between them: a function, initializer, type, extension,
-  property, subscript, accessor, enum case or `#if`. Above anything else, it leaves out the statement,
-  `switch` case, element or argument that starts there. Beside code, it leaves out the declaration
-  that starts the line, a multi-line string's first line included.
-- `muter:disable-next-line` leaves out the mutants on the line after the comment's own, beside code
-  or not: those whose code starts there, and those reported there, as a ternary's swap is at its end.
-  A blank line after it leaves out nothing.
-- `muter:disable` leaves out what follows, until a `muter:enable` or the end of the file. Beside code,
-  a `disable` also covers the statement, case, element or argument it ends, and an `enable` starts
-  after the code it's beside. Of several together, the last one decides.
-
-A directive is the comment's first word, so `// muter:disable because it's generated` counts, and
-`// see muter:disable` or `// muter:disabled` doesn't. Any kind of comment works: `//`, `///`,
-`/* */` and `/** */`. Code a directive leaves out has no mutants, and isn't counted among those
-dropped. A file is left out by [`exclude`](#choosing-the-files).
 
 ## Configuration
 

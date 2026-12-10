@@ -342,7 +342,7 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   covers what it ends and what follows, and an `enable` starts after it. A `disable` or `enable` on a
   block's last statement no longer reaches its earlier statements, and a tag inside a statement now
   counts for `RemoveSideEffects` on the statements after it. So a file with such tags can find
-  different mutants. See [Leaving code out](../README.md#leaving-code-out).
+  different mutants. See [Leaving code out](what-gets-mutated.md#leaving-code-out).
 - **Directives match the word, and cover a line or a declaration:** a `muter:` directive counts only
   as the first word of a comment, of any kind: `//`, `///`, `/* */` and `/** */`. A comment that only
   mentions one, as `// TODO: muter:disable`, used to turn off the rest of the file, and one in `///`
@@ -350,7 +350,7 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   case, no longer reaches the earlier ones. `// muter:disable-next-line` and
   `// muter:disable-declaration` leave out one line or one declaration, with no `muter:enable` to forget
   ([#115](https://github.com/Joseph-Cursio/SwiftMutator/issues/115)). See
-  [Leaving code out](../README.md#leaving-code-out).
+  [Leaving code out](what-gets-mutated.md#leaving-code-out).
 - **Logging through the injected printer**, so log output can be captured and tested.
 
 Fixes that apply to Muter are offered upstream too.
