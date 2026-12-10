@@ -199,6 +199,29 @@ final class DisableTagTests: MuterTestCase {
         XCTAssertEqual(try changes(in: code, by: .flipBooleanLiteral), ["2 changed true to false"])
     }
 
+    // A tag on a line of its own before an operator is in the operator's leading trivia. Each operator used to add its
+    // mutants before the visitor read where the operator was, so it went by the left operand's state and missed it.
+    func test_aDisableBetweenAnOperatorAndItsLeftOperand_leavesTheOperatorOff() throws {
+        for (operatorId, symbol) in [
+            (MutationOperator.Id.relationalBoundary, "<"), (.ror, "<"), (.logicalOperator, "&&"),
+            (.arithmeticOperator, "-"),
+        ] {
+            let code = "func f() {\n    return a\n        // muter:disable\n        \(symbol) b\n}"
+            XCTAssertEqual(try mutants(in: code, by: operatorId).map(\.snapshot.after), [], operatorId.rawValue)
+        }
+    }
+
+    func test_anEnableBetweenAnOperatorAndItsLeftOperand_turnsTheOperatorBackOn() throws {
+        for (operatorId, symbol, expected) in [
+            (MutationOperator.Id.relationalBoundary, "<", ["<="]), (.ror, "<", ["!=", "false"]),
+            (.logicalOperator, "&&", ["||"]), (.arithmeticOperator, "-", ["+"]),
+        ] {
+            let code = "func f() {\n    // muter:disable\n    return a\n        // muter:enable\n        \(symbol) b\n}"
+            let mutated = try mutants(in: code, by: operatorId).map(\.snapshot.after).sorted()
+            XCTAssertEqual(mutated, expected, operatorId.rawValue)
+        }
+    }
+
     func test_aMentionOfATagInABlockComment_doesNothing() throws {
         let code = "func f() {\n    /* uses muter:disable */\n    g(true)\n}"
         XCTAssertEqual(try changes(in: code, by: .flipBooleanLiteral), ["3 changed true to false"])
