@@ -324,8 +324,8 @@ A CI job can fail on mutation testing without parsing a report: `run`, `run-with
   more than that many points below the baseline file's. See
   [Failing on a score drop](Docs/ci-checks.md#failing-on-a-score-drop).
 - **Doubtful kills.** `--max-doubtful-kills <count>` fails a run that counts more kills than that
-  which its own evidence doesn't back: kills only suspect tests made, or whose code never
-  ran. See [Failing on doubtful kills](Docs/ci-checks.md#failing-on-doubtful-kills).
+  which its own evidence doesn't back: kills only suspect tests made, which no rerun alone settled,
+  or whose code never ran. See [Failing on doubtful kills](Docs/ci-checks.md#failing-on-doubtful-kills).
 
 The other statuses say what stopped a run, such as 3 when the tests fail with no mutant on:
 [Exit status](Docs/ci-checks.md#exit-status) lists them all. [Running in CI](Docs/running-in-ci.md)
