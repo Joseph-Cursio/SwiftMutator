@@ -26,7 +26,7 @@ swift-mutator mutate-without-running --sample 200 --seed 157871
 
 Made with `--project-folder`, from another folder than the project's, the copy is named in full, and the command that tests the plan takes the same flag: `swift-mutator run-without-mutating --project-folder /Users/me/Foo /Users/me/Foo/muter-mappings.json`.
 
-A plan's run tests its copy as it is, so it doesn't take [mutants that don't compile](../README.md#mutants-that-dont-compile) out of the build, as a run that finds its own mutants does: one stops the run at its build, at the baseline, or for xcodebuild in its build for testing, with exit status 3 (earlier SwiftMutators exited with 255 for xcodebuild's). Fix it in the copy, or make the plan again without its operator.
+A plan's run tests its copy as it is, so it doesn't take [mutants that don't compile](what-gets-mutated.md#mutants-that-dont-compile) out of the build, as a run that finds its own mutants does: one stops the run at its build, at the baseline, or for xcodebuild in its build for testing, with exit status 3 (earlier SwiftMutators exited with 255 for xcodebuild's). Fix it in the copy, or make the plan again without its operator.
 
 ## Making the plan again
 

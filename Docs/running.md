@@ -11,7 +11,7 @@ project, runs its tests, or both, and may take `buildTimeout` seconds:
 - the coverage run. Stopped there, mutation testing goes on without coverage, as after any coverage
   failure.
 - each xcodebuild build for testing, the first and any build again without
-  [mutants that don't compile](../README.md#mutants-that-dont-compile).
+  [mutants that don't compile](what-gets-mutated.md#mutants-that-dont-compile).
 - each baseline run, the first and any run again without mutants that don't compile.
 - a worker clone's baseline, and an xcodebuild worker's run with no mutant on, on its simulator or
   on a Mac, which doesn't build but runs the tests one at a time. They run at once, so each may take

@@ -21,7 +21,7 @@
   discovery ends and writes none (see [Failing on new survivors](#failing-on-new-survivors)).
 - **3** when the baseline run, with no mutant on, failed in the project's copy, or in a parallel
   worker's clone of it when `mutationTestWorkers` or `--workers` asked for those workers, for any
-  reason but [mutants that don't compile](../README.md#mutants-that-dont-compile) outside a test plan, or an
+  reason but [mutants that don't compile](what-gets-mutated.md#mutants-that-dont-compile) outside a test plan, or an
   xcodebuild project didn't build for testing, or one of these ran past `buildTimeout` (see
   [Time limits before the first mutant](running.md#time-limits-before-the-first-mutant)). Nothing was
   tested. The message lists the tests the baseline failed, up to 20, before its log. A clone that

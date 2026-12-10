@@ -31,7 +31,7 @@ what SwiftMutator does, as examples that run as tests.
   [Failing on doubtful kills](Docs/ci-checks.md#failing-on-doubtful-kills)
 - What gets mutated: [Mutants outside function bodies](Docs/what-gets-mutated.md#mutants-outside-function-bodies),
   [Code an `#if` leaves out](Docs/what-gets-mutated.md#code-an-if-leaves-out),
-  [Mutants that don't compile](#mutants-that-dont-compile),
+  [Mutants that don't compile](Docs/what-gets-mutated.md#mutants-that-dont-compile),
   [Leaving code out](#leaving-code-out), [Choosing the files](#choosing-the-files),
   [Choosing the operators](#choosing-the-operators)
 - Running: [Time limits before the first mutant](Docs/running.md#time-limits-before-the-first-mutant),
@@ -245,7 +245,7 @@ wrong either way: an argument for a check the build doesn't make changes nothing
 - **Warnings as errors.** A mutant can make code the compiler warns about, and with warnings as
   errors that is a build error: the mutants it is blamed on are taken out of the build, each such
   error costs a build, and one no mutant can be blamed for stops the run (see
-  [Mutants that don't compile](#mutants-that-dont-compile)). For xcodebuild, add
+  [Mutants that don't compile](Docs/what-gets-mutated.md#mutants-that-dont-compile)). For xcodebuild, add
   `SWIFT_TREAT_WARNINGS_AS_ERRORS=NO` to `arguments`; for `swift test`, leave `-warnings-as-errors`
   out of them.
 - **Linters in the build.** Each mutated file starts with `// swiftlint:disable all`, yet a SwiftLint
@@ -293,70 +293,6 @@ wrong either way: an argument for a check the build doesn't make changes nothing
   `arguments`, or `--skip` in `swift test`'s.
 - **The score.** 100% is rarely reachable: some survivors no test can kill. Label them rather than
   chase them (see [Triaging survivors](#triaging-survivors)).
-
-## Mutants that don't compile
-
-All of a run's mutants are compiled into one build, so one that doesn't compile would fail the build
-of all the others. A mutant can fail to compile where the rewrite is right: `<` to `<=` on a type that
-defines only `<`.
-
-So when a run's baseline fails to compile, SwiftMutator matches each error in a rewritten file to the
-mutants at fault, writes the file again without them, and builds again, until the build passes, no
-mutant can be blamed, or 20 builds have failed:
-
-```
-🔁 The build failed where 1 mutant is, so SwiftMutator is building again without it.
-💾 SwiftMutator saves each mutant's result as it finishes, in /Users/me/Foo_muter_logs/…/results.jsonl
-⚠️ 1 mutant doesn't compile, so SwiftMutator took it out of the build, and won't test it. The score leaves it out, the reports list it as a build error, and --resume tries it again:
-  Sources/Foo/Version.swift:9:19 RelationalBoundary (changed < to <=): binary operator '<=' cannot be applied to two 'Version' operands
-```
-
-- **What it records.** Each one is a build error, in the results file and in every report, with a log
-  of its own that gives the compiler's error. Its tests never ran, so it counts for neither the score
-  nor the 5 build errors in a row that stop a run. The run ends by saying how many there were. A
-  file whose every mutant was a build error has no score in the reports' file tables, which show
-  "none", and the JSON report leaves out its `mutationScore`.
-- **Which mutants it blames.** An error in a mutant's own code takes out that mutant. An error on a
-  list of mutants as a whole takes out the list. An error elsewhere, such as a missing `return`, takes
-  out the mutants around it that remove a statement, and if it stays, the other mutants of the
-  function, accessor or closure around it, or if it has none, of its file. The warning says how many
-  went with others, and may compile, and `--fail-under` counts those as not killed. The compiler can report one error of many per build, and each
-  build takes time, so after 5 failed builds errors are blamed on the code around them, and after 10
-  on their files.
-- **Result builders without `buildEither`.** A switch is an `if` with an `else`, which a result
-  builder takes only if it has `buildEither`. SwiftUI's builders do, but a project's own may not:
-  "closure containing control flow statement cannot be used with result builder". Which builder a
-  closure gets can't be told from its code, so the build finds out. When the closure holds one
-  expression, SwiftMutator then switches it in a closure called on the spot, which the builder takes
-  as one expression, and builds again with its mutants still in:
-
-  ```
-  🔁 The build failed where a result builder can't take an `if`, so SwiftMutator is building again with the switch of 3 mutants in a closure called on the spot.
-  ```
-
-  A closure of more than one expression, or one that reads `$0`, can't be switched that way, so its
-  mutants are taken out.
-- **What still stops a run.** An error in a file with no mutants left, in a file SwiftMutator didn't
-  rewrite, or in an `import`, is your project's own: the run stops as it would have, exiting with 3,
-  with the log of the last build. Earlier SwiftMutators exited with 255 for xcodebuild. An error in the code SwiftMutator adds
-  to a file, a switch's condition or the environment it reads, stops the run too. No mutant is to
-  blame for it, and it is a bug in SwiftMutator: please report it. So does a 21st failed build, which
-  can take a project with mutants that don't compile in very many files: leave those files out with
-  `--files-to-mutate` or `exclude`, or their operators with `--skip-operators`.
-- **The failed builds' logs** are in the run's log folder, as `failed build 1.log` and so on. The
-  last build's is too, as `baseline run.log` when it was a baseline.
-- **Resuming.** `--resume` tests build errors again, so each session finds these mutants again, which
-  costs the failed builds again, even with nothing else left to test.
-- **Test plans.** A test plan's run tests its copy as it is, and stops at a compile error: fix it in
-  the copy, or make the plan again without its operator (`--skip-operators`). See
-  [The test plan](Docs/test-plan.md).
-- **Limit.** Under `-diagnostic-style=llvm` the compiler doesn't count a lone carriage return as a
-  line break, so in a file that has any, an error can be blamed on the wrong mutants. They are still
-  reported as build errors.
-
-If every mutant fails to compile, nothing is tested, and a run with a threshold fails. A run with none
-exits with 0, as a finished run does, having said it tested nothing. `summary.json` then has no
-`mutationScore`, and the Xcode format lists the warning as an issue.
 
 ## Test plans
 
@@ -2694,7 +2630,7 @@ take that folder too. The report at the end covers every mutant, kept or tested,
   [run again](#timeouts-are-run-again): one that a stop, or a SwiftMutator from before reruns, left
   unconfirmed is tested again, and retesting can only raise the score. These are tested again:
   - build errors, including test runs that couldn't start, and
-    [mutants that don't compile](#mutants-that-dont-compile);
+    [mutants that don't compile](Docs/what-gets-mutated.md#mutants-that-dont-compile);
   - mutants in a file that changed, and mutations that changed;
   - mutants whose place and operator appear more than once in a file, as they share a switch ID;
   - timeouts of a session on several workers that weren't run again, which the summary counts as
