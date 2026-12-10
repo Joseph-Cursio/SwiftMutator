@@ -101,6 +101,17 @@ let package = Package(
                 "__Snapshots__",
                 "runRegressionTests.sh"
             ]
-        )
+        ),
+        // The living documentation in Specs: a Gherkin parser and runner of its own, with no dependencies, and its
+        // tests. See Specs/README.md.
+        .target(
+            name: "Gherkin",
+            path: "Specs/Gherkin"
+        ),
+        .testTarget(
+            name: "GherkinTests",
+            dependencies: ["Gherkin"],
+            path: "Specs/GherkinTests"
+        ),
     ]
 )
