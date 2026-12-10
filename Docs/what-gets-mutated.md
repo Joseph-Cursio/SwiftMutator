@@ -235,4 +235,4 @@ func a() { … }           // left out, as is everything up to the muter:enable
 A directive is the comment's first word, so `// muter:disable because it's generated` counts, and
 `// see muter:disable` or `// muter:disabled` doesn't. Any kind of comment works: `//`, `///`,
 `/* */` and `/** */`. Code a directive leaves out has no mutants, and isn't counted among those
-dropped. A file is left out by [`exclude`](../README.md#choosing-the-files).
+dropped. A file is left out by [`exclude`](configuration.md#choosing-the-files).

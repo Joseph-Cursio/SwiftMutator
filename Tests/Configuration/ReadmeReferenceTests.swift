@@ -2,25 +2,26 @@ import ArgumentParser
 @testable import muterCore
 import XCTest
 
-/// README.md is the user guide, and its reference sections must keep up with the code: every configuration key is a
-/// row of the Configuration table, and every command has a subsection of Commands and flags that names each of its
-/// flags and no other (#124).
+/// README.md and the Docs pages it links are the user guide, and their reference sections must keep up with the code:
+/// every configuration key is a row of the table in Docs/configuration.md, and every command has a subsection of
+/// Commands and flags that names each of its flags and no other (#124).
 final class ReadmeReferenceTests: MuterTestCase {
     func test_everyConfigurationKey_isARowOfTheConfigurationTable() throws {
-        let lines = try section("Configuration").split(separator: "\n")
+        let lines = try String(contentsOfFile: Self.path("Docs/configuration.md"), encoding: .utf8)
+            .split(separator: "\n")
         let header = try XCTUnwrap(
             lines.firstIndex { $0.hasPrefix("| Key |") },
-            "README.md's Configuration section has no table of keys."
+            "Docs/configuration.md has no table of keys."
         )
         let table = lines[header...].prefix { $0.hasPrefix("|") }
         let rows = Set(table.compactMap(Self.keyOfRow))
         let keys = MuterConfiguration.CodingKeys.allCases.map(\.rawValue)
 
         for key in keys {
-            XCTAssertTrue(rows.contains(key), "README.md's Configuration table has no row for `\(key)`.")
+            XCTAssertTrue(rows.contains(key), "Docs/configuration.md's table has no row for `\(key)`.")
         }
         for row in rows.subtracting(keys).sorted() {
-            XCTFail("README.md's Configuration table has a row for `\(row)`, which isn't a configuration key.")
+            XCTFail("Docs/configuration.md's table has a row for `\(row)`, which isn't a configuration key.")
         }
     }
 
@@ -178,19 +179,20 @@ final class ReadmeReferenceTests: MuterTestCase {
 
     /// README.md's `## <title>` section, up to the next `## ` heading.
     private func section(_ title: String) throws -> String {
-        let readme = try String(contentsOfFile: Self.readmePath, encoding: .utf8)
+        let readme = try String(contentsOfFile: Self.path("README.md"), encoding: .utf8)
         let start = try XCTUnwrap(readme.range(of: "\n## \(title)\n"), "README.md has no ## \(title) section.")
         let rest = readme[start.upperBound...]
         let end = rest.range(of: "\n## ")?.lowerBound ?? rest.endIndex
         return String(rest[..<end])
     }
 
-    private static var readmePath: String {
+    /// A file of the repository, by its path from the root.
+    private static func path(_ relative: String) -> String {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent() // Configuration
             .deletingLastPathComponent() // Tests
             .deletingLastPathComponent()
-            .appendingPathComponent("README.md")
+            .appendingPathComponent(relative)
             .path
     }
 }

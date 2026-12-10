@@ -46,7 +46,7 @@ Some comparisons get no constant, and their operator is swapped instead, `==` to
 * **A comparison in a sequence the standard library's operators can't fold,** as one with an operator of the project's own precedence, `a <~> b == c`, is. Which part of the sequence is the comparison isn't known.
 * **A comparison that holds a closure's only use of its highest `$` argument,** as in `items.filter { $0 > 1 }`. A closure that names no parameters takes as many as the highest `$` argument it uses says, so `items.filter { false }` takes none, which doesn't compile. `items.filter { item in item > 1 }` gets its constant.
 
-A comparison that decides the condition of a `while` or `repeat`-`while`, alone or through `||`, `!` and parentheses, gets no constant that makes that condition always true: `while a <= b` keeps only its swap, `while a != b` and `repeat { ... } while a == b` only `false`, and `while !(a < b)` only its swap. `while true` would run until the time limit and end as a timeout, which the score counts as a survivor, and with several workers is [run again](../README.md#timeouts-are-run-again). What is left is wrong only where the negation is too, so `NegateConditional` still leaves such a condition to this operator. Through `&&`, or beside another condition after a comma, the rest of the condition can still end the loop, and both constants are kept, as they are in an `if` or `guard`.
+A comparison that decides the condition of a `while` or `repeat`-`while`, alone or through `||`, `!` and parentheses, gets no constant that makes that condition always true: `while a <= b` keeps only its swap, `while a != b` and `repeat { ... } while a == b` only `false`, and `while !(a < b)` only its swap. `while true` would run until the time limit and end as a timeout, which the score counts as a survivor, and with several workers is [run again](configuration.md#timeouts-are-run-again). What is left is wrong only where the negation is too, so `NegateConditional` still leaves such a condition to this operator. Through `&&`, or beside another condition after a comma, the rest of the condition can still end the loop, and both constants are kept, as they are in an `if` or `guard`.
 
 Only an operator in an expression is mutated: an operator's declaration, such as `static func < (lhs: Self, rhs: Self) -> Bool`, and a generic constraint, such as `where T == Int`, are not. A `muter:disable` comment that leaves out any of a comparison's mutants leaves out all of them, as it does both of [`ReplaceBooleanValue`](#replace-boolean-value)'s.
 
@@ -257,7 +257,7 @@ Some conditions are left alone:
 
 The condition of `repeat`-`while`, a ternary and a `case`'s `where` aren't mutated.
 
-A negated `while` condition can loop forever. The mutant is then stopped at its time limit and ends as a timeout, which the score counts as a survivor, unless the log already shows a failed test or a crash. With several workers it is [run again](../README.md#timeouts-are-run-again), at the cost of a second limit.
+A negated `while` condition can loop forever. The mutant is then stopped at its time limit and ends as a timeout, which the score counts as a survivor, unless the log already shows a failed test or a crash. With several workers it is [run again](configuration.md#timeouts-are-run-again), at the cost of a second limit.
 
 A few negated conditions don't compile, and are [left out as build errors](what-gets-mutated.md#mutants-that-dont-compile), at the cost of a rebuild:
 

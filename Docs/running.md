@@ -223,7 +223,7 @@ mutant's switch, which shows it could have made the first. They sit in
   again without running its code stays a kill, and the run ends with a warning, its log kept. Its
   tests fail whatever the mutant, so there's no other verdict to give it.
 - **A timeout whose code never ran** is tested again the same way, on one worker. With more, every
-  timeout is [tested again](../README.md#timeouts-are-run-again) already.
+  timeout is [tested again](configuration.md#timeouts-are-run-again) already.
 - **Not every run can show this.** In a session none of whose runs shows either file, every verdict
   stands as it would have, with no `activated`, nothing is tested again, and the session says so. A
   sandboxed test host can't write beside the project, as a run under the App Sandbox showed, and a test

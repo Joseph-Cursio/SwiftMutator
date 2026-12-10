@@ -108,7 +108,7 @@ extension LoadConfigurationTests {
             "Could not find muter.conf at path \(fixturesDirectory)/muter.conf.yml. There is more than one Xcode "
                 + "workspace in the project's folder (A.xcworkspace, B.xcworkspace), so SwiftMutator can't tell which "
                 + "one runs your tests. Name one with `--workspace <path>`, or write muter.conf.yml yourself: see "
-                + "Configuration in SwiftMutator's README."
+                + "Docs/configuration.md in SwiftMutator's repository."
         )
     }
 

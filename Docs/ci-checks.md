@@ -119,7 +119,7 @@ A project with survivors it hasn't killed yet can't fail a pull request on any s
 with those of a *baseline file*, which `--write-baseline <file>` saves from a whole run, and the
 run fails when more of them are new than `--max-new-survivors` allows, 0 unless it says otherwise.
 The three flags are on `run`, `run-without-mutating` and `report`. A run also takes the first two
-as keys in `muter.conf.yml`, `baseline` and `maxNewSurvivors` (see [Configuration](../README.md#configuration)),
+as keys in `muter.conf.yml`, `baseline` and `maxNewSurvivors` (see [Configuration](configuration.md)),
 and each flag takes the place of its own key alone: `--max-new-survivors` with a `baseline` key
 counts against the key's file. A key's path is relative to the project's folder. `report` reads no
 configuration, so it takes the flags alone. `--write-baseline` has no key. A baseline file isn't
@@ -153,7 +153,7 @@ is read as the run starts, and replaced at the end.
 
 - **What a survivor is.** A mutant the tests didn't kill: one that survived, timed out, or whose
   code no test ran. A timeout and a survivor flip between runs (see
-  [Timeouts are run again](../README.md#timeouts-are-run-again)), and both count against the score, so the file
+  [Timeouts are run again](configuration.md#timeouts-are-run-again)), and both count against the score, so the file
   counts them as one: a survivor that times out now is still the same survivor. The file records
   how each survived, for reading only.
 - **Code no test ran counts.** With coverage on, as by default, a run makes no mutant in code no test

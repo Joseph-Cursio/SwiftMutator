@@ -95,7 +95,7 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   and a `main.swift`'s statements are mutated too, each switched by itself
   (see [Mutants outside function bodies](what-gets-mutated.md#mutants-outside-function-bodies)).
 - **Parallel workers:** a SwiftPM project tests several mutants at once by default, each in its own
-  APFS clone of the mutated project (see [Workers and release mode](../README.md#workers-and-release-mode)).
+  APFS clone of the mutated project (see [Workers and release mode](configuration.md#workers-and-release-mode)).
   `mutationTestWorkers: N` or `--workers N` chooses how many. Each clone is built once before
   testing, which costs one extra build, and about one build folder of disk, per worker, but keeps
   tests that write files next to their sources from sharing them across workers. A run whose tests
@@ -105,11 +105,11 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   An xcodebuild project that tests on a simulator has one simulator per worker instead, from one
   build: 2 by default on a Mac with 4 or more processors and 32 GB or more, once there are 50 or
   more mutants, unless the baseline shows your destination would be faster, or as many as
-  `mutationTestWorkers` or `--workers` asks for (see [xcodebuild workers](../README.md#xcodebuild-workers)).
+  `mutationTestWorkers` or `--workers` asks for (see [xcodebuild workers](configuration.md#xcodebuild-workers)).
   One that tests on a Mac, with no app-hosted or UI test target, as a Swift package does, tests
-  from one build on the Mac with as many workers as SwiftPM by default (see [On a Mac](../README.md#on-a-mac)).
+  from one build on the Mac with as many workers as SwiftPM by default (see [On a Mac](configuration.md#on-a-mac)).
   What tests share outside the copy can still give false kills (see [Tests that share state across
-  workers](../README.md#tests-that-share-state-across-workers)).
+  workers](configuration.md#tests-that-share-state-across-workers)).
 - **One environment for every `swift test` run:** a mutant is switched on by its ID in a file
   beside the worker's folder, such as `MyPackage_mutated.active-mutant`, not by a variable of its
   own, so your tests don't find it among the package's files or in its `git status`. For a package
@@ -158,7 +158,7 @@ SwiftMutator started from Muter's `master` at that fork and adds:
     under `swift test` (a run with more than one worker prints a line); what the baselines and
     `swift test` runs write, a suite you open with a fixed `UserDefaults(suiteName:)`, the keychain,
     fixed temporary paths and ports (see
-    [Tests that share state across workers](../README.md#tests-that-share-state-across-workers)).
+    [Tests that share state across workers](configuration.md#tests-that-share-state-across-workers)).
 - **A default timeout:** without `mutationTestTimeout`, a mutant's test run stops after a limit
   based on how long your tests take, so a mutant that loops forever can't hang the run.
   SwiftMutator times one run of a mutant's test command with no mutant on, just after the
@@ -168,13 +168,13 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   switched on, on the first worker, after the workers' runs with no mutant on, so it doesn't pay
   for a simulator's first install and launch. For another build system, or when that run fails, it
   allows 3× the baseline, build included, and at least 10 s, or 3× a lone xcodebuild worker's run
-  with no mutant on, on [a simulator of its own](../README.md#one-worker-on-a-simulator-of-its-own), when that
+  with no mutant on, on [a simulator of its own](configuration.md#one-worker-on-a-simulator-of-its-own), when that
   took longer: the baseline may have spread its tests over parallel testing's clones, and the
   worker tests one at a time. A timeout counts as a survivor, so if your tests set limits of their
   own, such as Swift Testing's `.timeLimit`, which is at least a minute, set `mutationTestTimeout`
   above them: otherwise a mutant that only your tests' limit would catch ends as a timeout. With
   several workers, each timeout is run again at lower load once the other mutants are tested: see
-  [Timeouts are run again](../README.md#timeouts-are-run-again).
+  [Timeouts are run again](configuration.md#timeouts-are-run-again).
 - **Coverage with several test bundles:** Swift 6.4's build system makes a test bundle for each
   test target, which Muter's coverage step can't read, so it tested every mutant, even in code no
   test runs. SwiftMutator exports the coverage of every bundle at once, leaves out the files no
@@ -322,7 +322,7 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   keeps the excludes and the coverage filter, which it used to skip, and says which of its entries
   leave no file, which it used to drop without a word; a file named twice is mutated once. An empty
   `exclude` entry, which used to leave out every file, is refused. See
-  [Choosing the files](../README.md#choosing-the-files).
+  [Choosing the files](configuration.md#choosing-the-files).
 - **Time limits before the first mutant** ([#117](https://github.com/Joseph-Cursio/SwiftMutator/issues/117)):
   `buildTimeout`, which limited only the coverage run, now also limits each xcodebuild build for
   testing, each baseline run and each worker clone's, and gives the timed test run a limit from the

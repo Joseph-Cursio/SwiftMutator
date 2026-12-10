@@ -7,8 +7,8 @@ import XCTest
 /// its own programs, so `/bin/sh` and `swift` keep the `TMPDIR` they are given.
 final class WorkerTemporaryFolderVariableTests: GeneratedCodeTestCase {
     // Foundation's temporary directory comes from `confstr`, and doesn't follow TMPDIR. The variable that moves it is
-    // undocumented: if this fails, workers' tests that use Foundation's temporary directory share it again, so the
-    // README's "Tests that share state across workers" no longer holds.
+    // undocumented: if this fails, workers' tests that use Foundation's temporary directory share it again, so
+    // "Tests that share state across workers", in Docs/configuration.md, no longer holds.
     func test_theVariableMovesFoundationsTemporaryDirectory() throws {
         let source = directory.appendingPathComponent("main.swift")
         let program = directory.appendingPathComponent("program")
