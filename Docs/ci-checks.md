@@ -11,9 +11,10 @@
   `maxDoubtfulKills` (see [Failing on doubtful kills](#failing-on-doubtful-kills)), and when there
   is nothing to mutate, as for a `--since` change with no Swift file, or a `--shard` that holds no
   mutant.
-- **2** when the run finished with its headline score below `--fail-under` or `failUnder`, or with
-  every mutant a build error, whatever the threshold, or with more new survivors against the
-  baseline file, `--baseline`'s or `baseline`'s, than `--max-new-survivors` or `maxNewSurvivors`
+- **2** when the run finished with a score below `--fail-under` or `failUnder` (see
+  [Which score](#failing-on-a-low-score)), or when every mutant was a build error and a score
+  threshold was set, or with more new survivors against the baseline file, `--baseline`'s or
+  `baseline`'s, than `--max-new-survivors` or `maxNewSurvivors`
   allows, or with its score more than `--max-score-drop` or `maxScoreDrop` points below that file's,
   or with more doubtful kills than `--max-doubtful-kills` or `maxDoubtfulKills` allows. Every failed
   check exits with 2. Every report, the results file and `summary.json` were written first, but for
@@ -69,9 +70,10 @@ without parsing a report. It is a percent from 0 to 100, written in plain digits
 decimals, such as `80` or `72.5`; anything else, such as `1e2` or `0x50`, is a usage error, 64, or
 for the key a configuration error, 255.
 
-- **Which score.** The headline score, the one every report prints, which counts kills by suspect
-  tests too, but not one that [no longer failed when tested again alone](results-and-logs.md#kills-tested-again-alone).
-  The exact score is compared, killed over scored, never the whole percent the reports
+- **Which score.** The check starts with the headline score's counts, including kills by suspect
+  tests but not one that [no longer failed when tested again alone](results-and-logs.md#kills-tested-again-alone).
+  It adds mutants taken out of the build with others to the scored count, but not to the killed
+  count. The exact score is compared, killed over scored, never the whole percent the reports
   show, so a change in how the score is shown can't change the verdict, and a score equal to the
   threshold passes: 29 killed of 50 scored is 58%, and passes `--fail-under 58`.
 - **When it is checked.** Once the run finishes, after every report, the results file and
@@ -85,10 +87,10 @@ for the key a configuration error, 255.
 
   The score shows as many decimals as the threshold has, at least one, truncated, so it never
   shows on the other side of the threshold.
-- **When nothing was scored.** A run whose every mutant was a build error, as when none compiles,
-  fails, with status 2: there was something to measure, and nothing shows the threshold is met. A
-  run with nothing to mutate, as for a `--since` change with no Swift file, or a `--shard` that
-  holds no mutant, exits with 0 as before, and says nothing of it.
+- **When nothing was scored.** A run whose every mutant was a build error fails the check with
+  status 2 if a threshold was set, even if it was 0%. Without a threshold, these build errors
+  alone do not make a finished run exit nonzero. A run with nothing to mutate, as for a `--since`
+  change with no Swift file or a `--shard` that holds no mutant, passes without a score verdict.
 - **Mutants left out of the score.** The score leaves out build errors, so taking mutants that don't
   compile out of a run can raise it, and the verdict's line says how many there were. A mutant taken out
   with others may compile, so taking it out can't help a run pass: the threshold is checked against

@@ -1,9 +1,9 @@
 import ArgumentParser
 
 /// The statuses SwiftMutator's own commands exit with, besides 0, a usage error's 64, `report`'s 1 for a results file
-/// it can't read, and 128 plus the signal for a run a signal stopped (`Interruptions.exit(by:)`): 2 for a score below
-/// `--fail-under`, or every mutant a build error, or more new survivors than `--max-new-survivors` allows against
-/// `--baseline`'s file, or a score more than `--max-score-drop` points below that file's, or more doubtful kills than
+/// it can't read, and 128 plus the signal for a run a signal stopped (`Interruptions.exit(by:)`): 2 for a failed
+/// score check (`ScoreGate`), or more new survivors than `--max-new-survivors` allows against `--baseline`'s file,
+/// or a score more than `--max-score-drop` points below that file's, or more doubtful kills than
 /// `--max-doubtful-kills` allows, 3 for a failed baseline, 4 for mutation testing an error stopped partway, 5, 6 and
 /// 7 for a refused resume, lock or test plan, 8 for a refused baseline file, and 255 for any other error.
 extension ExitCode {
@@ -12,8 +12,8 @@ extension ExitCode {
     /// always has.
     static let stoppedOnAnError = ExitCode(-1)
 
-    /// The headline score is below the threshold `--fail-under` or `failUnder` sets, or every mutant was a build error
-    /// (`ScoreGate`), or more of the run's survivors are new against `--baseline`'s file than `--max-new-survivors`
+    /// The score `ScoreGate` checks is below the configured threshold, or every mutant was a build error while
+    /// a threshold was set, or more of the run's survivors are new against `--baseline`'s file than `--max-new-survivors`
     /// allows (`NewSurvivorsCheck`), or its score fell more than `--max-score-drop` points below that file's
     /// (`ScoreDropCheck`), or more of its kills are doubtful than `--max-doubtful-kills` allows
     /// (`DoubtfulKillsCheck`): every failed check exits with it. Every report, the results file and

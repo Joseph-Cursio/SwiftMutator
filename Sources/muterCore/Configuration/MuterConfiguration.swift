@@ -99,8 +99,9 @@ struct MuterConfiguration: Equatable, Codable {
     /// Each mutated file turns every rule off, so a phase only costs time on each build of the copy. It changes no
     /// result, so a resume lets it change. A `var` only so `overriding` can copy `self` and change just this field.
     var keepSwiftLintPhases: ConfigurationSwitch
-    /// The percent, from 0 to 100, up to 6 decimals, below which a finished run's headline score fails it with status 2
-    /// (`failUnder:`, `ScoreGate`); nil, the default, checks none. It changes no result, so a resume lets it change.
+    /// The percent, from 0 to 100, up to 6 decimals, below which `ScoreGate` fails a finished run with status 2.
+    /// The check counts mutants taken out of the build with others as not killed; nil, the default, checks none.
+    /// It changes no result, so a resume lets it change.
     /// A `var` only so `overriding` can copy `self` and change just this field.
     var failUnder: Double?
     /// The baseline file a finished run's survivors and score are compared with, and how far they may fall short of it,
