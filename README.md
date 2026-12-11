@@ -354,8 +354,8 @@ The other operators, the ways code is left out, and how a run counts its results
 ## Development
 
 `make test` runs the unit tests (the `muterTests` target), and
-`swift test --filter '^(GherkinTests|muterSpecs)\.'` runs the [specs](#behavior) and their
-runner's own tests. CI runs both on every pull request and every push to `main`, on two Xcode
+`swift test --filter '^muterSpecs\.'` runs the [specs](#behavior), with the runner from
+[SwiftGherkin](https://github.com/Joseph-Cursio/SwiftGherkin). CI runs both on every pull request and every push to `main`, on two Xcode
 versions and on Linux (see [ci.yml](.github/workflows/ci.yml)).
 [CONTRIBUTING.md](CONTRIBUTING.md) covers the toolchain you need, the acceptance and regression
 tests, which CI doesn't run, and pull requests. [Docs/Architecture.md](Docs/Architecture.md) says

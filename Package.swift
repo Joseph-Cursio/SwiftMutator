@@ -18,6 +18,7 @@ let package = Package(
         .package(url: "https://github.com/onevcat/Rainbow.git", from: "4.2.0"),
         .package(url: "https://github.com/dduan/Pathos.git", from: "0.4.2"),
         .package(url: "https://github.com/johnsundell/plot.git", from: "0.14.0"),
+        .package(url: "https://github.com/Joseph-Cursio/SwiftGherkin.git", from: "0.1.0"),
         .package(url: "https://github.com/krzysztofzablocki/Difference.git", from: "1.1.0"),
         .package(url: "https://github.com/jpsim/Yams.git", from: "6.1.0"),
         .package(url: "https://github.com/pointfreeco/swift-snapshot-testing.git", from: "1.18.7"),
@@ -102,21 +103,13 @@ let package = Package(
                 "runRegressionTests.sh"
             ]
         ),
-        // The living documentation in Specs: a Gherkin parser and runner of its own, with no dependencies, its tests,
-        // and the step definitions that run Specs/Features against muterCore. See Specs/README.md.
-        .target(
-            name: "Gherkin",
-            path: "Specs/Gherkin"
-        ),
-        .testTarget(
-            name: "GherkinTests",
-            dependencies: ["Gherkin"],
-            path: "Specs/GherkinTests"
-        ),
+        // The living documentation in Specs: the step definitions that run Specs/Features against muterCore, with
+        // SwiftGherkin's parser and runner. See Specs/README.md.
         .testTarget(
             name: "muterSpecs",
             dependencies: [
-                "Gherkin",
+                .product(name: "Gherkin", package: "SwiftGherkin"),
+                .product(name: "GherkinTesting", package: "SwiftGherkin"),
                 "muterCore",
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
                 .product(name: "SwiftParser", package: "swift-syntax"),

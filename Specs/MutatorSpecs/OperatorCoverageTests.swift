@@ -1,4 +1,5 @@
 import Gherkin
+import GherkinTesting
 @testable import muterCore
 import Testing
 
