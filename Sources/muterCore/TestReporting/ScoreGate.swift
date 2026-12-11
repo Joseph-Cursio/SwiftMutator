@@ -5,9 +5,9 @@ import Foundation
 /// headline score, but with any mutant taken out of the build with others counted as not killed, as it may compile, so
 /// taking it out can't help a run pass. It compares the exact score (`exactMutationScore(killed:of:)`), never the whole
 /// percent the reports show, so a change in how the score is shown can't change it, and a score equal to the threshold
-/// passes. A score below it,
-/// or every mutant a build error, whatever the threshold, exits 2 (`ExitCode.scoreBelowThreshold`), once every report
-/// is written.
+/// passes. A score below it, or every mutant a build error, whatever the threshold's value, 0 included, exits 2
+/// (`ExitCode.scoreBelowThreshold`), once every report is written. A run with no threshold has no gate, so every
+/// mutant a build error doesn't fail it.
 struct ScoreGate: Equatable, Sendable {
     /// The thresholds `--fail-under` and `failUnder` take.
     static let percents: ClosedRange<Double> = 0 ... 100
@@ -187,9 +187,10 @@ struct ScoreGate: Equatable, Sendable {
     }
 
     /// The score, truncated to as many decimals as the threshold has, at least 1, so that a failing score shows
-    /// below the threshold, a passing one at or above it, and its whole part is the headline's: 71.4 for 5 of 7
-    /// against 80, 79.9 for 799 of 1000 against 80, 79.96 for 1999 of 2500 against 79.95. Worked out from the counts,
-    /// so no rounding of a `Double` gets in the way.
+    /// below the threshold and a passing one at or above it: 71.4 for 5 of 7 against 80, 79.9 for 799 of 1000 against
+    /// 80, 79.96 for 1999 of 2500 against 79.95. Its whole part is the headline's unless mutants went out of the build
+    /// with others, which count here as not killed: 2 killed with 6 taken out with others shows 25.0, though the
+    /// headline is 100. Worked out from the counts, so no rounding of a `Double` gets in the way.
     private var shownScore: String {
         let decimals = max(1, Self.decimals(of: failUnder))
         var scale = 1

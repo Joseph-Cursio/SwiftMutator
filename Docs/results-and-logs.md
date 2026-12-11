@@ -188,8 +188,8 @@ session [tests again alone](#kills-tested-again-alone), so a resume lets them ch
 file records them, and `swift-mutator report` uses those of the run's last session.
 
 A kill that no longer fails when tested again alone counts as a survivor, in the headline score and
-for `--fail-under`. Any other kill by suspect tests still counts: `--fail-under` checks the headline
-score. Every report also gives the score without the suspect tests, which counts each kill that
+for `--fail-under`. Any other kill by suspect tests still counts, for `--fail-under` too.
+Every report also gives the score without the suspect tests, which counts each kill that
 only suspect tests were recorded failing for as a survivor:
 
 ```
