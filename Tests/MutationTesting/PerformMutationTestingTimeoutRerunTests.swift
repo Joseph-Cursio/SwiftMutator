@@ -201,8 +201,12 @@ final class PerformMutationTestingTimeoutRerunTests: MuterTestCase {
             executable: "/usr/bin/swift", arguments: ["test"], mutationTestWorkers: 2
         )
         state.mutationMapping = try [makeSchemataMapping(lines: Array(1...3))]
-        // The baseline, the clone's build, the three mutants, then the two reruns, one at a time.
-        ioDelegate.testSuiteOutcomes = [.passed, .passed, .timeout, .timeout, .failed, .failed, .failed]
+        // The two workers take the queue's outcomes in whichever order they reach it, so line 3's kill is pinned to its
+        // mutant: lines 1 and 2 time out whichever worker tests them first.
+        let third = try XCTUnwrap(state.mutationMapping.first?.mutationSchemata.last)
+        ioDelegate.outcomesByMutant = [third.id: .failed]
+        // The baseline, the clone's build, lines 1 and 2, then their two reruns, one at a time in line order.
+        ioDelegate.testSuiteOutcomes = [.passed, .passed, .timeout, .timeout, .failed, .failed]
         let mutationTesting = CancellableTask<[MutationTestState.Change]>()
         ioDelegate.whileRunningMutant = { number in
             if number == 4 { mutationTesting.cancel() }
