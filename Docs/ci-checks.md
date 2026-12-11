@@ -11,9 +11,9 @@
   `maxDoubtfulKills` (see [Failing on doubtful kills](#failing-on-doubtful-kills)), and when there
   is nothing to mutate, as for a `--since` change with no Swift file, or a `--shard` that holds no
   mutant.
-- **2** when the run finished with a score below `--fail-under` or `failUnder` (see
-  [Which score](#failing-on-a-low-score)), or when every mutant was a build error and a score
-  threshold was set, or with more new survivors against the baseline file, `--baseline`'s or
+- **2** when the run finished with its score below `--fail-under` or `failUnder` (see
+  [Failing on a low score](#failing-on-a-low-score) for which score), or, with a threshold, with
+  every mutant a build error, or with more new survivors against the baseline file, `--baseline`'s or
   `baseline`'s, than `--max-new-survivors` or `maxNewSurvivors`
   allows, or with its score more than `--max-score-drop` or `maxScoreDrop` points below that file's,
   or with more doubtful kills than `--max-doubtful-kills` or `maxDoubtfulKills` allows. Every failed
@@ -90,7 +90,8 @@ for the key a configuration error, 255.
 - **When nothing was scored.** A run whose every mutant was a build error fails the check with
   status 2 if a threshold was set, even if it was 0%. Without a threshold, these build errors
   alone do not make a finished run exit nonzero. A run with nothing to mutate, as for a `--since`
-  change with no Swift file or a `--shard` that holds no mutant, passes without a score verdict.
+  change with no Swift file or a `--shard` that holds no mutant, exits with 0, threshold or not,
+  and says nothing of it.
 - **Mutants left out of the score.** The score leaves out build errors, so taking mutants that don't
   compile out of a run can raise it, and the verdict's line says how many there were. A mutant taken out
   with others may compile, so taking it out can't help a run pass: the threshold is checked against

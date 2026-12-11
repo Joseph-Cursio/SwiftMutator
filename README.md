@@ -315,8 +315,8 @@ A CI job can fail on mutation testing without parsing a report: `run`, `run-with
 `report` exit with status 2 when a check fails. There are four, and a run can use any of them:
 
 - **A low score.** `--fail-under 80`, or `failUnder` in `muter.conf.yml`, fails a run whose
-  score for the threshold is below 80%. The check counts mutants taken out of the build with
-  others as not killed, so it can be lower than the score in the report. See
+  headline score is below 80%, with mutants taken out of the build with others counted as not
+  killed, so the score it checks can be lower than the report's. See
   [Failing on a low score](Docs/ci-checks.md#failing-on-a-low-score).
 - **New survivors.** `--write-baseline muter.baseline.yml`, on the main branch, saves a whole run's
   survivors, and `--baseline muter.baseline.yml`, on a pull request, fails the run when more of its
