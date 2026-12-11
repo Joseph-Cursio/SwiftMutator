@@ -12,12 +12,12 @@ extension ExitCode {
     /// always has.
     static let stoppedOnAnError = ExitCode(-1)
 
-    /// The score `ScoreGate` checks is below the configured threshold, or every mutant was a build error while
-    /// a threshold was set, or more of the run's survivors are new against `--baseline`'s file than `--max-new-survivors`
-    /// allows (`NewSurvivorsCheck`), or its score fell more than `--max-score-drop` points below that file's
-    /// (`ScoreDropCheck`), or more of its kills are doubtful than `--max-doubtful-kills` allows
-    /// (`DoubtfulKillsCheck`): every failed check exits with it. Every report, the results file and
-    /// `summary.json` were written first, as for any finished run.
+    /// The score `ScoreGate` checks is below the threshold `--fail-under` or `failUnder` sets, or every mutant was a
+    /// build error while a threshold was set, or more of the run's survivors are new against `--baseline`'s file than
+    /// `--max-new-survivors` allows (`NewSurvivorsCheck`), or its score fell more than `--max-score-drop` points below
+    /// that file's (`ScoreDropCheck`), or more of its kills are doubtful than `--max-doubtful-kills` allows
+    /// (`DoubtfulKillsCheck`): every failed check exits with it. Every report, the results file and `summary.json` were
+    /// written first, as for any finished run.
     static let scoreBelowThreshold = ExitCode(2)
 
     /// The baseline run, with no mutant on, failed in the project's copy or in a parallel worker's clone of it
