@@ -5,9 +5,9 @@ import Foundation
 /// headline score, but with any mutant taken out of the build with others counted as not killed, as it may compile, so
 /// taking it out can't help a run pass. It compares the exact score (`exactMutationScore(killed:of:)`), never the whole
 /// percent the reports show, so a change in how the score is shown can't change it, and a score equal to the threshold
-/// passes. A score below it,
-/// or every mutant a build error, whatever the threshold, exits 2 (`ExitCode.scoreBelowThreshold`), once every report
-/// is written.
+/// passes. A score below it, or every mutant a build error, whatever the threshold's value, 0 included, exits 2
+/// (`ExitCode.scoreBelowThreshold`), once every report is written. A run with no threshold has no gate, so every
+/// mutant a build error doesn't fail it.
 struct ScoreGate: Equatable, Sendable {
     /// The thresholds `--fail-under` and `failUnder` take.
     static let percents: ClosedRange<Double> = 0 ... 100
