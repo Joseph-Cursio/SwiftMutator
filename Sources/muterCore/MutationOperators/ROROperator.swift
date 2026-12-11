@@ -120,13 +120,21 @@ enum ROROperator {
     /// `expression` works out, inside any parentheses, `try` and `await`, is one of its comparisons, and that
     /// comparison gets a constant, as one whose value is used and that the standard table folds does. In a loop's
     /// condition, where it leaves out the constant that would keep the loop going, the swap or the other constant
-    /// stands for it. NegateConditional and ReplaceBooleanValue leave such an expression to it.
-    static func comparisonGivenAConstant(in expression: ExprSyntax) -> BinaryOperatorExprSyntax? {
+    /// stands for it. NegateConditional and ReplaceBooleanValue leave such an expression to it. With
+    /// `throughNegations`, which ReplaceBooleanValue asks for, it looks through a prefix `!` too, as a `!` only swaps
+    /// which of the constants is wrong where; NegateConditional strips the `!` itself.
+    static func comparisonGivenAConstant(
+        in expression: ExprSyntax,
+        throughNegations: Bool = false
+    ) -> BinaryOperatorExprSyntax? {
         var expression = expression
         while true {
             if let tuple = expression.as(TupleExprSyntax.self), tuple.elements.count == 1,
                let only = tuple.elements.first, only.label == nil {
                 expression = only.expression
+            } else if throughNegations, let negation = expression.as(PrefixOperatorExprSyntax.self),
+                      negation.operator.text == "!" {
+                expression = negation.expression
             } else if let attempt = expression.as(TryExprSyntax.self), attempt.questionOrExclamationMark?.text != "?" {
                 expression = attempt.expression
             } else if let wait = expression.as(AwaitExprSyntax.self) {

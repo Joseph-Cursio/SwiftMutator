@@ -322,7 +322,8 @@ Feature: RelationalOperatorReplacement asks for a test on each side of a compari
 
   Rule: NegateConditional and ReplaceBooleanValue leave a condition or value that is one comparison to it
 
-    Its constants stand for the comparison's negation, and for ReplaceBooleanValue's `true` and `false`.
+    Its constants stand for the comparison's negation, and for ReplaceBooleanValue's `true` and `false`. Under a `!`
+    too: a `!` only swaps which constant is wrong where.
 
     Scenario: In a run, a condition that is one comparison gets its mutants from it and RelationalBoundary
       Given the Swift file:
@@ -341,6 +342,30 @@ Feature: RelationalOperatorReplacement asks for a test on each side of a compari
       Given the Swift file:
         """swift
         func f(a: Int, b: Int) -> Bool { return a == b }
+        """
+      When every operator looks for mutants
+      Then the mutants come from these operators, in any order:
+        | RelationalOperatorReplacement |
+        | RelationalOperatorReplacement |
+
+    # ReplaceBooleanValue never mutates a condition: this one pins NegateConditional's side of the rule.
+    Scenario: In a run, a condition that is one comparison under a ! gets its mutants from it and RelationalBoundary
+      Given the Swift file:
+        """swift
+        func f(a: Int, b: Int) {
+            guard !(a < b) else { return }
+        }
+        """
+      When every operator looks for mutants
+      Then the mutants come from these operators, in any order:
+        | RelationalBoundary            |
+        | RelationalOperatorReplacement |
+        | RelationalOperatorReplacement |
+
+    Scenario: In a run, a value that is one comparison under a ! gets its mutants from it alone
+      Given the Swift file:
+        """swift
+        func f(a: Int, b: Int) -> Bool { return !(a == b) }
         """
       When every operator looks for mutants
       Then the mutants come from these operators, in any order:
