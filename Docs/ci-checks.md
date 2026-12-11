@@ -319,7 +319,7 @@ usage error.
 
   ```
   ✅ Mutation score 81.2% is 1.4 points below the baseline file muter.baseline.yml's 82.6%, within the 2 allowed.
-  ❌ Mutation score 79.9% is 2.8 points below the baseline file muter.baseline.yml's 82.6%, more than the 2 allowed.
+  ❌ Mutation score 79.9% is 2.7 points below the baseline file muter.baseline.yml's 82.6%, more than the 2 allowed.
   ✅ Mutation score 84.0% is 1.4 points above the baseline file muter.baseline.yml's 82.6%.
   ```
 

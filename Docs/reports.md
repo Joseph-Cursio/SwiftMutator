@@ -250,7 +250,7 @@ only a person can say which. `swift-mutator triage` records what you decided, in
 carry across runs and to the people you work with.
 
 ```
-swift-mutator triage 'Sources/Lint/Rules.swift:42:17 RelationalBoundary' --results '/…/results.jsonl' --label equivalent --note 'count never exceeds limit here'
+swift-mutator triage 'Sources/Lint/Rules.swift:42:17 RelationalBoundary' --results '/…/results.jsonl' --label equivalent --note 'count never equals limit here'
 swift-mutator triage 'Sources/Lint/Rules.swift:42:17 RelationalBoundary' --remove
 ```
 
@@ -265,10 +265,10 @@ swift-mutator triage 'Sources/Lint/Rules.swift:42:17 RelationalBoundary' --remov
   add a Triage section. The Xcode format and `summary.json` don't.
 
   ```
-  Sources/Lint/Rules.swift:42:17 survived: RelationalBoundary (changed >= to >)
-      -42:     if count >= limit {
-      +42:     if count > limit {
-      Triaged: equivalent: count never exceeds limit here
+  Sources/Lint/Rules.swift:42:17 survived: RelationalBoundary (changed < to <=)
+      -42:     if count < limit {
+      +42:     if count <= limit {
+      Triaged: equivalent: count never equals limit here
   ```
 
   ```
@@ -320,10 +320,10 @@ swift-mutator triage 'Sources/Lint/Rules.swift:42:17 RelationalBoundary' --remov
   mutants:
   - mutant: Sources/Lint/Rules.swift:42:17 RelationalBoundary
     label: equivalent
-    note: count never exceeds limit here
-    before: '>='
-    after: '>'
-    line: if count >= limit {
+    note: count never equals limit here
+    before: <
+    after: <=
+    line: if count < limit {
   ```
 
 ## summary.json
