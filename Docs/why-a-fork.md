@@ -257,7 +257,7 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   no types, so a value counts when its type is written as `Bool`, or when it is a comparison,
   `&&`, `||` or `!`. So `return items.isEmpty` in a function that returns `Bool`, or
   `let hidden = !visible`, gets mutants that no other operator gives. It runs by default. While
-  `RelationalOperatorReplacement` is on, a value that is a comparison is left to that operator's
+  `RelationalOperatorReplacement` is on, a value that is a comparison, under a `!` or not, is left to that operator's
   constants, as below. A run recorded before it is continued as above, by naming that run's
   operators with `--operators`, and a baseline file written before it is refused, as it records the
   run's operators (see [Failing on new survivors](ci-checks.md#failing-on-new-survivors)). See

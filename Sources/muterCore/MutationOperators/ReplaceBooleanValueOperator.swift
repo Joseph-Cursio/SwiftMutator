@@ -10,9 +10,11 @@ enum ReplaceBooleanValueOperator {
     final class Visitor: MuterVisitor {
         /// Whether to leave a value whose last operator is a comparison, `==`, `!=`, `<`, `<=`, `>` or `>=`, alone, as
         /// RelationalOperatorReplacement replaces such a comparison with its constants, which with the swap it gives
-        /// an ordering comparison stand for this pair (`ROROperator.comparisonGivenAConstant(in:)`). Set when that
-        /// operator is on, but not for `--mutant`, which discovers every operator and must still find the mutant a run
-        /// with this operator alone reported.
+        /// an ordering comparison stand for this pair (`ROROperator.comparisonGivenAConstant(in:throughNegations:)`).
+        /// One under a prefix `!` is left alone too, as NegateConditional's condition is: a `!` only swaps which of
+        /// the pair is wrong where, so the same mutants stand for it, as for `!(a < b)`, whose `true` is that
+        /// operator's `!(false)`. Set when that operator is on, but not for `--mutant`, which discovers every operator
+        /// and must still find the mutant a run with this operator alone reported.
         var leavesComparisonsAlone = false
 
         /// Whether to leave the mutant of a value that is a whole `??` term whose fallback is that mutant's literal, as
@@ -80,9 +82,9 @@ enum ReplaceBooleanValueOperator {
         /// Whether RelationalOperatorReplacement's mutants of the comparison `value` ends with stand for this pair. Not
         /// when a directive leaves them out, which leaves out all of a comparison's mutants when it leaves out one.
         private func isLeftToRelationalOperatorReplacement(_ value: ExprSyntax) -> Bool {
-            guard leavesComparisonsAlone, let comparison = ROROperator.comparisonGivenAConstant(in: value) else {
-                return false
-            }
+            guard leavesComparisonsAlone,
+                  let comparison = ROROperator.comparisonGivenAConstant(in: value, throughNegations: true)
+            else { return false }
             let places = placesOfTheMutants(ofTheComparisonWith: comparison)
             return !places.contains { isLeftOutByADirective($0, in: value.root) }
         }

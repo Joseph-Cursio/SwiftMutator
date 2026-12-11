@@ -234,7 +234,7 @@ is read as the run starts, and replaced at the end.
   not tested, and the new mutants' survivors are new, so the check fails. Its mutants are harder
   to kill than the old ones, so the score falls too, and `--max-score-drop`, which compares with
   the file's `score`, can fail as well. The survivors of `NegateConditional` on a condition that is
-  one comparison, and of `ReplaceBooleanValue` on a comparison value, are not tested either, as
+  one comparison, and of `ReplaceBooleanValue` on a comparison value, under a `!` or not, are not tested either, as
   those operators now leave such code to it. Write a new file with a whole run after such an
   upgrade, or, for the first run only, let it through with `--max-new-survivors` set to its count
   of new survivors and without `--max-score-drop` (and with any `--fail-under` loosened). The note of a file written by another version comes only when the
