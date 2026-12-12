@@ -49,9 +49,9 @@ Confirmed by running, for RelationalOperatorReplacement, and now pinned in Specs
 
 **Shared rules**
 
-16. README.md:1886-1888 lists accessor and enum case under disable-declaration. Neither is pinned (DirectiveTests+DisableDeclaration.swift:7-121). (#388)
-17. README.md:2218-2246 ("Choosing the operators") never says that dropping ROR or RNC **adds** mutants (DiscoverMutationPoints+Discovery.swift:140-143, 157-160; DiscoverMutationPointsTests+Operators.swift:118-150). This is documented only per operator (Docs :39, :255, :380-381, :446, :491). (#388)
-18. README.md:1090-1174 never says #if conditions are not mutated. Only Docs/mutation_operators.md:4 does (MuterVisitor.swift:101-105; GeneratedCodeShapesTests+FileScope.swift:35-41). (#388)
+16. README.md:1886-1888 lists accessor and enum case under disable-declaration. Neither is pinned (DirectiveTests+DisableDeclaration.swift:7-121). **(#388; both are now pinned, as is a property observer.)**
+17. README.md:2218-2246 ("Choosing the operators") never says that dropping ROR or RNC **adds** mutants (DiscoverMutationPoints+Discovery.swift:140-143, 157-160; DiscoverMutationPointsTests+Operators.swift:118-150). This is documented only per operator (Docs :39, :255, :380-381, :446, :491). **(#388; "Choosing the operators" now says so. Other operators' mutants appear, but the run seldom gets bigger, so "adds" overstates it.)**
+18. README.md:1090-1174 never says #if conditions are not mutated. Only Docs/mutation_operators.md:4 does (MuterVisitor.swift:101-105; GeneratedCodeShapesTests+FileScope.swift:35-41). **(#388; "Code an `#if` leaves out" now says so.)**
 19. README.md:2179-2187: `?` and `[…]` are wildcards only when the entry also contains `*` (SourceFileExcludes.swift:63-64). They're tested only through `ExcludeGlob` directly (ExcludeGlobTests.swift:45-58), never through the matcher. (#389)
 20. README.md:2189-2190: the empty-entry refusal applies to the `exclude` key, not to `--exclude` (LoadConfiguration+Overriding.swift:3). A `!` alone is accepted and keeps nothing (SourceFileExcludesTests.swift:53-56). (#389)
 21. Dropped counts can differ between coverage and `--skip-coverage` runs. A no-switch-place mutant in unrun code is neither dropped nor uncovered (MuterVisitor.swift:228-241, :48-50), and a file excluded whole by coverage reports no drops (DiscoverMutationPoints+Discovery.swift:102-108). README.md:1081-1086 doesn't say so, and nothing pins it. **(#390; the whole-file case is pinned on purpose.)**

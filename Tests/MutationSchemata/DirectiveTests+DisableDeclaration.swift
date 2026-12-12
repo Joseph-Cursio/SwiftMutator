@@ -58,6 +58,53 @@ extension DirectiveTests {
         XCTAssertEqual(try lines(in: code), [2, 5])
     }
 
+    func test_disableDeclaration_leavesOutOneAccessor() throws {
+        for (accessors, expected) in [
+            ("// muter:disable-declaration\n        get { g(true) }\n        set { g(true) }", [5]),
+            ("get { g(true) }\n        // muter:disable-declaration\n        set { g(true) }", [3]),
+            ("get { g(true) }\n        // muter:disable-declaration\n        nonmutating set { g(true) }", [3]),
+            ("get { g(true) } // muter:disable-declaration\n        set { g(true) }", [4]),
+        ] {
+            let code = "struct S {\n    var a: Bool {\n        \(accessors)\n    }\n}"
+            XCTAssertEqual(try lines(in: code), expected, accessors)
+        }
+    }
+
+    func test_disableDeclaration_leavesOutOneObserver() throws {
+        let code = """
+        struct S {
+            var b = false {
+                // muter:disable-declaration
+                willSet { g(true) }
+                didSet { g(true) }
+            }
+        }
+        """
+        XCTAssertEqual(try lines(in: code), [2, 5])
+    }
+
+    func test_disableDeclaration_leavesOutOneEnumCase() throws {
+        let code = """
+        enum E {
+            // muter:disable-declaration
+            case a(flag: Bool = true)
+            case b(flag: Bool = true)
+        }
+        """
+        XCTAssertEqual(try lines(in: code), [4])
+    }
+
+    func test_disableDeclaration_leavesOutEveryCaseOfOneCaseDeclaration() throws {
+        let code = """
+        enum E {
+            // muter:disable-declaration
+            case a(flag: Bool = true), c(flag: Bool = true)
+            case b(flag: Bool = true)
+        }
+        """
+        XCTAssertEqual(try lines(in: code), [4])
+    }
+
     func test_disableDeclaration_besideCode_leavesOutTheDeclarationOnThatLine() throws {
         let code = """
         func f() { // muter:disable-declaration

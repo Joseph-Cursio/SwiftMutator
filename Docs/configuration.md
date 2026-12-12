@@ -335,6 +335,15 @@ skipOperators: [RemoveSideEffects]
   `--operators`, or else of `operators`, or else of them all.
 - **A name that isn't an operator is refused,** in either key or option, before the run starts, as
   is a choice that leaves no operator, and an empty `operators`.
+- **Leaving out `RelationalOperatorReplacement` or `ReplaceNilCoalescing` hands their code to
+  others.** While each is on, other operators leave it the code its own mutants stand for. Without
+  `RelationalOperatorReplacement`, `NegateConditional` negates a condition that is one comparison,
+  as in `if a == b`, and `ReplaceBooleanValue` replaces a value that is one, as in `return a < b`.
+  Without `ReplaceNilCoalescing`, `ReplaceReturnValue` replaces a `??` whose fallback is already
+  its value, as in `return n() ?? 0`, and `ReplaceBooleanValue` the literal one falls back on, as
+  `false` in `return b() ?? false`. So other operators' mutants appear in that code, though the
+  run seldom gets bigger: `if a == b { work() }` goes from three mutants to two. Each operator's
+  section in [Docs/mutation_operators.md](mutation_operators.md) says what it leaves to which.
 - **A resume or a reuse compares the operators chosen,** not how they were chosen: a change of these
   keys that chooses the same operators is no difference.
 - **A test plan's run and `--mutant`** don't narrow to the keys. A plan holds its own operators, and
