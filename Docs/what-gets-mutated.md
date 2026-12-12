@@ -51,6 +51,10 @@ or a shard can't hold a mutant that was dropped.
 
 ## Code an `#if` leaves out
 
+No operator mutates the condition of a `#if` or `#elseif`, as such a mutant would change which
+branch compiles, and a branch written for another platform may not build. The code inside the
+clauses is mutated as any other is, but for what the build leaves out.
+
 A mutant in code the build doesn't compile can never be killed, and would count as a survivor. So discovery evaluates
 each `#if` against the build the run tests, and drops the mutants in the branches it leaves out. Coverage does some of
 this too, but it has no record of a whole declaration in an `#if`, and none at all with `--skip-coverage`.
