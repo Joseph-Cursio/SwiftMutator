@@ -51,7 +51,7 @@ final class FlipBooleanLiteralOperatorTests: MuterTestCase {
     }
 
     // To the compiler `while true` never ends and `if true` is always taken, which lets a function end without a
-    // `return`. Flipped, it doesn't compile.
+    // `return`. Flipped, it doesn't compile. A clause of a list is left alone too, as `if a, true` runs as `if a` does.
     func test_aWholeCondition_isLeftAlone() throws {
         for code in [
             "if true {}",
@@ -64,10 +64,24 @@ final class FlipBooleanLiteralOperatorTests: MuterTestCase {
             "repeat {} while true",
             "repeat {} while (true)",
             "if a, true {}",
+            "guard a, true else { return }",
+            "while a, true {}",
             "_ = if true { 1 } else { 2 }",
         ] {
             XCTAssertEqual(try mutants(of: "func f() { \(code) }"), [], code)
         }
+    }
+
+    // The compiler sees through these too, to a loop that never ends or a branch always taken, so a flip can fail to
+    // build and be left out as a build error. But none is a whole condition, so each gets its mutant.
+    func test_aLiteralTheCompilerSeesThrough_isFlipped() throws {
+        XCTAssertEqual(try mutants(of: "func f() { if !false {} }"), ["if !true {}"])
+        XCTAssertEqual(try mutants(of: "func f() { while !false {} }"), ["while !true {}"])
+        XCTAssertEqual(try mutants(of: "func f() { repeat {} while !false }"), ["repeat {} while !true"])
+        XCTAssertEqual(
+            try mutants(of: "func f() { let running = true; while running {} }"),
+            ["let running = false; while running {}"]
+        )
     }
 
     // Flipping `case true:` leaves a `switch` that isn't exhaustive.
