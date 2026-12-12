@@ -142,6 +142,22 @@ final class RemoveSideEffectsOperatorTests: MuterTestCase {
         XCTAssertEqual(remainingByRemoved["reload();"], "\n    prepare() // note\n    notify()")
     }
 
+    // `before` held every comment above the statement, joined to it by a space, a directive too.
+    // That isn't code the mutant removes, and editing the comment stopped a baseline or triage
+    // entry from matching the mutant. A comment beside it is kept, as the mutant is placed after it.
+    func test_removedStatementsText_leavesOutTheCommentsAboveIt() throws {
+        let code = """
+        func refresh() {
+            // Load first.
+            /* then */
+            reload() // note
+            notify(/* inside */ all)
+        }
+        """
+
+        XCTAssertEqual(try removedStatements(in: code), ["reload() // note", "notify(/* inside */ all)"])
+    }
+
     func test_keepsTheNextStatementOnItsOwnLine_withCRLFLineEndings() throws {
         let remainingByRemoved = try remainingStatementsByRemoved(
             in: ["func refresh() {", "    prepare()", "    reload(); notify()", "}"].joined(separator: "\r\n")

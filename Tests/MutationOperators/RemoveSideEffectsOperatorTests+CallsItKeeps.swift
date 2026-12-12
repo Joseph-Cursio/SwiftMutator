@@ -60,7 +60,7 @@ extension RemoveSideEffectsOperatorTests {
             "printer.flush()",
             "printer.print(\"page\")",
             "editor.exitEditing()",
-            "// Don't print anything after this. save()",
+            "save()",
             "catalog.update()",
         ])
     }
