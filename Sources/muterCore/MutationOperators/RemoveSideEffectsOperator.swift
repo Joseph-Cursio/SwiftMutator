@@ -136,8 +136,10 @@ enum RemoveSideEffectsOperator {
                 }
 
                 let position = endLocation(for: statement)
+                // Without the comments above the statement, a `muter:` directive among them: they aren't code it
+                // removes. A comment beside it stays, as the mutant is placed after it.
                 let snapshot = MutationOperator.Snapshot(
-                    before: statement.description.trimmed.inlined,
+                    before: statement.with(\.leadingTrivia, []).description.trimmed.inlined,
                     after: "removed line",
                     description: "removed line"
                 )

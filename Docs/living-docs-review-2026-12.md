@@ -55,7 +55,7 @@ Confirmed by running, for RelationalOperatorReplacement, and now pinned in Specs
 19. README.md:2179-2187: `?` and `[…]` are wildcards only when the entry also contains `*` (SourceFileExcludes.swift:63-64). They're tested only through `ExcludeGlob` directly (ExcludeGlobTests.swift:45-58), never through the matcher. (#389)
 20. README.md:2189-2190: the empty-entry refusal applies to the `exclude` key, not to `--exclude` (LoadConfiguration+Overriding.swift:3). A `!` alone is accepted and keeps nothing (SourceFileExcludesTests.swift:53-56). (#389)
 21. Dropped counts can differ between coverage and `--skip-coverage` runs. A no-switch-place mutant in unrun code is neither dropped nor uncovered (MuterVisitor.swift:228-241, :48-50), and a file excluded whole by coverage reports no drops (DiscoverMutationPoints+Discovery.swift:102-108). README.md:1081-1086 doesn't say so, and nothing pins it. **(#390; the whole-file case is pinned on purpose.)**
-22. A directive's text can appear in a RemoveSideEffects snapshot: `"// muter:enable work(2)"` (DisableTagTests.swift:181-194). Undocumented (Docs/Architecture.md:95; README.md:1898-1901). (#388)
+22. A directive's text can appear in a RemoveSideEffects snapshot: `"// muter:enable work(2)"` (DisableTagTests.swift:181-194). Undocumented (Docs/Architecture.md:95; README.md:1898-1901). **(#388; `before` now leaves out the comments above the statement, so it reads `"work(2)"`. A comment beside it stays, as the mutant is placed after it.)**
 
 **Outcomes and checks**
 
@@ -140,7 +140,7 @@ Confirmed by running, for RelationalOperatorReplacement, and now pinned in Specs
 
 | File | Purpose | Behaviours |
 |---|---|---|
-| `exclusions/muter_directives.feature` | muter:disable / enable / disable-next-line / disable-declaration | Read in any comment kind as the first word; mentions and misspellings do nothing; disable…enable and the last tag wins; trailing disable / enable semantics; next-line (blank line, last line, multi-line statement, ternary); disable-declaration (past attributes; type vs extension; case / element / argument; beside code; above #if; all operators); left-out code isn't counted as dropped; directive text can appear in a RemoveSideEffects snapshot |
+| `exclusions/muter_directives.feature` | muter:disable / enable / disable-next-line / disable-declaration | Read in any comment kind as the first word; mentions and misspellings do nothing; disable…enable and the last tag wins; trailing disable / enable semantics; next-line (blank line, last line, multi-line statement, ternary); disable-declaration (past attributes; type vs extension; case / element / argument; beside code; above #if; all operators); left-out code isn't counted as dropped; a RemoveSideEffects snapshot leaves out the comments above the statement, a directive too |
 | `exclusions/compiler_directives.feature` | #if conditions and inactive branches | Conditions are never mutated; mutants in inactive branches are dropped and counted; unknown build conditions keep every branch; a file's own custom conditions decide |
 | `exclusions/no_place_for_a_switch.feature` | Top-level code | Dropped with a reason and a printed line; global / static / stored initial values are switched in place |
 | `exclusions/coverage.feature` | Code no test ran | Judged node by node; ternary with one branch unrun; RemoveSideEffects checks the removed statement; files at or under coverageThreshold; 0-line files |
