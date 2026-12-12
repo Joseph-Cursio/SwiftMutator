@@ -48,6 +48,7 @@ enum FlipBooleanLiteralOperator {
 private extension BooleanLiteralExprSyntax {
     /// `while true` is an endless loop to the compiler, and `if true` a branch it always takes, which lets the code
     /// after them go without a `return` or a value it needs. Flipped, neither compiles. Nor does either test anything.
+    /// A clause of a list counts too, as `if a, true` runs as `if a` does, but a literal under a `!` doesn't.
     var isAWholeCondition: Bool {
         var parent = parent
         while let tuple = parent?.as(LabeledExprSyntax.self)?.parent?.parent?.as(TupleExprSyntax.self),

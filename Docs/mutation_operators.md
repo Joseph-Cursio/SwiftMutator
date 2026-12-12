@@ -335,14 +335,14 @@ let next = index - 1
 
 ## Flip Boolean Literal
 
-The flip boolean literal operator, `FlipBooleanLiteral`, will turn `true` into `false` and `false` into `true`, in a value, an argument, a default argument or a `return`.
+The flip boolean literal operator, `FlipBooleanLiteral`, will turn `true` into `false` and `false` into `true`. It flips every literal but those left alone below, so not only a value, an argument, a default argument or a `return`, but also an operand, as in `a ?? true`, `a == true` or `!false`, a ternary's condition, as in `true ? a : b`, a `switch`'s subject, as in `switch true`, and each element of an array, as in `[true, false]`, which gives two mutants.
 
 The purpose of this operator is to highlight whether your tests check the values your code gives and is given.
 
 Some literals are left alone:
 
-* **A literal that is a whole condition,** as in `while true`, `if true` or `repeat { ... } while true`, with or without parentheses. To the compiler `while true` never ends and `if true` is always taken, so the code after them can go without a `return` or a value it needs. Flipped, it no longer compiles. Nor does such a literal test anything.
-* **A literal in a pattern,** as in `case true:`, `case (true, _):`, `case .on(false):` or `if case true = value`. Flipping one in a `switch` usually leaves it not exhaustive. What a `case` runs and its `where` clause are mutated.
+* **A literal that is a whole condition, or a whole clause of one,** as in `while true`, `if true`, `repeat { ... } while true`, `guard true else { return }`, `_ = if true { 1 } else { 2 }` or `if a, true`, with or without parentheses. To the compiler `while true` never ends and `if true` is always taken, so the code after them can go without a `return` or a value it needs. Flipped, it no longer compiles. Nor does such a literal test anything: `if a, true` runs as `if a` does.
+* **A literal in a pattern,** as in `case true:`, `case (true, _):`, `case .on(false):`, `if case true = value` or `for case true in values`. Flipping one in a `switch` usually leaves it not exhaustive. What a `case` runs, its `where` clause and a closure in its pattern are mutated.
 
 A few flipped literals don't compile, and are [left out as build errors](what-gets-mutated.md#mutants-that-dont-compile), at the cost of a rebuild and sometimes of the function's other mutants: one the compiler sees through to treat a loop as endless or a branch as always taken, as in `while !false`, `if !false` or `let running = true; while running {}`.
 
