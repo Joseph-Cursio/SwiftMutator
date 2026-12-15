@@ -129,9 +129,10 @@ one column here and two there. A mutant's place covers the code it changes, from
 to just past its last, over several lines where the code spans them. It is found in the file from
 where the operator puts the mutant, which isn't always where the code starts: a removed statement,
 a swapped ternary or a Bool replaced with `false` is put where it ends, but a later link of a
-ternary chain at its `?`, and an `&&` or `==` that starts a line at the end of the line above. Where
-the file no longer holds that code, as one changed since the run may not, the place is the mutant's
-whole line.
+ternary chain at its `?`, and a logical or comparison operator that starts a line
+[at the end of the line above](mutation_operators.md#where-a-changed-operator-is-placed). Where the
+file no longer holds that code, as one changed since the run may not, the place is the mutant's whole
+line.
 
 `-f stryker` writes [mutation-testing-elements](https://github.com/stryker-mutator/mutation-testing-elements)
 JSON, schema version 2, which Stryker's dashboard and report viewer read. Each file is listed by its

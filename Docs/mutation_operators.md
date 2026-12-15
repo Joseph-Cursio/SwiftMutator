@@ -38,7 +38,7 @@ Mutant of `a == b` | Operator | Differs from it when
 
 The constants stand for the comparison's negation too, which is why [`NegateConditional`](#negate-conditional) leaves a condition that is one comparison to this operator, and [`ReplaceBooleanValue`](#replace-boolean-value) a value that is one, under a `!` or not. `!(a < b)` gives the same result as `false` wherever `false` is wrong: both are false where `a < b` is true. So a test that kills `false` kills the negation, which is otherwise wrong where `a >= b` too, and almost any test kills it. And `true`, which `ReplaceBooleanValue` would put in place of `a < b`, gives the same result as `a <= b` where that one is wrong, at `a == b`, and as `a != b` where that one is wrong, so a test that kills either kills it. A floating-point NaN, which the boundary mutant used to leave to the negation, changes none of this: where `a < b` is true, neither is a NaN, and with one, `a != b` gives `true`, as the `true` constant does.
 
-A constant replaces the whole comparison, as the standard library's operators bind: `a + 1 < b` becomes `false`, and `x < y && z` becomes `false && z`. A `try`, `await` or `unsafe` in front goes with it when it covers the comparison alone, as in `try load() < 1`. When it covers more, as in `try load() < 1 && check()` or `try load() > 1 ? a : b`, the comparison gets no constant: the `try` would be left over what may not throw, which warns. Nor does one under `try?`, which can neither go, as what it gives is an optional, nor stay over a literal. A comment beside the comparison stays where it was. The `true` mutant is placed where the comparison starts, the `false` one where it ends, and the swap at the operator, so each has a place, and a switch, of its own, and `--mutant` can name any of them with the operator: `--mutant` also finds `NegateConditional`'s and `ReplaceBooleanValue`'s mutants of the comparison, which start or end where a constant does, so a place alone may name two and be refused with both listed.
+A constant replaces the whole comparison, as the standard library's operators bind: `a + 1 < b` becomes `false`, and `x < y && z` becomes `false && z`. A `try`, `await` or `unsafe` in front goes with it when it covers the comparison alone, as in `try load() < 1`. When it covers more, as in `try load() < 1 && check()` or `try load() > 1 ? a : b`, the comparison gets no constant: the `try` would be left over what may not throw, which warns. Nor does one under `try?`, which can neither go, as what it gives is an optional, nor stay over a literal. A comment beside the comparison stays where it was. The `true` mutant is placed where the comparison starts, the `false` one where it ends, and the swap at the operator, or at the end of the line above for one that starts a line (see [where a changed operator is placed](#where-a-changed-operator-is-placed)), so each has a place, and a switch, of its own, and `--mutant` can name any of them with the operator: `--mutant` also finds `NegateConditional`'s and `ReplaceBooleanValue`'s mutants of the comparison, which start or end where a constant does, so a place alone may name two and be refused with both listed.
 
 Some comparisons get no constant, and their operator is swapped instead, `==` to `!=` and `!=` to `==` too:
 
@@ -111,6 +111,8 @@ The purpose of this operator is to highlight whether your tests check the edge o
 
 As with the relational operator replacement operator, only an operator in an expression is mutated: an operator's declaration, such as `static func < (lhs: Self, rhs: Self) -> Bool`, is not.
 
+A report places the mutant at the operator, or at the end of the line above for one that starts a line: see [where a changed operator is placed](#where-a-changed-operator-is-placed).
+
 ### Mutating a boundary
 ```swift
 if count < 10 {
@@ -135,6 +137,8 @@ Original Operator | Changed Operator
 `\|\|`|`&&`
 
 The purpose of this operator is to highlight how your tests respond to changes in logic. A well-engineered test suite will be able to fail clearly in response to different logical constraints.
+
+A report places the mutant at the operator, or at the end of the line above for one that starts a line: see [where a changed operator is placed](#where-a-changed-operator-is-placed).
 
 ### Mutating a Logical AND
 ```swift
@@ -326,6 +330,8 @@ A few of these mutants don't compile, and are [left out as build errors](what-ge
 
 A mutant that compiles can stop the tests instead: subtracting can overflow, and dividing can divide by zero. Either crash counts as killing the mutant.
 
+A report places the mutant at the operator, also when that starts a line, unlike the other operators that change one: see [where a changed operator is placed](#where-a-changed-operator-is-placed).
+
 ### Mutating a calculation
 ```swift
 let next = index + 1
@@ -514,6 +520,25 @@ func displayName(for user: User) -> String {
     return user.fullName
 }
 ```
+
+## Where a changed operator is placed
+
+`ChangeArithmeticOperator`, `ChangeLogicalConnector`, `RelationalBoundary` and `RelationalOperatorReplacement`'s swap each change one operator. The line and column they give it, which reports show and `--mutant` and `triage` take, are the operator's own wherever it follows its left operand on the same line. The four operators differ in two ways:
+
+* **The place of an operator that starts a line,** or that only a comment comes before there. `ChangeArithmeticOperator` places the mutant at the operator. The other three place it at the end of the last line of code above, after any comment on that line.
+* **The text of the change, when a comment is beside the operator:** one that follows it on its line, or any between the last line of code above and an operator that starts a line. `ChangeArithmeticOperator` leaves the comment out. The other three keep it, with the line break and indentation between it and the operator if it's on a line above.
+
+So for these two statements:
+
+```swift
+let both = isOpen // since launch
+    && isReady
+let either = isOpen || /* or */ isReady
+```
+
+`ChangeLogicalConnector` places the first mutant on line 1, after the comment, as `changed && to ||`, and names the second `changed || /* or */ to &&`. With `-` in their place, `ChangeArithmeticOperator` would place the first on line 2, at the `-`, and name both `changed - to +`.
+
+The comment itself stays in the mutated code either way. The three are older than `ChangeArithmeticOperator`, and keep their places and text so that the results files, baselines and triage entries that name them still match. The [Stryker and SARIF reports](reports.md#the-stryker-and-sarif-reports) give the operator's own place, without the comment, for all four.
 
 ## What each operator catches and costs
 

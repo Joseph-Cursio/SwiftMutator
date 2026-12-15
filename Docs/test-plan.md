@@ -140,7 +140,7 @@ Each mutant has:
 | `filePath` | String | The mutant's file, relative to the copy. |
 | `mutationOperatorId` | String | The mutation operator. |
 | `position` | Object | Where the mutant is in the original file: `line` and `column`, and `utf8Offset`, the byte offset in the file as SwiftMutator prepared it. |
-| `snapshot` | Object | The code `before` and `after` the mutation, each on one line, and a `description` of it. |
+| `snapshot` | Object | The code `before` and `after` the mutation, and a `description` of it, each on one line, except that `before` and `description` keep [a comment beside a logical or comparison operator](mutation_operators.md#where-a-changed-operator-is-placed), and the line break after one above it. |
 
 The hashes are shortened here. The plan holds no date, host name, absolute path or hash of the SwiftMutator executable. So two plans of the same sources, made by the same version of SwiftMutator in project folders of the same name, are the same bytes, wherever the folders are. That holds on one platform: Foundation on Linux could lay the JSON out differently.
 
