@@ -907,7 +907,7 @@
   },
   "Sources/Yams/Emitter.swift:377:42:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// configure emitter yaml_emitter_initialize(&emitter)",
+   "before": "yaml_emitter_initialize(&emitter)",
    "verdict": "killed"
   },
   "Sources/Yams/Emitter.swift:381:53:RemoveSideEffects:0": {
@@ -967,7 +967,7 @@
   },
   "Sources/Yams/Emitter.swift:446:117:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// TODO: Support tags yaml_document_start_event_initialize(&event, &versionDirective, nil, nil, options.explicitStart ? 0 : 1)",
+   "before": "yaml_document_start_event_initialize(&event, &versionDirective, nil, nil, options.explicitStart ? 0 : 1)",
    "verdict": "killed"
   },
   "Sources/Yams/Emitter.swift:449:102:SwapTernary:0": {
@@ -977,7 +977,7 @@
   },
   "Sources/Yams/Emitter.swift:449:103:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// TODO: Support tags yaml_document_start_event_initialize(&event, nil, nil, nil, options.explicitStart ? 0 : 1)",
+   "before": "yaml_document_start_event_initialize(&event, nil, nil, nil, options.explicitStart ? 0 : 1)",
    "verdict": "killed"
   },
   "Sources/Yams/Emitter.swift:452:25:RemoveSideEffects:0": {
@@ -1377,7 +1377,7 @@
   },
   "Sources/Yams/Encoder.swift:284:81:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// our sub-tree was a single value container which declared an anchor // that anchor will not be represented in the final tree // because `anchor` is the prevailing value in this context // therefore the encoding strategy must remit the anchor, // allowing it to be deallocated, so no aliases can be made to it. try redundancyAliasingStrategy.remit(anchor: orphanedAnchor)",
+   "before": "try redundancyAliasingStrategy.remit(anchor: orphanedAnchor)",
    "verdict": "killed"
   },
   "Sources/Yams/Encoder.swift:290:20:RelationalOperatorReplacement:0": {

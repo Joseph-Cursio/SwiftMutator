@@ -17,7 +17,7 @@
   },
   "Packages/SwiftProjectLintEngine/Sources/SwiftProjectLintEngine/CrossFileAnalysis/CrossFileAnalysisEngine.swift:111:43:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// Call finalizeAnalysis for cross-file visitors visitor.finalizeAnalysis()",
+   "before": "visitor.finalizeAnalysis()",
    "verdict": "survived"
   },
   "Packages/SwiftProjectLintEngine/Sources/SwiftProjectLintEngine/CrossFileAnalysis/CrossFileAnalysisEngine.swift:113:69:RemoveSideEffects:0": {
@@ -62,7 +62,7 @@
   },
   "Packages/SwiftProjectLintEngine/Sources/SwiftProjectLintEngine/CrossFileAnalysis/CrossFileAnalysisEngine.swift:208:43:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// Call finalizeAnalysis for cross-file visitors visitor.finalizeAnalysis()",
+   "before": "visitor.finalizeAnalysis()",
    "verdict": "killed"
   },
   "Packages/SwiftProjectLintEngine/Sources/SwiftProjectLintEngine/CrossFileAnalysis/CrossFileAnalysisEngine.swift:210:69:RemoveSideEffects:0": {
@@ -1132,7 +1132,7 @@
   },
   "Packages/SwiftProjectLintEngine/Sources/SwiftProjectLintEngine/ProjectLinter.swift:172:68:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// A visitor read what it did not declare, so the first pass's findings may differ from a run // with the table. Discard them \u2014 even when the run was cancelled meanwhile: a cancelled // second pass returns what a cancelled ungated run would, never the first pass's \u2014 and redo // the run without a gate. purityRerunNotice?(Self.undeclaredReadMessage(first.trips))",
+   "before": "purityRerunNotice?(Self.undeclaredReadMessage(first.trips))",
    "verdict": "killed"
   },
   "Packages/SwiftProjectLintEngine/Sources/SwiftProjectLintEngine/ProjectLinter.swift:257:29:RelationalOperatorReplacement:0": {
@@ -1262,7 +1262,7 @@
   },
   "Packages/SwiftProjectLintIdempotencyRules/Sources/SwiftProjectLintIdempotencyRules/IdempotencyRules.swift:24:10:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// Held for the whole of registration \u2014 see BuiltInRules.registerAll for // why the flag alone is not enough. lock.withLock { guard registered == false else { return } registered = true SourcePatternRegistry.registerFactory { registry, visitorRegistry in Idempotency(registry: registry, visitorRegistry: visitorRegistry) } }",
+   "before": "lock.withLock { guard registered == false else { return } registered = true SourcePatternRegistry.registerFactory { registry, visitorRegistry in Idempotency(registry: registry, visitorRegistry: visitorRegistry) } }",
    "verdict": "killed"
   },
   "Packages/SwiftProjectLintIdempotencyRules/Sources/SwiftProjectLintIdempotencyRules/IdempotencyRules.swift:30:26:FlipBooleanLiteral:0": {
@@ -1642,7 +1642,7 @@
   },
   "Packages/SwiftProjectLintIdempotencyRules/Sources/SwiftProjectLintIdempotencyRules/Visitors/MissingIdempotencyKeyVisitor.swift:101:86:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// The key argument is absent, and the two ways that happens are not the same thing. // If the parameter is required, this code would not compile and it is the compiler's // problem, not ours. If it is omittable, the key comes from the declaration's default // rather than from the caller \u2014 which is the whole hole. checkOmittedKeyIsNotDefaulted(call: call, keyParam: keyParam, site: site)",
+   "before": "checkOmittedKeyIsNotDefaulted(call: call, keyParam: keyParam, site: site)",
    "verdict": "killed"
   },
   "Packages/SwiftProjectLintIdempotencyRules/Sources/SwiftProjectLintIdempotencyRules/Visitors/MissingIdempotencyKeyVisitor.swift:122:10:RemoveSideEffects:0": {
@@ -1892,7 +1892,7 @@
   },
   "Packages/SwiftProjectLintIdempotencyRules/Sources/SwiftProjectLintIdempotencyRules/Visitors/NonIdempotentInRetryContextVisitor.swift:128:10:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// Runs before the body walk so every lookup in analyzeCall can consult // upward-inferred entries \u2014 chains of un-annotated helpers between the // `@context replayable` boundary and the non-idempotent leaf. symbolTable.applyImportAwareBodyInference( to: orderedSources, enabledFrameworks: enabledFrameworkAllowlists )",
+   "before": "symbolTable.applyImportAwareBodyInference( to: orderedSources, enabledFrameworks: enabledFrameworkAllowlists )",
    "verdict": "killed"
   },
   "Packages/SwiftProjectLintIdempotencyRules/Sources/SwiftProjectLintIdempotencyRules/Visitors/NonIdempotentInRetryContextVisitor.swift:131:47:RemoveSideEffects:0": {
@@ -2897,7 +2897,7 @@
   },
   "Packages/SwiftProjectLintRegistry/Sources/SwiftProjectLintRegistry/SourcePatternDetector.swift:255:42:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// `setFilePath` must run after every injected property is set: some // visitors (e.g. `ArchitecturalBoundaryVisitor`) snapshot per-file state // from `layerPolicies` at this point, so setting the file path earlier // would capture an empty policy set and silently disable the rule. visitor.setFilePath(filePath)",
+   "before": "visitor.setFilePath(filePath)",
    "verdict": "killed"
   },
   "Packages/SwiftProjectLintRegistry/Sources/SwiftProjectLintRegistry/SourcePatternDetector.swift:256:37:RemoveSideEffects:0": {
@@ -3142,7 +3142,7 @@
   },
   "Sources/App/ExampleViews/ArchitectureIssuesView.swift:167:46:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// Security Issue: Hardcoded secret // swiftlint:disable:next redundant_discardable_let let _ = \"sk-1234567890abcdef\"",
+   "before": "let _ = \"sk-1234567890abcdef\"",
    "verdict": "notCovered"
   },
   "Sources/App/ExampleViews/ArchitectureIssuesView.swift:171:33:FlipBooleanLiteral:0": {
@@ -3172,7 +3172,7 @@
   },
   "Sources/App/ExampleViews/ArchitectureIssuesView.swift:30:10:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// Simulate network call DispatchQueue.main.asyncAfter(deadline: .now() + 1) { Task { @MainActor in self.currentUser = User(name: \"John Doe\", email: \"john@example.com\") self.isLoading = false } }",
+   "before": "DispatchQueue.main.asyncAfter(deadline: .now() + 1) { Task { @MainActor in self.currentUser = User(name: \"John Doe\", email: \"john@example.com\") self.isLoading = false } }",
    "verdict": "notCovered"
   },
   "Sources/App/ExampleViews/ArchitectureIssuesView.swift:69:79:RemoveSideEffects:0": {
@@ -3192,12 +3192,12 @@
   },
   "Sources/App/ExampleViews/NetworkingIssuesView.swift:100:48:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// Security Issue: More hardcoded secrets // swiftlint:disable:next redundant_discardable_let let _ = \"super_secret_password_123\"",
+   "before": "let _ = \"super_secret_password_123\"",
    "verdict": "notCovered"
   },
   "Sources/App/ExampleViews/NetworkingIssuesView.swift:104:62:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// swiftlint:disable:next redundant_discardable_let let _ = \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.\" + \"eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.\" + \"SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c\"",
+   "before": "let _ = \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.\" + \"eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.\" + \"SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c\"",
    "verdict": "notCovered"
   },
   "Sources/App/ExampleViews/NetworkingIssuesView.swift:26:36:FlipBooleanLiteral:0": {
@@ -3207,7 +3207,7 @@
   },
   "Sources/App/ExampleViews/NetworkingIssuesView.swift:40:95:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// swiftlint:disable:next force_unwrapping redundant_discardable_let let _ = URL(string: \"https://api.example.com/users/\\(userId)/data?key=\\(apiKey)\")!",
+   "before": "let _ = URL(string: \"https://api.example.com/users/\\(userId)/data?key=\\(apiKey)\")!",
    "verdict": "notCovered"
   },
   "Sources/App/ExampleViews/NetworkingIssuesView.swift:63:29:FlipBooleanLiteral:0": {
@@ -3247,7 +3247,7 @@
   },
   "Sources/App/ExampleViews/TightCouplingExampleView.swift:14:35:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// Tight Coupling Rule: Singleton Usage \u2014 should inject DataManager instead DataManager.shared.fetch()",
+   "before": "DataManager.shared.fetch()",
    "verdict": "notCovered"
   },
   "Sources/App/ExampleViews/TightCouplingExampleView.swift:36:16:ReplaceReturnValue:0": {
@@ -3337,7 +3337,7 @@
   },
   "Sources/App/Models/ContentViewModel.swift:158:63:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// Scan directory tree and apply loaded exclusions scanDirectoryTree(excludedPaths: config.excludedPaths)",
+   "before": "scanDirectoryTree(excludedPaths: config.excludedPaths)",
    "verdict": "survived"
   },
   "Sources/App/Models/ContentViewModel.swift:163:15:RelationalOperatorReplacement:0": {
@@ -3987,7 +3987,7 @@
   },
   "Sources/App/SwiftProjectLintApp.swift:51:71:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// SPM-built executables launch as background processes. // Activate as a regular foreground app so keyboard input works. NSApplication.shared.setActivationPolicy(.regular)",
+   "before": "NSApplication.shared.setActivationPolicy(.regular)",
    "verdict": "notCovered"
   },
   "Sources/App/SwiftProjectLintApp.swift:52:70:FlipBooleanLiteral:0": {
@@ -4657,7 +4657,7 @@
   },
   "Sources/App/Views/RuleDocView.swift:92:48:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// Every iteration must consume a line. The paragraph loop stops on any `#`, blank, // fence, `---` or `[\u2190` line without consuming it, so a line that `singleLineBlock` // does not recognise AND that stops the paragraph loop was seen forever \u2014 which is // what a `#### ` heading did, freezing the app on 29 of the bundled rule docs. // Rendering it as a one-line paragraph makes termination a property of this loop // rather than of the two stop lists agreeing. blocks.append(.paragraph(line))",
+   "before": "blocks.append(.paragraph(line))",
    "verdict": "killed"
   },
   "Sources/App/Views/RuleDocView.swift:93:27:ChangeArithmeticOperator:0": {
@@ -4807,7 +4807,7 @@
   },
   "Sources/App/Views/RuleSelectionWindowController.swift:31:24:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// Close existing window if open window?.close()",
+   "before": "window?.close()",
    "verdict": "notCovered"
   },
   "Sources/App/Views/RuleSelectionWindowController.swift:44:65:FlipBooleanLiteral:0": {
@@ -4962,12 +4962,12 @@
   },
   "Sources/CLI/SwiftProjectLintCLI.swift:155:105:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// A suppression comment naming a rule that does not exist used to disable // *every* rule for its scope, because \"named nothing\" and \"named only // unknown things\" were the same empty set. It now suppresses nothing, which // is the conservative reading \u2014 and silent either way without this, since a // suppression that stops working reports more findings rather than fewer. // Five such comments existed in this repository alone, and 26 of the 208 // rule keys are not the spelling a reader would guess, so the notice carries // the key it thinks was meant. Same stderr channel and reasoning as above. Self.reportUnrecognizedSuppressionNames(projectRoot: absolutePath, configuration: configuration)",
+   "before": "Self.reportUnrecognizedSuppressionNames(projectRoot: absolutePath, configuration: configuration)",
    "verdict": "survived"
   },
   "Sources/CLI/SwiftProjectLintCLI.swift:160:103:RemoveSideEffects:0": {
    "after": "removed line",
-   "before": "// A misspelled layer path or `may_depend_on` entry does not error: the layer rules simply // check less, and a clean result over a layer containing no files looks exactly like a clean // architecture. Same stderr channel and reasoning as above. Self.reportLayerConfigurationProblems(projectRoot: absolutePath, configuration: configuration)",
+   "before": "Self.reportLayerConfigurationProblems(projectRoot: absolutePath, configuration: configuration)",
    "verdict": "survived"
   },
   "Sources/CLI/SwiftProjectLintCLI.swift:167:12:RelationalOperatorReplacement:0": {
