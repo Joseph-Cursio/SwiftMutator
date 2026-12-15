@@ -1586,13 +1586,13 @@
    "verdict": "killed"
   },
   "Packages/SwiftProjectLintIdempotencyRules/Sources/SwiftProjectLintIdempotencyRules/Visitors/IdempotencyViolationVisitor.swift:427:74:SwapTernary:0": {
-   "after": "// Carried so a consumer can tell a chain of annotations from one // that bottomed out on a name match. Without it, `inferred-upward` // is honest but unusable: SwiftInferProperties withheld every one, // because this visitor supplies `HeuristicEffectInferrer` as the // anchor resolver and provenance alone describes only the last hop. anchor = chainAnchor == .declared ? .heuristic :  .declaration",
-   "before": "// Carried so a consumer can tell a chain of annotations from one // that bottomed out on a name match. Without it, `inferred-upward` // is honest but unusable: SwiftInferProperties withheld every one, // because this visitor supplies `HeuristicEffectInferrer` as the // anchor resolver and provenance alone describes only the last hop. anchor = chainAnchor == .declared ? .declaration : .heuristic",
+   "after": "anchor = chainAnchor == .declared ? .heuristic :  .declaration",
+   "before": "anchor = chainAnchor == .declared ? .declaration : .heuristic",
    "verdict": "killed"
   },
   "Packages/SwiftProjectLintIdempotencyRules/Sources/SwiftProjectLintIdempotencyRules/Visitors/IdempotencyViolationVisitor.swift:438:45:SwapTernary:0": {
-   "after": "// The heuristic inferrer returns \"\" when it matched but could not // phrase why. Empty is not a reason, and a consumer rendering it // would print a dangling \"because .\" \u2014 `nil` says the same thing // honestly. reason = why.isEmpty ? why :  nil",
-   "before": "// The heuristic inferrer returns \"\" when it matched but could not // phrase why. Empty is not a reason, and a consumer rendering it // would print a dangling \"because .\" \u2014 `nil` says the same thing // honestly. reason = why.isEmpty ? nil : why",
+   "after": "reason = why.isEmpty ? why :  nil",
+   "before": "reason = why.isEmpty ? nil : why",
    "verdict": "survived"
   },
   "Packages/SwiftProjectLintIdempotencyRules/Sources/SwiftProjectLintIdempotencyRules/Visitors/IdempotencyViolationVisitor.swift:466:28:ReplaceReturnValue:0": {

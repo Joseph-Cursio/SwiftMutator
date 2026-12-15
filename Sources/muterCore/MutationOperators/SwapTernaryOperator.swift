@@ -118,8 +118,10 @@ enum SwapTernaryOperator {
             expressions.flatMap { $0.tokens(viewMode: .sourceAccurate).map { Array($0.text.utf8) } }
         }
 
+        /// On one line, without the comments above the terms, which aren't code the swap changes. One beside or among
+        /// them stays.
         private func text(of terms: ArraySlice<ExprSyntax>) -> String {
-            ExprListSyntax(Array(terms)).description.trimmed.inlined
+            ExprListSyntax(Array(terms)).with(\.leadingTrivia, []).description.trimmed.inlined
         }
 
         private func endsAnEarlierLink(_ term: ExprSyntax) -> Bool {
