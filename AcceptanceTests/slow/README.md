@@ -108,6 +108,8 @@ A new pin, a change to `OPERATORS`, or a SwiftMutator change that rightly change
 4. **Scenario choices.** Choose `TEST_CHANGE_FILE` (the reference run prints a candidate), `SOURCE_CHANGE_FILE` and `SINCE_BASE`, as the target's file describes.
 5. **Times.** The first idle suite records each other scenario's time: `python3 AcceptanceTests/slow/verdicts.py times <work>/runs.tsv --baseline AcceptanceTests/slow/reference/<stem>-times.json --update`.
 
+A change to nothing but the spacing of a mutation's text leaves its tokens, and so its verdict, as they were, so it can be made in the references by hand, as [#383](https://github.com/Joseph-Cursio/SwiftMutator/issues/383) did for `SwapTernary`'s `after`. `runs` still names the runs that the verdicts came from, whose results files hold the old text.
+
 ## Not covered
 
 - **A simulator destination**, where SwiftMutator gives each `xcodebuild` worker a simulator of its own (`SimulatorWorkerSetup`): `yams-xcodebuild` tests on this Mac, one mutant at a time.
