@@ -234,12 +234,14 @@ The Swap Ternary operator will swap ternary operators in your code based on this
 
 The purpose of this operator is to highlight how your tests respond to changes in logic. A well-engineered test suite will be able to fail clearly in response to different logical constraints.
 
-Each link of a chain gets a mutant of its own: `a ? b : c ? d : e` gets `a ? c ? d : e : b` and `a ? b : c ? e : d`.
+Each link of a chain gets a mutant of its own: `a ? b : c ? d : e` gets `a ? c ? d : e : b` and `a ? b : c ? e : d`. The first link's mutant is reported where the expression ends, as a lone ternary's is, and a later link's at its `?`.
+
+The swap puts the first branch at the end, in parentheses where it might not be read as a branch there: `a ? x = 1 : run()` gets `a ? run() : (x = 1)`, as the assignment would otherwise assign to the whole ternary. A branch that ends in a `}`, as a trailing closure does, gets them too, as before a `guard`'s `else` that closure would be read as the guard's body.
 
 Some ternaries are left alone:
 
 * **One whose two branches are the same code,** as in `c ? x : x`, whatever their spacing or comments. No test could tell the mutant from the original.
-* **One with an `as` cast among the terms of its expression,** as in `a ? 1 : 2 as Int`. A cast in parentheses or in the first branch doesn't count.
+* **One with an `as` cast among the terms of its expression,** as in `a ? 1 : 2 as Int`, or in its condition, as in `a as! Bool ? 1 : 2`. A cast in parentheses or in the first branch doesn't count, nor does an `is`.
 * **One followed by an assignment in the same expression,** as an assignment binds more loosely than `?:`.
 
 ## Negate Conditional

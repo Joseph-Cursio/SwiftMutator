@@ -12,13 +12,13 @@
             }
           },
           "mutationSnapshot" : {
-            "after" : "contextualAlternates ? kContextualAlternatesOffSelector :  kContextualAlternatesOnSelector",
+            "after" : "contextualAlternates ? kContextualAlternatesOffSelector : kContextualAlternatesOnSelector",
             "before" : "contextualAlternates ? kContextualAlternatesOnSelector : kContextualAlternatesOffSelector",
             "description" : "swapped ternary operator"
           },
           "path" : "Sources\/ContextualAlternates.swift",
           "sourceChange" : {
-            "after" : "                selectors.append(contextualAlternates ? kContextualAlternatesOffSelector :  kContextualAlternatesOnSelector)",
+            "after" : "                selectors.append(contextualAlternates ? kContextualAlternatesOffSelector : kContextualAlternatesOnSelector)",
             "before" : "                selectors.append(contextualAlternates ? kContextualAlternatesOnSelector : kContextualAlternatesOffSelector)",
             "line" : 75
           },
@@ -55,13 +55,13 @@
             }
           },
           "mutationSnapshot" : {
-            "after" : "contextualSwashAlternates ? kContextualSwashAlternatesOffSelector :  kContextualSwashAlternatesOnSelector",
+            "after" : "contextualSwashAlternates ? kContextualSwashAlternatesOffSelector : kContextualSwashAlternatesOnSelector",
             "before" : "contextualSwashAlternates ? kContextualSwashAlternatesOnSelector : kContextualSwashAlternatesOffSelector",
             "description" : "swapped ternary operator"
           },
           "path" : "Sources\/ContextualAlternates.swift",
           "sourceChange" : {
-            "after" : "                selectors.append(contextualSwashAlternates ? kContextualSwashAlternatesOffSelector :  kContextualSwashAlternatesOnSelector)",
+            "after" : "                selectors.append(contextualSwashAlternates ? kContextualSwashAlternatesOffSelector : kContextualSwashAlternatesOnSelector)",
             "before" : "                selectors.append(contextualSwashAlternates ? kContextualSwashAlternatesOnSelector : kContextualSwashAlternatesOffSelector)",
             "line" : 81
           },
@@ -1866,13 +1866,13 @@
             }
           },
           "mutationSnapshot" : {
-            "after" : "two ? kStylisticAltTwoOffSelector :  kStylisticAltTwoOnSelector",
+            "after" : "two ? kStylisticAltTwoOffSelector : kStylisticAltTwoOnSelector",
             "before" : "two ? kStylisticAltTwoOnSelector : kStylisticAltTwoOffSelector",
             "description" : "swapped ternary operator"
           },
           "path" : "Sources\/StylisticAlternates.swift",
           "sourceChange" : {
-            "after" : "                selectors.append(two ? kStylisticAltTwoOffSelector :  kStylisticAltTwoOnSelector)",
+            "after" : "                selectors.append(two ? kStylisticAltTwoOffSelector : kStylisticAltTwoOnSelector)",
             "before" : "                selectors.append(two ? kStylisticAltTwoOnSelector : kStylisticAltTwoOffSelector)",
             "line" : 220
           },
@@ -1909,13 +1909,13 @@
             }
           },
           "mutationSnapshot" : {
-            "after" : "three ? kStylisticAltThreeOffSelector :  kStylisticAltThreeOnSelector",
+            "after" : "three ? kStylisticAltThreeOffSelector : kStylisticAltThreeOnSelector",
             "before" : "three ? kStylisticAltThreeOnSelector : kStylisticAltThreeOffSelector",
             "description" : "swapped ternary operator"
           },
           "path" : "Sources\/StylisticAlternates.swift",
           "sourceChange" : {
-            "after" : "                selectors.append(three ? kStylisticAltThreeOffSelector :  kStylisticAltThreeOnSelector)",
+            "after" : "                selectors.append(three ? kStylisticAltThreeOffSelector : kStylisticAltThreeOnSelector)",
             "before" : "                selectors.append(three ? kStylisticAltThreeOnSelector : kStylisticAltThreeOffSelector)",
             "line" : 223
           },
@@ -1952,13 +1952,13 @@
             }
           },
           "mutationSnapshot" : {
-            "after" : "five ? kStylisticAltFiveOffSelector :  kStylisticAltFiveOnSelector",
+            "after" : "five ? kStylisticAltFiveOffSelector : kStylisticAltFiveOnSelector",
             "before" : "five ? kStylisticAltFiveOnSelector : kStylisticAltFiveOffSelector",
             "description" : "swapped ternary operator"
           },
           "path" : "Sources\/StylisticAlternates.swift",
           "sourceChange" : {
-            "after" : "                selectors.append(five ? kStylisticAltFiveOffSelector :  kStylisticAltFiveOnSelector)",
+            "after" : "                selectors.append(five ? kStylisticAltFiveOffSelector : kStylisticAltFiveOnSelector)",
             "before" : "                selectors.append(five ? kStylisticAltFiveOnSelector : kStylisticAltFiveOffSelector)",
             "line" : 229
           },
@@ -1995,13 +1995,13 @@
             }
           },
           "mutationSnapshot" : {
-            "after" : "six ? kStylisticAltSixOffSelector :  kStylisticAltSixOnSelector",
+            "after" : "six ? kStylisticAltSixOffSelector : kStylisticAltSixOnSelector",
             "before" : "six ? kStylisticAltSixOnSelector : kStylisticAltSixOffSelector",
             "description" : "swapped ternary operator"
           },
           "path" : "Sources\/StylisticAlternates.swift",
           "sourceChange" : {
-            "after" : "                selectors.append(six ? kStylisticAltSixOffSelector :  kStylisticAltSixOnSelector)",
+            "after" : "                selectors.append(six ? kStylisticAltSixOffSelector : kStylisticAltSixOnSelector)",
             "before" : "                selectors.append(six ? kStylisticAltSixOnSelector : kStylisticAltSixOffSelector)",
             "line" : 232
           },
@@ -2928,7 +2928,7 @@
             }
           },
           "mutationSnapshot" : {
-            "after" : "options.contains(.doNotWrapXML) ? \"<\\(XMLBuilder.internalTopLevelElement)>\\(string)<\/\\(XMLBuilder.internalTopLevelElement)>\" :  string",
+            "after" : "options.contains(.doNotWrapXML) ? \"<\\(XMLBuilder.internalTopLevelElement)>\\(string)<\/\\(XMLBuilder.internalTopLevelElement)>\" : string",
             "before" : "options.contains(.doNotWrapXML) ? string : \"<\\(XMLBuilder.internalTopLevelElement)>\\(string)<\/\\(XMLBuilder.internalTopLevelElement)>\"",
             "description" : "swapped ternary operator"
           },
@@ -3253,13 +3253,13 @@
             }
           },
           "mutationSnapshot" : {
-            "after" : "shiftColumn ? 0 :  shiftSize",
+            "after" : "shiftColumn ? 0 : shiftSize",
             "before" : "shiftColumn ? shiftSize : 0",
             "description" : "swapped ternary operator"
           },
           "path" : "Sources\/XMLBuilder.swift",
           "sourceChange" : {
-            "after" : "            let column = parser.columnNumber - (shiftColumn ? 0 :  shiftSize)",
+            "after" : "            let column = parser.columnNumber - (shiftColumn ? 0 : shiftSize)",
             "before" : "            let column = parser.columnNumber - (shiftColumn ? shiftSize : 0)",
             "line" : 293
           },

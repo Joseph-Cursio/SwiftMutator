@@ -242,7 +242,8 @@ func a() { … }           // left out, as is everything up to the muter:enable
   that starts the line, a multi-line string's first line included.
 - `muter:disable-next-line` leaves out the mutants on the line after the comment's own, beside code
   or not: those whose code starts there, and those reported there, as a ternary's swap is at its end.
-  A blank line after it leaves out nothing.
+  A later link of a ternary chain goes by the line of its `?` alone. A blank line after the comment
+  leaves out nothing.
 - `muter:disable` leaves out what follows, until a `muter:enable` or the end of the file. Beside code,
   a `disable` also covers the statement, case, element or argument it ends, and an `enable` starts
   after the code it's beside. Of several together, the last one decides.

@@ -23,7 +23,7 @@ extension MutantDiffTests {
         ))
         XCTAssertEqual(MutantDiff.fallback(snapshot: schema.snapshot, mutationOperatorId: .swapTernary), [
             "- flag ? 1 : 2",
-            "+ flag ? 2 :  1",
+            "+ flag ? 2 : 1",
         ])
     }
 

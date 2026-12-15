@@ -115,6 +115,32 @@ extension SwapTernaryOperatorTests {
         XCTAssertTrue(schemata[0].snapshot.before.hasPrefix("a ? 1"))
     }
 
+    // A later link goes by its `?`, not by its condition, which may be on a line above.
+    func test_disableNextLine_leavesOutALaterLinkByTheLineOfItsQuestionMark() throws {
+        let aboveTheQuestionMark = try swappedSchemata(of: """
+        func pick(_ a: Bool, _ b: Bool) -> Int {
+            return a ? 1
+                : b
+                // muter:disable-next-line
+                ? 2 : 3
+                + 4
+        }
+        """)
+        let aboveTheCondition = try swappedSchemata(of: """
+        func pick(_ a: Bool, _ b: Bool) -> Int {
+            return a ? 1
+                // muter:disable-next-line
+                : b
+                ? 2 : 3
+                + 4
+        }
+        """)
+
+        XCTAssertEqual(aboveTheQuestionMark.count, 1)
+        XCTAssertTrue(aboveTheQuestionMark[0].snapshot.before.hasPrefix("a ? 1"))
+        XCTAssertEqual(aboveTheCondition.count, 2)
+    }
+
     // An assignment at the end of the list would take the whole ternary as its left side.
     func test_aThenBranchThatAssigns_isParenthesizedAtEveryLink() throws {
         let mutations = try swappedMutations(of: """
