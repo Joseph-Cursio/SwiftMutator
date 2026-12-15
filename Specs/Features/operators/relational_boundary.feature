@@ -155,8 +155,9 @@ Feature: RelationalBoundary moves an ordering comparison's boundary by one value
 
   Rule: A report names the change by the operator's own text
 
-    # Pinned by no XCTest. The older operators keep a comment beside the operator in the change's text, as recorded
-    # results and triage labels compare with it (TokenAwareVisitor.swift:18-20). ChangeArithmeticOperator doesn't.
+    # The older operators keep a comment beside the operator in the change's text, as recorded results and triage
+    # labels compare with it (TokenAwareVisitor.swift:19-23). ChangeArithmeticOperator doesn't. TokenAwareVisitorTests
+    # pins it for each.
     Scenario: A comment beside the operator is part of the change's text
       Given the Swift file:
         """swift
