@@ -108,6 +108,8 @@ A new pin, a change to `OPERATORS`, or a SwiftMutator change that rightly change
 4. **Scenario choices.** Choose `TEST_CHANGE_FILE` (the reference run prints a candidate), `SOURCE_CHANGE_FILE` and `SINCE_BASE`, as the target's file describes.
 5. **Times.** The first idle suite records each other scenario's time: `python3 AcceptanceTests/slow/verdicts.py times <work>/runs.tsv --baseline AcceptanceTests/slow/reference/<stem>-times.json --update`.
 
+A change to only how a mutation's text is written, where each mutant still changes the same code, needs no new runs: its verdicts stand. Take the new text from a plan rather than editing it by hand. In a clone at the pin, run `swift-mutator mutate-without-running --skip-coverage -c <file>`, with the configuration `slow-acceptance.sh --target T --print-configuration full` prints. Check that the plan has exactly the reference's mutants, then copy each one's `before` and `after` into the reference, and leave its verdicts and `runs` as they are. The references were updated this way when `RemoveSideEffects`' `before` stopped including the comments above the statement ([#403](https://github.com/Joseph-Cursio/SwiftMutator/pull/403)). `runs` still lists the runs the verdicts came from, whose results files hold the old text.
+
 A change to nothing but the spacing of a mutation's text leaves its tokens, and so its verdict, as they were, so it can be made in the references by hand, as [#383](https://github.com/Joseph-Cursio/SwiftMutator/issues/383) did for `SwapTernary`'s `after`. `runs` still names the runs that the verdicts came from, whose results files hold the old text.
 
 ## Not covered
