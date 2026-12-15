@@ -5,12 +5,12 @@ import XCTest
 extension SwapTernaryOperatorTests {
     // The swap is three bytes longer than the ternary, but the reparse was told that the text after
     // it had not moved. A statement that now started where another used to start was taken to be
-    // that other one: here `ab` was dropped and `ef` appeared twice. `:2` is unspaced so that the
+    // that other one: here `ab` was dropped and `ef` appeared twice. `1:2` is unspaced so that the
     // swap, which spaces it, grows by the length of each statement after it.
     func test_keepsTheStatementsAfterATernaryThatGrows() throws {
         let mutations = try swappedMutations(of: """
         func pick(_ flag: Bool, _ ab: Int, _ cd: Int, _ ef: Int) {
-            let value = flag ? 1 :2;ab;cd;ef
+            let value = flag ? 1:2;ab;cd;ef
         }
         """)
 

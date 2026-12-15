@@ -241,7 +241,7 @@
    "verdict": "killed"
   },
   "Sources/Yams/Constructor.swift:306:45:SwapTernary:0": {
-   "after": "negative ? \"\" :  \"-\"",
+   "after": "negative ? \"\" : \"-\"",
    "before": "negative ? \"-\" : \"\"",
    "verdict": "killed"
   },
@@ -261,7 +261,7 @@
    "verdict": "killed"
   },
   "Sources/Yams/Constructor.swift:316:62:SwapTernary:0": {
-   "after": "hasSign ? 0 :  1",
+   "after": "hasSign ? 0 : 1",
    "before": "hasSign ? 1 : 0",
    "verdict": "killed"
   },
@@ -496,7 +496,7 @@
    "verdict": "buildError"
   },
   "Sources/Yams/Constructor.swift:81:117:SwapTernary:0": {
-   "after": "MemoryLayout<Int>.size == 8 ? { Int.construct(from: $0) ?? Int64.construct(from: $0) } :  Int.construct",
+   "after": "MemoryLayout<Int>.size == 8 ? { Int.construct(from: $0) ?? Int64.construct(from: $0) } : Int.construct",
    "before": "MemoryLayout<Int>.size == 8 ? Int.construct : { Int.construct(from: $0) ?? Int64.construct(from: $0) }",
    "verdict": "survived"
   },
@@ -961,7 +961,7 @@
    "verdict": "survived"
   },
   "Sources/Yams/Emitter.swift:446:116:SwapTernary:0": {
-   "after": "options.explicitStart ? 1 :  0",
+   "after": "options.explicitStart ? 1 : 0",
    "before": "options.explicitStart ? 0 : 1",
    "verdict": "survived"
   },
@@ -971,7 +971,7 @@
    "verdict": "killed"
   },
   "Sources/Yams/Emitter.swift:449:102:SwapTernary:0": {
-   "after": "options.explicitStart ? 1 :  0",
+   "after": "options.explicitStart ? 1 : 0",
    "before": "options.explicitStart ? 0 : 1",
    "verdict": "killed"
   },
@@ -991,7 +991,7 @@
    "verdict": "killed"
   },
   "Sources/Yams/Emitter.swift:454:79:SwapTernary:0": {
-   "after": "options.explicitEnd ? 1 :  0",
+   "after": "options.explicitEnd ? 1 : 0",
    "before": "options.explicitEnd ? 0 : 1",
    "verdict": "killed"
   },
@@ -1011,7 +1011,7 @@
    "verdict": "killed"
   },
   "Sources/Yams/Emitter.swift:465:71:SwapTernary:0": {
-   "after": "options.canonical ? 0 :  1",
+   "after": "options.canonical ? 0 : 1",
    "before": "options.canonical ? 1 : 0",
    "verdict": "killed"
   },
@@ -1031,7 +1031,7 @@
    "verdict": "survived"
   },
   "Sources/Yams/Emitter.swift:468:72:SwapTernary:0": {
-   "after": "options.allowUnicode ? 0 :  1",
+   "after": "options.allowUnicode ? 0 : 1",
    "before": "options.allowUnicode ? 1 : 0",
    "verdict": "killed"
   },
@@ -1131,7 +1131,7 @@
    "verdict": "killed"
   },
   "Sources/Yams/Emitter.swift:525:64:SwapTernary:0": {
-   "after": "sequence.tag.name == .seq ? 0 :  1",
+   "after": "sequence.tag.name == .seq ? 0 : 1",
    "before": "sequence.tag.name == .seq ? 1 : 0",
    "verdict": "killed"
   },
@@ -1171,7 +1171,7 @@
    "verdict": "killed"
   },
   "Sources/Yams/Emitter.swift:544:63:SwapTernary:0": {
-   "after": "mapping.tag.name == .map ? 0 :  1",
+   "after": "mapping.tag.name == .map ? 0 : 1",
    "before": "mapping.tag.name == .map ? 1 : 0",
    "verdict": "killed"
   },
@@ -1726,7 +1726,7 @@
    "verdict": "killed"
   },
   "Sources/Yams/Node.Scalar.swift:122:84:SwapTernary:0": {
-   "after": "tag.name == .implicit ? tag.name :  resolver.resolveTag(from: string)",
+   "after": "tag.name == .implicit ? tag.name : resolver.resolveTag(from: string)",
    "before": "tag.name == .implicit ? resolver.resolveTag(from: string) : tag.name",
    "verdict": "killed"
   },
@@ -2071,7 +2071,7 @@
    "verdict": "killed"
   },
   "Sources/Yams/Parser.swift:144:100:SwapTernary:0": {
-   "after": "key.utf8.withContiguousStorageIfAvailable({ _ in true }) != nil ? .utf16 :  .utf8",
+   "after": "key.utf8.withContiguousStorageIfAvailable({ _ in true }) != nil ? .utf16 : .utf8",
    "before": "key.utf8.withContiguousStorageIfAvailable({ _ in true }) != nil ? .utf8 : .utf16",
    "verdict": "survived"
   },
@@ -2121,7 +2121,7 @@
    "verdict": "survived"
   },
   "Sources/Yams/Parser.swift:194:109:SwapTernary:0": {
-   "after": "isLittleEndian ? YAML_UTF16BE_ENCODING :  YAML_UTF16LE_ENCODING",
+   "after": "isLittleEndian ? YAML_UTF16BE_ENCODING : YAML_UTF16LE_ENCODING",
    "before": "isLittleEndian ? YAML_UTF16LE_ENCODING : YAML_UTF16BE_ENCODING",
    "verdict": "killed"
   },
@@ -2131,7 +2131,7 @@
    "verdict": "killed"
   },
   "Sources/Yams/Parser.swift:195:98:SwapTernary:0": {
-   "after": "isLittleEndian ? .utf16BigEndian :  .utf16LittleEndian",
+   "after": "isLittleEndian ? .utf16BigEndian : .utf16LittleEndian",
    "before": "isLittleEndian ? .utf16LittleEndian : .utf16BigEndian",
    "verdict": "killed"
   },
@@ -2361,7 +2361,7 @@
    "verdict": "survived"
   },
   "Sources/Yams/Parser.swift:462:64:SwapTernary:0": {
-   "after": "event.data.sequence_start.implicit != 0 ? string(from: event.data.sequence_start.tag) :  nil",
+   "after": "event.data.sequence_start.implicit != 0 ? string(from: event.data.sequence_start.tag) : nil",
    "before": "event.data.sequence_start.implicit != 0 ? nil : string(from: event.data.sequence_start.tag)",
    "verdict": "killed"
   },
@@ -2386,7 +2386,7 @@
    "verdict": "survived"
   },
   "Sources/Yams/Parser.swift:475:64:SwapTernary:0": {
-   "after": "event.data.mapping_start.implicit != 0 ? string(from: event.data.sequence_start.tag) :  nil",
+   "after": "event.data.mapping_start.implicit != 0 ? string(from: event.data.sequence_start.tag) : nil",
    "before": "event.data.mapping_start.implicit != 0 ? nil : string(from: event.data.sequence_start.tag)",
    "verdict": "killed"
   },
@@ -2456,7 +2456,7 @@
    "verdict": "killed"
   },
   "Sources/Yams/Representer.swift:105:45:SwapTernary:0": {
-   "after": "self ? \"false\" :  \"true\"",
+   "after": "self ? \"false\" : \"true\"",
    "before": "self ? \"true\" : \"false\"",
    "verdict": "killed"
   },
@@ -2526,7 +2526,7 @@
    "verdict": "survived"
   },
   "Sources/Yams/Representer.swift:156:32:SwapTernary:0": {
-   "after": "quotient != 0 ? (integral, rounded) :  (integral + TimeInterval(quotient), rounded % Int(radix))",
+   "after": "quotient != 0 ? (integral, rounded) : (integral + TimeInterval(quotient), rounded % Int(radix))",
    "before": "quotient != 0 ? // carry-up? (integral + TimeInterval(quotient), rounded % Int(radix)) : (integral, rounded)",
    "verdict": "survived"
   },
@@ -2546,12 +2546,12 @@
    "verdict": "killed"
   },
   "Sources/Yams/Representer.swift:266:96:SwapTernary:0": {
-   "after": "scalar.resolvedTag.name == .str ? .init(self, Tag(.str), .singleQuoted) :  scalar",
+   "after": "scalar.resolvedTag.name == .str ? .init(self, Tag(.str), .singleQuoted) : scalar",
    "before": "scalar.resolvedTag.name == .str ? scalar : .init(self, Tag(.str), .singleQuoted)",
    "verdict": "killed"
   },
   "Sources/Yams/Representer.swift:274:104:SwapTernary:0": {
-   "after": "scalar.resolvedTag.name == .str ? .init(String(self), Tag(.str), .singleQuoted) :  scalar",
+   "after": "scalar.resolvedTag.name == .str ? .init(String(self), Tag(.str), .singleQuoted) : scalar",
    "before": "scalar.resolvedTag.name == .str ? scalar : .init(String(self), Tag(.str), .singleQuoted)",
    "verdict": "notCovered"
   },
@@ -2641,7 +2641,7 @@
    "verdict": "killed"
   },
   "Sources/Yams/Resolver.swift:68:65:SwapTernary:0": {
-   "after": "$0.tag == rule.tag ? $0 :  rule",
+   "after": "$0.tag == rule.tag ? $0 : rule",
    "before": "$0.tag == rule.tag ? rule : $0",
    "verdict": "survived"
   },
@@ -2656,7 +2656,7 @@
    "verdict": "killed"
   },
   "Sources/Yams/Resolver.swift:73:85:SwapTernary:0": {
-   "after": "$0.tag == tag ? $0 :  try Rule($0.tag, pattern)",
+   "after": "$0.tag == tag ? $0 : try Rule($0.tag, pattern)",
    "before": "$0.tag == tag ? try Rule($0.tag, pattern) : $0",
    "verdict": "killed"
   },
@@ -2816,7 +2816,7 @@
    "verdict": "killed"
   },
   "Sources/Yams/Tag.swift:170:70:SwapTernary:0": {
-   "after": "tag.name == .implicit ? tag.name :  Self.defaultTagName",
+   "after": "tag.name == .implicit ? tag.name : Self.defaultTagName",
    "before": "tag.name == .implicit ? Self.defaultTagName : tag.name",
    "verdict": "killed"
   },

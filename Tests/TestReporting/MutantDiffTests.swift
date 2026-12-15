@@ -118,8 +118,7 @@ final class MutantDiffTests: XCTestCase {
 
         XCTAssertEqual(diff(of: schema, in: source), [
             "-2:     return flag ? 1 : 2",
-            // As the snapshot gives it, with the space before `2` now before `1`.
-            "+2:     return flag ? 2 :  1",
+            "+2:     return flag ? 2 : 1",
         ])
     }
 
@@ -136,7 +135,7 @@ final class MutantDiffTests: XCTestCase {
 
         XCTAssertEqual(diff(of: schema, in: source), [
             "-2:     return a ? 1 : b ? 2 : 3",
-            "+2:     return a ? 1 : b ? 3 :  2",
+            "+2:     return a ? 1 : b ? 3 : 2",
         ])
     }
 

@@ -99,7 +99,8 @@ enum SwapTernaryOperator {
                     lineBreakAfterEndif(of: ternary.thenExpression).map { lastTermTrivia + $0 }
                         ?? (lastTermTrivia.isEmpty ? .spaces(1) : lastTermTrivia)
                 )
-                .withLeadingTrivia(.spaces(1))
+                // The `:` before it brings the space between them.
+                .withLeadingTrivia([])
 
             children.replaceSubrange(index..., with: [
                 ExprSyntax(

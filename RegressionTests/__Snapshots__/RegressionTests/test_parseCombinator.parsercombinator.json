@@ -459,13 +459,13 @@
             }
           },
           "mutationSnapshot" : {
-            "after" : "s == .minus ? 1 :  -1",
+            "after" : "s == .minus ? 1 : -1",
             "before" : "s == .minus ? -1 : 1",
             "description" : "swapped ternary operator"
           },
           "path" : "Sources\/FFCParserCombinator\/StringParsing.swift",
           "sourceChange" : {
-            "after" : "        let decimalExponent = { (s, m) in Int(m) * (s == .minus ? 1 :  -1) } <^> floatingPointE *> sign <&> UInt.parser",
+            "after" : "        let decimalExponent = { (s, m) in Int(m) * (s == .minus ? 1 : -1) } <^> floatingPointE *> sign <&> UInt.parser",
             "before" : "        let decimalExponent = { (s, m) in Int(m) * (s == .minus ? -1 : 1) } <^> floatingPointE *> sign <&> UInt.parser",
             "line" : 180
           },
@@ -547,13 +547,13 @@
             }
           },
           "mutationSnapshot" : {
-            "after" : "e > 0 ? \"\" :  \"+\"",
+            "after" : "e > 0 ? \"\" : \"+\"",
             "before" : "e > 0 ? \"+\" : \"\"",
             "description" : "swapped ternary operator"
           },
           "path" : "Sources\/FFCParserCombinator\/StringParsing.swift",
           "sourceChange" : {
-            "after" : "                let sign: String = e > 0 ? \"\" :  \"+\"",
+            "after" : "                let sign: String = e > 0 ? \"\" : \"+\"",
             "before" : "                let sign: String = e > 0 ? \"+\" : \"\"",
             "line" : 204
           },
