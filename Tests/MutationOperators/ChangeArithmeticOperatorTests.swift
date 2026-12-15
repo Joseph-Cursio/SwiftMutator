@@ -55,6 +55,14 @@ final class ChangeArithmeticOperatorTests: MuterTestCase {
         XCTAssertEqual(try mutants(of: "func f() { _ = -a; _ = !b; _ = a++ }"), [])
     }
 
+    // Each has a number beside it, so it isn't left alone for want of a sign of numbers.
+    func test_aWrappingOperatorOrAShift_isLeftAlone() throws {
+        for name in ["&+", "&-", "&*", "<<", ">>", "&<<", "&>>"] {
+            XCTAssertEqual(try mutants(of: "func f() { _ = a \(name) 2 }"), [], name)
+            XCTAssertEqual(try mutants(of: "func f() { a \(name)= 2 }"), [], "\(name)=")
+        }
+    }
+
     // No test can tell `x + 0` from `x - 0`, nor `x * 1` from `x / 1`.
     func test_anOperandThatMakesTheSwapChangeNothing_isLeftAlone() throws {
         XCTAssertEqual(try mutants(of: "func f() { _ = a + 0 }"), [])
