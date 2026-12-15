@@ -6,9 +6,16 @@ struct ReportSources {
     private let read: ReadFile
     /// Each file's SHA-256 as it was tested, by its path relative to the project; nil when not recorded. A file whose
     /// hash isn't known, as one the tree doesn't hold or records as a symbolic link (`ProjectTree.linkPrefix`), may be
-    /// as it was: its change is taken only where it starts at the mutant's place.
+    /// as it was: its change is taken only where it starts at the mutant's place, or is an operator just below it.
     private let digests: [String: String]?
-    private var texts: [String: (text: String, verified: Bool)?] = [:]
+    private var sources: [String: Source?] = [:]
+
+    private struct Source {
+        let text: String
+        let lines: SourceLines
+        /// Whether its hash is the one recorded.
+        let verified: Bool
+    }
 
     init(read: @escaping ReadFile, digests: [String: String]?) {
         self.read = read
@@ -18,7 +25,24 @@ struct ReportSources {
     /// The line `mutation` changes, before and after; nil when its file can't be read, has changed since it was
     /// tested, or doesn't hold the change on one line.
     mutating func change(of mutation: MutationTestOutcome.Mutation) -> SourceChange? {
-        change(
+        guard let source = source(at: mutation.originalProjectPath, relativePath: mutation.relativePath) else {
+            return nil
+        }
+        return MutantDiff.change(
+            original: source.text,
+            snapshot: mutation.snapshot,
+            mutationOperatorId: mutation.point.mutationOperatorId,
+            line: mutation.point.position.line,
+            column: mutation.point.position.column,
+            atItsPlaceOnly: !source.verified,
+            sourceLines: source.lines
+        )
+    }
+
+    /// The line a triage label or a baseline holds for `mutation`, and is matched with it by, as the overload below
+    /// gives it: not always the line of `change(of:)`, and nil for some that have one.
+    mutating func matchedLine(of mutation: MutationTestOutcome.Mutation) -> String? {
+        matchedLine(
             in: mutation.originalProjectPath,
             relativePath: mutation.relativePath,
             snapshot: mutation.snapshot,
@@ -27,48 +51,52 @@ struct ReportSources {
         )
     }
 
-    /// The line a mutant changes, before and after, that replaces `snapshot` at the line and column of `position` in
-    /// the original file at `path`, `relativePath` in the project; nil as for `change(of:)`.
-    mutating func change(
+    /// The line a triage label or a baseline holds for a mutant that replaces `snapshot` at the line and column of
+    /// `position` in the original file at `path`, `relativePath` in the project. It is the line the mutant changes but
+    /// for a comparison or logical operator that starts a line, which keeps the line it has always been saved with, one
+    /// above or none, so that the labels and baselines saved so far still match (`MutantDiff.nearestChange`).
+    mutating func matchedLine(
         in path: String,
         relativePath: String,
         snapshot: MutationOperator.Snapshot,
         mutationOperatorId: MutationOperator.Id,
         at position: MutationPosition
-    ) -> SourceChange? {
-        guard let source = text(at: path, relativePath: relativePath) else { return nil }
-        return MutantDiff.change(
+    ) -> String? {
+        guard let source = source(at: path, relativePath: relativePath) else { return nil }
+        return MutantDiff.nearestChange(
             original: source.text,
             snapshot: snapshot,
             mutationOperatorId: mutationOperatorId,
             line: position.line,
             column: position.column,
             atItsPlaceOnly: !source.verified
-        )
+        )?.before
     }
 
     /// Whether the original file at `path`, `relativePath` in the project, can be read, as it was tested: a change
     /// it doesn't find there isn't on one line.
     mutating func reads(_ path: String, relativePath: String) -> Bool {
-        text(at: path, relativePath: relativePath) != nil
+        source(at: path, relativePath: relativePath) != nil
     }
 
-    /// The text of the original file at `path`, `relativePath` in the project, and whether its hash is the one
-    /// recorded; nil when it can't be read, isn't UTF-8, or has another hash than the one recorded.
-    private mutating func text(at path: String, relativePath: String) -> (text: String, verified: Bool)? {
-        if let source = texts[path] {
+    /// The original file at `path`, `relativePath` in the project; nil when it can't be read, isn't UTF-8, or has
+    /// another hash than the one recorded.
+    private mutating func source(at path: String, relativePath: String) -> Source? {
+        if let source = sources[path] {
             return source
         }
-        let source = read(path).flatMap { data -> (text: String, verified: Bool)? in
+        let source = read(path).flatMap { data -> Source? in
             let recorded = (digests?[relativePath]
                 ?? digests?[relativePath.precomposedStringWithCanonicalMapping])
                 .flatMap { $0.hasPrefix(ProjectTree.linkPrefix) ? nil : $0 }
             if let recorded, recorded != FileDigest.sha256(of: data) {
                 return nil
             }
-            return String(data: data, encoding: .utf8).map { ($0, recorded != nil) }
+            return String(data: data, encoding: .utf8).map {
+                Source(text: $0, lines: SourceLines($0), verified: recorded != nil)
+            }
         }
-        texts[path] = .some(source)
+        sources[path] = .some(source)
         return source
     }
 }

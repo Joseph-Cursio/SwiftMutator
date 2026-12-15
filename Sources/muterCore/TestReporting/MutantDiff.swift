@@ -40,13 +40,82 @@ enum MutantDiff {
         )?.lines
     }
 
-    /// The line of `original`, the original file's text, that holds the mutant's `snapshot.before`, and that line as
-    /// the mutant changes it. The change is the one that starts at the mutant's column, as an operator's does, or else
-    /// the only one on the nearest line, from the mutant's own up to `linesAbove` above it, unless `atItsPlaceOnly`:
-    /// that line could be another, in a file that may have changed since. nil when there is no such change: a line
-    /// that holds `before` more than once, or code that spans lines, which `before` gives on one line, or a file that
-    /// isn't the one the mutant was found in.
+    /// The line of `original`, the original file's text, that holds the code the mutant changes, and that line as the
+    /// mutant changes it: for a comparison's or a logical operator's swap, the operator at its place or, when it starts
+    /// a line, below it (`operatorChange`), and for any other, as `nearestChange` finds it. `sourceLines` are
+    /// `original`'s, for a caller that asks of many mutants in one file.
     static func change(
+        original: String,
+        snapshot: MutationOperator.Snapshot,
+        mutationOperatorId: MutationOperator.Id,
+        line: Int,
+        column: Int,
+        atItsPlaceOnly: Bool = false,
+        sourceLines: SourceLines? = nil
+    ) -> SourceChange? {
+        if isAnOperatorSwap(snapshot, by: mutationOperatorId) {
+            return operatorChange(
+                in: sourceLines ?? SourceLines(original),
+                snapshot: snapshot,
+                mutationOperatorId: mutationOperatorId,
+                line: line,
+                column: column
+            )
+        }
+        return nearestChange(
+            original: original,
+            snapshot: snapshot,
+            mutationOperatorId: mutationOperatorId,
+            line: line,
+            column: column,
+            atItsPlaceOnly: atItsPlaceOnly
+        )
+    }
+
+    /// Whether the mutant swaps a comparison or logical operator, which it is placed before, ahead of any line break
+    /// and comment between (`TokenAwareVisitor`): never after it, so the code on a line above isn't its own.
+    static func isAnOperatorSwap(
+        _ snapshot: MutationOperator.Snapshot,
+        by mutationOperatorId: MutationOperator.Id
+    ) -> Bool {
+        SourceLines.keepsCommentsBeside(mutationOperatorId) && !isAConstant(snapshot, by: mutationOperatorId)
+    }
+
+    /// The line that holds the operator a swap changes, which keeps any comment beside it. nil when the operator isn't
+    /// at the mutant's place, nor on a line below with only spaces and comments between, as in a file that isn't the
+    /// one the mutant was found in.
+    private static func operatorChange(
+        in lines: SourceLines,
+        snapshot: MutationOperator.Snapshot,
+        mutationOperatorId: MutationOperator.Id,
+        line: Int,
+        column: Int
+    ) -> SourceChange? {
+        guard let placeLine = lines.line(line), column - 1 <= placeLine.utf8.count,
+              let span = lines.span(of: snapshot.before, placedAt: line, utf8Column: column, by: mutationOperatorId),
+              span.start.line == span.end.line,
+              span.start.line > line || span.start.column == lines.utf16Column(ofUTF8Column: column, onLine: line),
+              let text = lines.line(span.start.line)
+        else { return nil }
+        let operatorStart = text.utf16.index(text.startIndex, offsetBy: span.start.column - 1)
+        let operatorEnd = text.utf16.index(text.startIndex, offsetBy: span.end.column - 1)
+        return SourceChange(
+            line: span.start.line,
+            before: text,
+            after: text.replacingCharacters(in: operatorStart..<operatorEnd, with: snapshot.after)
+        )
+    }
+
+    /// The line of `original` that holds the mutant's `snapshot.before`, and that line as the mutant changes it. The
+    /// change is the one that starts at the mutant's column, or else the only one on the nearest line, from the
+    /// mutant's own up to `linesAbove` above it, unless `atItsPlaceOnly`: that line could be another, in a file that
+    /// may have changed since. nil when there is no such change: a line that holds `before` more than once, or code
+    /// that spans lines, which `before` gives on one line, or a file that isn't the one the mutant was found in.
+    ///
+    /// For an operator's swap (`isAnOperatorSwap`) that starts a line, this is the line of another operator above it,
+    /// or nil, so no report shows it. But it is the line that triage labels and baselines hold for such a mutant, and
+    /// are matched by, so it stays as it was (`ReportSources.matchedLine`).
+    static func nearestChange(
         original: String,
         snapshot: MutationOperator.Snapshot,
         mutationOperatorId: MutationOperator.Id,

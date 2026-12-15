@@ -150,13 +150,13 @@ struct Triage: ParsableCommand {
             note: note?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty,
             before: found.mutationSnapshot.before,
             after: found.mutationSnapshot.after,
-            line: found.changedLine
+            line: found.matchedLine
         )
         triage.entries = kept + matches.unmatched.filter { !taken.contains($0.mutant) } + [labelled]
         try triage.save(using: fileManager)
 
         printer("\(key): \(label.words), in \(triagePath)")
-        sayWhatElseChanged(moved: others.count(where: \.moved), dropped: dropped, lineUnread: found.changedLine == nil)
+        sayWhatElseChanged(moved: others.count(where: \.moved), dropped: dropped, lineUnread: found.matchedLine == nil)
     }
 
     /// Says how many other labels followed their code to `moved` new places, which labels were `dropped`, and that the
@@ -174,8 +174,9 @@ struct Triage: ParsableCommand {
         }
         if lineUnread {
             printer(
-                "ℹ️ Its line couldn't be read, as its file changed since this run or its change spans lines, so "
-                    + "this label stays at this place: it won't follow the code if the code moves."
+                "ℹ️ No line is saved for it, as when its file changed since this run, its change spans lines or is on "
+                    + "its line twice, or it's an operator that starts a line. So this label stays at this place: it "
+                    + "won't follow the code if the code moves."
             )
         }
     }

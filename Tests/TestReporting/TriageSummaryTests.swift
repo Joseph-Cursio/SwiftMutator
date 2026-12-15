@@ -47,6 +47,7 @@ final class TriageSummaryTests: MuterTestCase {
             mutationSnapshot: .make(before: before, after: after, description: "changed \(before) to \(after)"),
             testSuiteOutcome: outcome,
             sourceChange: text.map { SourceChange(line: line, before: $0, after: nil) },
+            matchedLine: text,
             path: place,
             key: MutantKey(path: place, mutationOperatorId: id, line: line, column: 9, occurrence: 0).description
         )
@@ -186,6 +187,7 @@ final class TriageSummaryTests: MuterTestCase {
             mutationSnapshot: .make(before: "==", after: "!="),
             testSuiteOutcome: .passed,
             sourceChange: SourceChange(line: 3, before: "if a == b {", after: nil),
+            matchedLine: "if a == b {",
             path: path
         )
 

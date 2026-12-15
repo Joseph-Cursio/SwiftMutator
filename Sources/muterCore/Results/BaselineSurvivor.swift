@@ -28,8 +28,9 @@ struct BaselineSurvivor: Equatable {
     /// The mutant's snapshot: what it replaces, and what with.
     let before: String
     let after: String
-    /// The line it changes, without the spaces around it (`AppliedMutationOperator.changedLine`); nil when its change
-    /// spans lines, or its file had changed since it was tested, or couldn't be read.
+    /// The line it changes, without the spaces around it; nil when its change spans lines, or its file had changed
+    /// since it was tested, or couldn't be read. But for an operator that starts a line, one above it or nil
+    /// (`ReportSources.matchedLine`).
     let line: String?
 
     init(mutant: MutantKey, outcome: Outcome, before: String, after: String, line: String? = nil) {

@@ -18,6 +18,10 @@ struct AppliedMutationOperator: Codable, Equatable {
     /// the JSON, when the file can't be read, has changed since it was tested, or doesn't hold the change on one
     /// line.
     let sourceChange: SourceChange?
+    /// The line a triage entry holds for it and is matched by (`ReportSources.matchedLine`), without the spaces around
+    /// it, as moved code may be indented anew. The JSON doesn't hold it, so one read from a report has the line it
+    /// changes instead.
+    let matchedLine: String?
     /// Its file's path relative to the project, where `mutationPoint` gives its path in the mutated copy; nil, and
     /// left out of the JSON, for a file without coverage's row.
     let path: String?
@@ -64,6 +68,7 @@ struct AppliedMutationOperator: Codable, Equatable {
         killedOnlyBySuspectTests: Bool = false,
         reusedFrom: ReusedFrom? = nil,
         sourceChange: SourceChange? = nil,
+        matchedLine: String? = nil,
         path: String? = nil,
         key: String? = nil,
         durationSeconds: Double? = nil,
@@ -79,6 +84,7 @@ struct AppliedMutationOperator: Codable, Equatable {
         self.killedOnlyBySuspectTests = killedOnlyBySuspectTests
         self.reusedFrom = reusedFrom
         self.sourceChange = sourceChange
+        self.matchedLine = matchedLine?.trimmingCharacters(in: .whitespaces)
         self.path = path
         self.key = key
         self.durationSeconds = durationSeconds
@@ -102,6 +108,7 @@ struct AppliedMutationOperator: Codable, Equatable {
         killedOnlyBySuspectTests = try container.decodeIfPresent(Bool.self, forKey: .killedOnlyBySuspectTests) ?? false
         reusedFrom = try container.decodeIfPresent(ReusedFrom.self, forKey: .reusedFrom)
         sourceChange = try container.decodeIfPresent(SourceChange.self, forKey: .sourceChange)
+        matchedLine = sourceChange?.before.trimmingCharacters(in: .whitespaces)
         path = try container.decodeIfPresent(String.self, forKey: .path)
         key = try container.decodeIfPresent(String.self, forKey: .key)
         durationSeconds = try container.decodeIfPresent(Double.self, forKey: .durationSeconds)
@@ -152,11 +159,6 @@ struct AppliedMutationOperator: Codable, Equatable {
     /// Its outcome, as the reports' tables say it.
     var outcomeWords: String {
         isANotCoveredMutant ? Self.notCoveredWords : testSuiteOutcome.asMutationTestOutcome
-    }
-
-    /// The line it changes, without the spaces around it, which an entry holds: moved code may be indented anew.
-    var changedLine: String? {
-        sourceChange?.before.trimmingCharacters(in: .whitespaces)
     }
 
     /// How many characters of a test's name the plain report's tables show, and the HTML report's Killed By column.

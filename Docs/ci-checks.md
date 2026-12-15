@@ -196,9 +196,10 @@ is read as the run starts, and replaced at the end.
   a new survivor, and its entry not tested. So does a file that was renamed or moved: nothing maps
   its old path to its new one. When a file changed since the run tested it, or can't be read, as for
   `report` on another machine than the run's, its line isn't known, and a survivor is matched by its
-  change alone; the verdict says how many were. A change that spans lines, or that its line holds more
-  than once, has no line either, in any run, so it is always matched by its change alone, and isn't
-  counted.
+  change alone; the verdict says how many were. A logical or comparison operator that starts a line
+  is matched by [the line a label holds for it](reports.md#triaging-survivors). A change that spans
+  lines, or that its line holds more than once, has no line either, in any run, so it is always
+  matched by its change alone, and isn't counted.
 - **When it is checked.** Once the run finishes, after every report and the baseline file
   `--write-baseline` asks for are saved, and `summary.json` is written. Its verdict is the run's last
   line, after the score's, then each new survivor, up to 20:

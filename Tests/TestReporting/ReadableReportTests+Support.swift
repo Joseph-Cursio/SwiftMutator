@@ -7,12 +7,13 @@ extension ReadableReportTests {
         _ path: String,
         line: Int,
         column: Int,
-        _ snapshot: MutationOperator.Snapshot = .make(before: "==", after: "!=", description: "changed == to !=")
+        _ snapshot: MutationOperator.Snapshot = .make(before: "==", after: "!=", description: "changed == to !="),
+        by mutationOperatorId: MutationOperator.Id = .ror
     ) -> MutationTestOutcome.Mutation {
         .make(
             testSuiteOutcome: outcome,
             point: .make(
-                mutationOperatorId: .ror,
+                mutationOperatorId: mutationOperatorId,
                 filePath: mutatedCopy.path + "/" + path,
                 position: MutationPosition(utf8Offset: 0, line: line, column: column)
             ),

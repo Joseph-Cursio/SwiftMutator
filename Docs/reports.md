@@ -35,13 +35,15 @@ Sources/Lint/Rules.swift:42:17 survived: RelationalOperatorReplacement (changed 
   every switch. It is shown only while the file is as it was tested: its SHA-256 must match the
   one the run recorded, so an edit made since, which could move the line, shows the change as the
   mutant's snapshot gives it instead. So does a change that spans lines, as a multi-line ternary
-  does. Where no hash can be checked, the line is shown only if the change starts exactly at the
-  mutant's line and column. That is the case for `swift-mutator report` of a test plan's run,
-  whose session records the plan's rewritten copy, and for a file that is a symbolic link, which
-  the run records by where it points. A merged report shows no line from a file that
-  `--merge-ignoring` let differ between the shards. The HTML report shows the line in its Changes
-  column for every mutant. The JSON report holds it as `sourceChange`: `line`, `before` and
-  `after`, which a removed statement that leaves nothing on its line doesn't have.
+  does. A logical or comparison operator that starts a line is shown on that line, though its mutant
+  is placed at the end of the line above. Where no hash can be checked, the line is shown only if
+  the change starts exactly at the mutant's line and column, or is such an operator just below. That
+  is the case for `swift-mutator report` of a test plan's run, whose session records the plan's
+  rewritten copy, and for a file that is a symbolic link, which the run records by where it points.
+  A merged report shows no line from a file that `--merge-ignoring` let differ between the shards.
+  The HTML report shows the line in its Changes column for every mutant. The JSON report holds it as
+  `sourceChange`: `line`, `before` and `after`, which a removed statement that leaves nothing on its
+  line doesn't have.
 - **Counts by outcome.** Every report but the Stryker and SARIF ones, which list mutants alone, counts
   the mutants by outcome as the progress lines do, with
   a crash counted as a kill: `By outcome: 98 killed, 15 survived, 4 timed out, 3 build errors, 2 not covered` in
@@ -283,6 +285,11 @@ swift-mutator triage 'Sources/Lint/Rules.swift:42:17 RelationalBoundary' --remov
   it again. It labels nothing rather than guess: with no such mutant, or two, or another label on that
   one or after it, or a change to the line itself, the report lists it as matching no mutant, and you
   decide again.
+- **An operator that starts a line.** For a logical or comparison operator that starts a line, the
+  entry's `line` isn't the one the report shows. It is the nearest line above with the same
+  operator, or is left out when none is within a few lines, or that line holds it more than once. So
+  a label follows that line, or stays at its place without one. Entries have always been saved so,
+  and changing it would move labels you already have to other mutants.
 - **What that can't tell apart.** Two identical lines in a file. A label can follow to the other
   one, if its own was removed and only that one is left. And a label at its key can't be told from
   an identical line that an edit shifted onto that key, so identical lines an equal distance apart

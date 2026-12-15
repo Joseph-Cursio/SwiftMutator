@@ -32,7 +32,8 @@ struct TriageEntry: Equatable, Encodable {
     let before: String?
     let after: String?
     /// The line it changes, without the spaces around it; nil when its change spans lines, or its file had changed
-    /// since the run the entry was made from.
+    /// since the run the entry was made from. But for an operator that starts a line, one above it or nil
+    /// (`ReportSources.matchedLine`).
     let line: String?
 
     init(
