@@ -4,7 +4,7 @@ import XCTest
 
 /// `swift-mutator triage`: parsed as the command line gives it, then run on results files in a temporary folder.
 final class TriageCommandTests: MuterTestCase {
-    private var directory = ""
+    private(set) var directory = ""
     var resultsPath: String { "\(directory)/results.jsonl" }
     var triagePath: String { "\(directory)/\(TriageFile.fileName)" }
     private let survivor = "Sources/Zeta.swift:9:22 RelationalOperatorReplacement"
@@ -240,7 +240,7 @@ final class TriageCommandTests: MuterTestCase {
         XCTAssertNil(try saved?.first?.line)
         XCTAssertEqual(try saved?.first?.before, ">")
         XCTAssertEqual(
-            printer.linesPassed.last?.contains("it won't follow the code"),
+            printer.linesPassed.last?.contains("won't follow the code"),
             true,
             "\(printer.linesPassed)"
         )

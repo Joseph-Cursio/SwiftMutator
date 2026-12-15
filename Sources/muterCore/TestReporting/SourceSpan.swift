@@ -150,7 +150,7 @@ struct SourceLines {
     }
 
     /// Whether an operator's `before` keeps the comments beside its token, and places its mutant before them.
-    private static func keepsCommentsBeside(_ operatorId: MutationOperator.Id) -> Bool {
+    static func keepsCommentsBeside(_ operatorId: MutationOperator.Id) -> Bool {
         [.ror, .relationalBoundary, .logicalOperator].contains(operatorId)
     }
 

@@ -152,8 +152,8 @@ final class ReadableReportTests: MuterTestCase {
 
     // Without a hash to check the file against, as for `report` of a test plan's run or a file that is a symbolic
     // link, a change is taken only at the mutant's own line and column: a file edited since could hold the same
-    // operator on a line nearby. A file whose hash matches is as it was, so the only change on the mutant's line is
-    // its own, wherever its column is.
+    // operator on a line nearby. A file whose hash matches is as it was, so the only copy of a ternary on the mutant's
+    // line is its own, though it's placed where the ternary ends.
     func test_aFileWhoseHashIsUnknown_showsALineOnlyAtTheMutantsPlace() {
         let tested = "func f(_ a: Int, _ b: Int) -> Bool {\n    let small = a < 10\n    return a < b && small\n}\n"
         // A line inserted above moves `return a < b` to line 4, and puts `let small = a < 10` on line 3.
@@ -172,11 +172,16 @@ final class ReadableReportTests: MuterTestCase {
         XCTAssertNil(change(edited, 14, link))
         XCTAssertEqual(change(tested, 14, nil)?.before, "    return a < b && small")
         XCTAssertEqual(change(tested, 14, link)?.before, "    return a < b && small")
-        XCTAssertNil(change(tested, 1, nil))
-        XCTAssertEqual(
-            change(tested, 1, ["Sources/F.swift": FileDigest.sha256(of: Data(tested.utf8))])?.before,
-            "    return a < b && small"
-        )
+
+        let source = Data("let c = a ? 1 : 2\n".utf8)
+        let swap = MutationOperator.Snapshot.make(before: "a ? 1 : 2", after: "a ? 2 : 1")
+        let ternary = mutant(.passed, "Sources/F.swift", line: 1, column: 18, swap, by: .swapTernary)
+        let ternaryChange = { (digests: [String: String]?) in
+            MuterTestReport(from: self.outcome([ternary], digests: digests)) { _ in source }
+                .fileReports.first?.appliedOperators.first?.sourceChange
+        }
+        XCTAssertNil(ternaryChange(nil))
+        XCTAssertEqual(ternaryChange(["Sources/F.swift": FileDigest.sha256(of: source)])?.after, "let c = a ? 2 : 1")
     }
 
     // Each file is read once, however many mutants it holds.

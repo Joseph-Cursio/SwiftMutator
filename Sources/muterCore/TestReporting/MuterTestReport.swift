@@ -170,6 +170,7 @@ struct MuterTestReport: Equatable, Codable {
                     killedOnlyBySuspectTests: KillingTestSummary.isSuspectOnlyKill(mutation, suspects: suspects),
                     reusedFrom: mutation.reusedFrom,
                     sourceChange: sources.change(of: mutation),
+                    matchedLine: sources.matchedLine(of: mutation),
                     path: mutation.relativePath,
                     key: mutation.key?.description,
                     durationSeconds: mutation.durationSeconds,

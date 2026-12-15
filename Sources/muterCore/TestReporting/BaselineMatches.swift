@@ -61,7 +61,7 @@ struct UncoveredMutant: Codable, Equatable {
 /// Which of a run's survivors a baseline file already records, and which are new. A key moves with any line added
 /// above its mutant, so a key alone settles nothing, and matching follows the triage file's scheme (`TriageMatches`):
 /// what a mutant changes (its path, operator, `before` and `after`) and the line it changes, without the spaces around
-/// it (`AppliedMutationOperator.changedLine`), read from its file only while that is as it was tested. Unlike a label,
+/// it (`ReportSources.matchedLine`), read from its file only while that is as it was tested. Unlike a label,
 /// a survivor is counted, not named, so identical twins are a multiset: two identical entries match two identical
 /// survivors, and a third is new.
 ///
@@ -143,7 +143,7 @@ struct BaselineMatches: Equatable {
                 } else {
                     .notTested
                 }
-                let sourceLine = sources.change(of: mutation)?.before
+                let sourceLine = sources.matchedLine(of: mutation)
                 return Self(
                     key: mutantKey,
                     kind: matchKind,
@@ -165,13 +165,13 @@ struct BaselineMatches: Equatable {
                 )
             } + (outcome.unselectedMutants ?? []).map { ($0, MutantKind.notTested) }
             return tested + untested.map { mutant, kind in
-                let sourceLine = sources.change(
+                let sourceLine = sources.matchedLine(
                     in: mutant.originalProjectPath,
                     relativePath: mutant.key.path,
                     snapshot: mutant.snapshot,
                     mutationOperatorId: mutant.key.mutationOperatorId,
                     at: MutationPosition(line: mutant.key.line, column: mutant.key.column)
-                )?.before
+                )
                 return Self(
                     key: mutant.key,
                     kind: kind,

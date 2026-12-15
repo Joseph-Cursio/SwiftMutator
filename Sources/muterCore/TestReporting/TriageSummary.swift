@@ -191,14 +191,14 @@ private extension TriageEntry {
     func describes(_ mutant: AppliedMutationOperator) -> Bool {
         (before.map { $0 == mutant.mutationSnapshot.before } ?? true)
             && (after.map { $0 == mutant.mutationSnapshot.after } ?? true)
-            && (line.flatMap { line in mutant.changedLine.map { $0 == line } } ?? true)
+            && (line.flatMap { line in mutant.matchedLine.map { $0 == line } } ?? true)
     }
 
     /// Whether `mutant` is in this entry's file, by this entry's operator, and known to change this entry's line.
     func follows(to mutant: AppliedMutationOperator) -> Bool {
         mutant.path == self.mutant.path
             && mutant.mutationPoint.mutationOperatorId == self.mutant.mutationOperatorId
-            && mutant.changedLine != nil
+            && mutant.matchedLine != nil
             && describes(mutant)
     }
 }
