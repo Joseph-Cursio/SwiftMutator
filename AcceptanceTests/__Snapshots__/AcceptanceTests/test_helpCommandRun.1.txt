@@ -207,10 +207,12 @@ OPTIONS:
                           or the log folder of any of its sessions, finished or
                           not. Only mutants without a result that still holds
                           are tested, and the new run writes a results file of
-                          its own.
+                          its own. Repeat it to start from several shards'
+                          files of one split.
   --reuse-ignoring <glob> With --reuse, reuse results although project files
-                          matching this glob changed; * also matches /. Test
-                          files are never waived. Repeatable.
+                          matching this glob changed, or with a test plan the
+                          files of its copy; * also matches /. Test files are
+                          never waived. Repeatable.
   --force-reuse           With --reuse, reuse results although SwiftMutator,
                           the toolchain or the SDK changed.
   --version               Show the version.

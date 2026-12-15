@@ -1,8 +1,9 @@
 /// What the Logger says about a mutation test plan: creating it, loading it, and how its sources compare with the
 /// project's.
 extension Logger {
-    /// What the plan holds, that its copy can be fixed by hand, how to test it, and that a later run removes the copy.
-    /// The command that tests it names the project's folder when the plan was made with `--project-folder`.
+    /// What the plan holds, that its copy can be fixed by hand, how to test it, and that a later run leaves the copy
+    /// alone, where making the plan again replaces it. The command that tests it names the project's folder when the
+    /// plan was made with `--project-folder`.
     func testPlanFileCreated(_ created: TestPlanCreated) {
         let mutants = created.mutants == 1 ? "1 mutant" : "\(created.mutants) mutants"
         let files = created.files == 1 ? "1 file" : "\(created.files) files"
