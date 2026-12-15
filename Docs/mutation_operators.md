@@ -295,7 +295,7 @@ Their assignment forms, `+=`, `-=`, `*=`, `/=` and `%=`, change in the same way.
 
 The purpose of this operator is to highlight whether your tests check the value a calculation gives.
 
-Only an operator in an expression is mutated: not an operator's declaration, nor `+` passed as a function in `reduce(0, +)`. The wrapping operators, such as `&+`, a prefix `-` and the shifts aren't mutated.
+Only an operator in an expression is mutated: not an operator's declaration, nor `+` passed as a function in `reduce(0, +)`. The wrapping operators, such as `&+`, a prefix `-` and the shifts aren't mutated, nor are their assignment forms, such as `&+=` and `<<=`.
 
 `+` and `+=` get a mutant only with a sign that their operands are numbers, as they also join strings and arrays, which `-` can't take apart, and a syntax tree has no types. On SwiftProjectLint, a mutant for every `+` failed to compile often enough to reach a run's limit of failed builds, which stops the run. The sign can be, in the same run of arithmetic:
 
@@ -303,6 +303,8 @@ Only an operator in an expression is mutated: not an operator's declaration, nor
 * A name that counts something: `items.count`, `count` or `lineCount`.
 * A negative number, as in `a + -b`.
 * An arithmetic operator other than `+` and `+=`, as in `a * b + c` or `a - b + c`.
+* Any of these in parentheses, force-unwrapped, or after `try`, `await` or `unsafe`, as in `lineCount! + a` or `a + (try 1)`.
+* A calculation in parentheses that holds one of these, if all of it is arithmetic, as in `a + (b * c)` or `a + (b + 1)`.
 
 Any other operator, an assignment, a cast or a ternary ends the run, so the `1` of `a + b == 1` is no sign, nor is the `1` of `"item" + (n == 1 ? "" : "s")`. As `+=` takes all that follows, what follows it is a sign only if the run reaches the end. So `price + tax` isn't mutated, though `price - tax` is.
 

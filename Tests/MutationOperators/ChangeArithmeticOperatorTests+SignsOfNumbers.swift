@@ -23,6 +23,13 @@ extension ChangeArithmeticOperatorTests {
             #"_ = a + (b ?? "")"#,
             "_ = (a ?? []) + b",
             "_ = a + (b == c)",
+            // What a sign may be wrapped in is no sign itself.
+            "_ = a + (b)",
+            "_ = a + (try b)",
+            "_ = a + (await b)",
+            "_ = a + (unsafe b)",
+            "_ = a! + b",
+            "_ = a + (b + c)",
             // A number in parentheses is a sign only if all of it is arithmetic.
             #"_ = "item" + (n == 1 ? "" : "s")"#,
             #"_ = "(" + (n == 1 ? "a" : "b") + ")""#,
@@ -63,6 +70,7 @@ extension ChangeArithmeticOperatorTests {
         XCTAssertEqual(try mutants(of: "func f() { count += a + b }"), ["count += a - b", "count -= a + b"])
         XCTAssertEqual(try mutants(of: "func f() { count += a > 1 ? b : c }"), ["count -= a > 1 ? b : c"])
         XCTAssertEqual(try mutants(of: "func f() { _ = a + (b + 1) }"), ["_ = a + (b - 1)", "_ = a - (b + 1)"])
+        XCTAssertEqual(try mutants(of: "func f() { _ = a + (b * c) }"), ["_ = a + (b / c)", "_ = a - (b * c)"])
     }
 
     func test_aPlusWithACount_isMutated() throws {
