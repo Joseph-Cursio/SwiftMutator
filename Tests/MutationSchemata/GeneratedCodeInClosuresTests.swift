@@ -52,17 +52,17 @@ final class GeneratedCodeInClosuresTests: GeneratedCodeTestCase {
         let inChains = try compileMutated(files, plain: main, inChains: true)
         XCTAssertGreaterThan(inClosures.mutants(in: "Walk.swift").count, 30)
 
-        let plain = try run(inClosures.program)
+        let plain = try runOnAUsualStack(inClosures.program)
         XCTAssertEqual(plain.status, 0, plain.errors)
         XCTAssertEqual(plain.output, "\(Self.depth)\n")
         let boundary = try inClosures.identifier(in: "Walk.swift") {
             $0.mutationOperatorId == .relationalBoundary && $0.snapshot.before == ">"
         }
-        let switchedOn = try run(inClosures.program, switchingOn: boundary)
+        let switchedOn = try runOnAUsualStack(inClosures.program, switchingOn: boundary)
         XCTAssertEqual(switchedOn.status, 0, switchedOn.errors)
 
         // That the chain overflows shows the recursion is deep enough to tell the shapes apart.
-        let chained = try run(inChains.program)
+        let chained = try runOnAUsualStack(inChains.program)
         #if os(macOS)
         XCTAssertEqual(chained.status, Self.overflowStatus, "the chain should overflow the stack")
         #else
@@ -70,7 +70,21 @@ final class GeneratedCodeInClosuresTests: GeneratedCodeTestCase {
         #endif
     }
 
-    private static let depth = 3_000
+    /// Runs the compiled program, with the mutant `identifier` switched on if it's given, on a main thread with the
+    /// 8 MB stack a shell gives one. A program inherits its stack's limit, and macOS's `make` raises its own to the
+    /// hard limit, 64 MB, which under `make test` is enough for the chain.
+    private func runOnAUsualStack(_ program: URL, switchingOn identifier: String? = nil) throws -> Run {
+        try execute(
+            URL(fileURLWithPath: "/bin/sh"),
+            arguments: ["-c", "ulimit -S -s 8176 && exec \"$0\"", program.path],
+            environment: identifier.map { [$0: "YES"] } ?? [:],
+            timeLimit: 60
+        )
+    }
+
+    /// Deep enough that the chain needs about three times the stack, and shallow enough that the closures need about
+    /// half of it with a mutant on.
+    private static let depth = 1_500
     private static let overflowStatus: Int32 = 71
 
     /// On macOS, where a crash leaves a report outside any temporary folder, a stack overflow exits instead, from a
