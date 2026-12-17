@@ -41,8 +41,8 @@ extension ProjectTreeTests {
         XCTAssertEqual(asked.value, ["App", "Core"])
     }
 
-    // SwiftPM doesn't resolve the links in a local package's path, so the two are compared with their links resolved.
-    // Foundation may have resolved them in the path it is listed under, so that isn't checked.
+    // SwiftPM doesn't resolve the links in a local package's path, so it is listed under that path, and the two are
+    // compared with their links resolved.
     func test_aLocalPackageInUse_namedThroughALink_isKept() async throws {
         let root = project
         project = "\(root)/App"
@@ -53,10 +53,7 @@ extension ProjectTreeTests {
 
         let tree = await fingerprint(list: { _ in nil }, packagesInUse: { _ in [core] })
 
-        XCTAssertEqual(
-            tree.files.keys.filter { $0.hasPrefix("../") }.map { $0.hasSuffix("/Core/Package.swift") },
-            [true]
-        )
+        XCTAssertEqual(tree.files.keys.sorted(), ["../Link/Core/Package.swift", "Package.swift"])
     }
 
     // SwiftPM describes what a package names relative to where a link to it points, and builds it relative to the link,
