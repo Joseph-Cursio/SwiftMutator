@@ -9,6 +9,7 @@ extension DiscoverMutationPointsTests {
             ("func f(n: () -> Int?) -> Int { return n() ?? 0 }\n", "return 0"),
             ("func f(b: () -> Bool?) -> Bool { return b() ?? false }\n", "return false"),
             ("func f(s: String?) -> String { s ?? \"\" }\n", "\"\""),
+            ("func f(n: () -> Int?) -> Int? { return n() ?? .none }\n", "return .none"),
         ]
     }
 
@@ -19,6 +20,7 @@ extension DiscoverMutationPointsTests {
         let expected: [[MutationOperator.Id]] = [
             [.replaceNilCoalescing],
             [.replaceNilCoalescing, .replaceBooleanValue, .flipBooleanLiteral],
+            [.replaceNilCoalescing],
             [.replaceNilCoalescing],
         ]
         for ((code, mutant), operators) in zip(coalescedValues, expected) {
@@ -39,6 +41,7 @@ extension DiscoverMutationPointsTests {
         let expected: [[MutationOperator.Id]] = [
             [.replaceReturnValue],
             [.replaceBooleanValue, .flipBooleanLiteral, .replaceBooleanValue],
+            [.replaceReturnValue],
             [.replaceReturnValue],
         ]
         for ((code, _), operators) in zip(coalescedValues, expected) {

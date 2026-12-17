@@ -118,13 +118,14 @@ enum EmptyValue: Equatable {
         }
     }
 
-    /// Whether `value`, inside any parentheses, is already this, so that its mutant would change nothing: `nil`, `[]`,
-    /// `[:]`, an empty string literal of any kind, or a number literal whose value is zero, as `0.0`, `0x0` or `-0`.
+    /// Whether `value`, inside any parentheses, is already this, so that its mutant would change nothing: `nil`,
+    /// `.none` or `Optional.none`, `[]`, `[:]`, an empty string literal of any kind, or a number literal whose value is
+    /// zero, as `0.0`, `0x0` or `-0`.
     func isWritten(as value: ExprSyntax) -> Bool {
         let core = value.withoutParentheses
         switch self {
         case .nilLiteral:
-            return core.is(NilLiteralExprSyntax.self)
+            return core.is(NilLiteralExprSyntax.self) || core.isOptionalNone
 
         case .emptyArray:
             return core.as(ArrayExprSyntax.self)?.elements.isEmpty == true
@@ -153,6 +154,16 @@ private extension ExprSyntax {
             expression = only.expression
         }
         return expression
+    }
+
+    /// Whether this is `.none` or `Optional.none`, which Swift reads as `nil` where an optional is returned, even when
+    /// the wrapped type has a `none` of its own. Not `Optional<T>.none`, which is `.some(nil)` in a `T??`.
+    var isOptionalNone: Bool {
+        guard let member = self.as(MemberAccessExprSyntax.self), member.declName.trimmedDescription == "none" else {
+            return false
+        }
+        guard let base = member.base else { return true }
+        return ["Optional", "Swift.Optional"].contains(base.trimmedDescription)
     }
 
     /// Whether this is a number literal whose value is zero, with a `-` or `+` in front or not: `0`, `0_0`, `0.0`,

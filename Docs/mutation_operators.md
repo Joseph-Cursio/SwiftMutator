@@ -449,7 +449,7 @@ An optional gets `nil` alone, whatever it wraps, so `-> [Int]?` and `-> Int?` ge
 
 Some values are left alone:
 
-* **A value that already is the empty one,** whose mutant would change nothing: `nil` for an optional, `[]`, `[:]`, an empty string literal of any kind, and a number literal whose value is zero, as `0`, `0.0` or `0x0`, inside any parentheses.
+* **A value that already is the empty one,** whose mutant would change nothing: `nil`, `.none` or `Optional.none` for an optional, `[]`, `[:]`, an empty string literal of any kind, and a number literal whose value is zero, as `0`, `0.0` or `0x0`, inside any parentheses.
 * **An `if` or `switch` expression, and its branches:** neither the whole expression nor a branch's value is replaced, though a `return` inside an `if` or `switch` statement still is.
 * **What a closure that doesn't write its return type returns,** as in `items.map { $0.name }`. A `return` in one is the closure's, even inside a function whose return type has an empty value.
 * **A value under `try?`.**
