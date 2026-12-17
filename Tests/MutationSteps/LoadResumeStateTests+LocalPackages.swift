@@ -8,7 +8,7 @@ extension LoadResumeStateTests {
         try write(["Package.swift": #"if useLocal { dependencies += [.package(path: "../Core")] }"#], in: project)
         let core = project.deletingLastPathComponent + "/Core"
         try write(["Package.swift": "core"], in: core)
-        process.commandResult = { [project] _ in .describing(project) }
+        process.commandResult = { [self] _ in .describing(project) }
         let recorded = await ProjectTree.fingerprint(
             listingIn: URL(fileURLWithPath: project),
             hashingIn: URL(fileURLWithPath: project),

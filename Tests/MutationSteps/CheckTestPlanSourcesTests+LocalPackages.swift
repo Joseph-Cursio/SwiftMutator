@@ -11,7 +11,7 @@ extension CheckTestPlanSourcesTests {
         try write(files, in: copyPath)
         try write(["Core/Package.swift": "core"], in: project.deletingLastPathComponent)
         state.muterConfiguration = MuterConfiguration(executable: "/usr/bin/swift", arguments: ["test"])
-        process.commandResult = { [copyPath] _ in .describing(copyPath) }
+        process.commandResult = { [self] _ in .describing(copyPath) }
         plan(mutating: ["Sources/Sum.swift"], recorded: files)
 
         _ = try await sut.run(with: state)
