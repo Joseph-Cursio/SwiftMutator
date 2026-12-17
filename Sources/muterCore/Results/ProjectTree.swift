@@ -177,7 +177,8 @@ struct ProjectTree: Codable, Equatable {
         skippingCheckouts: Bool,
         pruning prunedFolders: Set<String> = []
     ) -> [String] {
-        guard let enumerator = FileManager.default.enumerator(atPath: root.path) else { return [] }
+        // A local package's folder can be a link itself, and on Linux the enumerator finds nothing in one.
+        guard let enumerator = FileManager.default.enumerator(atPath: root.path.canonicalPath) else { return [] }
         var paths: [String] = []
         while let path = enumerator.nextObject() as? String {
             if enumerator.fileAttributes?[.type] as? FileAttributeType == .typeDirectory {
