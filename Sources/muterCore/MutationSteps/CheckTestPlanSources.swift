@@ -19,6 +19,8 @@ struct CheckTestPlanSources: MutationStep {
     private var events: RunEvents
     @Dependency(\.listProjectFiles)
     private var listProjectFiles: ProjectFileListing
+    @Dependency(\.process)
+    private var process: ProcessFactory
 
     func run(with state: AnyMutationTestState) async throws -> [MutationTestState.Change] {
         guard let plan = state.testPlan else { return [] }
@@ -42,7 +44,14 @@ struct CheckTestPlanSources: MutationStep {
             excluding: ProjectTree.excludedPaths(of: state, under: project)
                 + sources.excluded
                 + ProjectTree.relativePaths([plan.path], under: project),
-            list: listProjectFiles
+            packagesInUse: SwiftPackageSources.localPackagesInUse(
+                buildingIn: copy,
+                testedBy: state.muterConfiguration,
+                process: process
+            ),
+            list: listProjectFiles,
+            // With the manifests the plan was made with.
+            builtIn: copy
         )
         // A git that stopping the run killed reads as no repository, and the walk in its place lists what git ignores.
         try Task.checkCancellation()
@@ -103,13 +112,19 @@ struct CheckTestPlanSources: MutationStep {
     /// symbolic link, as changed when what its link's file holds now in `project` isn't what it held, and as removed
     /// when it can't be read. `tree` records only where such a link points, which is its change when it points
     /// elsewhere.
+    ///
+    /// A file outside the project that is still there isn't removed: the local package that holds it isn't in use, and
+    /// the plan recorded it as a SwiftMutator that didn't ask would, or in another environment.
     private static func changes(
         of tree: ProjectTree,
         since sources: ProjectTree,
         linkedFiles: [String: String],
         in project: URL
     ) -> [ProjectTree.FileChange] {
-        let changes = tree.changes(since: sources)
+        let changes = tree.changes(since: sources).filter { change in
+            change.kind != .removed || !change.path.hasPrefix("../")
+                || !FileManager.default.fileExists(atPath: project.appendingPathComponent(change.path).path)
+        }
         let changed = Set(changes.map(\.path))
         let linked = linkedFiles.keys.sorted().compactMap { path -> ProjectTree.FileChange? in
             guard !changed.contains(path) else { return nil }

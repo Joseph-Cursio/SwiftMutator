@@ -366,9 +366,15 @@ they are a usage error, with status 64.
   package that a `Package.swift` names with `.package(path: "../Core")`, or an Xcode project with a
   local package reference, is built from where it is, as it is then. Its files count under their
   path from the project, such as `../Core/Sources/Core/Core.swift`. Only literal paths are followed.
-  Nothing else outside the project counts, such as sources an Xcode project references there, or a
-  project a workspace references there: after changing a file like that, which a test can read,
-  start a new run rather than resume.
+  With `swift test`, a package that a `Package.swift` names counts only if it is in use, as
+  `swift package describe` lists it: one named in an `if` that isn't taken, or only in a
+  `Package@swift-5.9.swift` that this Swift doesn't read, doesn't. Every package named counts when
+  that can't be told: with xcodebuild, a wrapper script or `--toolchain`, when a dependency is in
+  edit mode (`swift package edit`), when describe fails, or when the package that names it is
+  reached through a symbolic link or has a manifest that looks at files or git. One an Xcode project references always counts. Nothing else outside
+  the project counts, such as sources an Xcode project references there, or a project a workspace
+  references there: after changing a file like that, which a test can read, start a new run rather
+  than resume.
 - **A waiver is your call.** Mutants in a changed Swift file are always tested again, but a change
   can also change the results of mutants elsewhere: a test file, a fixture a test reads, or a source
   file the mutated code calls. Waive only files that no test's result depends on.

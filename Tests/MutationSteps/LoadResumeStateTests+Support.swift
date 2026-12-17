@@ -79,8 +79,10 @@ extension LoadResumeStateTests {
         await ProjectTree.fingerprint(
             listingIn: URL(fileURLWithPath: project),
             hashingIn: URL(fileURLWithPath: project),
-            excluding: []
-        ) { _ in nil }
+            excluding: [],
+            packagesInUse: { _ in nil },
+            list: { _ in nil }
+        )
     }
 
     /// `Provenance.fixture`, written by another process, or with another toolchain.

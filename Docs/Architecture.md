@@ -45,8 +45,10 @@ applies the changes the step returns. The steps are in
 9. `FingerprintProjectTree`: records the SHA-256 of each of the project's files, so a later
    resume or reuse can tell what changed, and says what the build uses from outside the project,
    which gets no mutants, and what in it an absolute path makes the copy build unmutated
-   (`OutsideProjectCode`). For a reuse of a SwiftPM package with changes, it also asks
-   `swift package describe` for the targets, which narrow what each change can change
+   (`OutsideProjectCode`). When a manifest names a package outside the project, it asks
+   `swift package describe` whether that package is in use, as steps that compare the project with
+   an earlier run or a test plan do too (`LocalPackageDependencies`). For a reuse of a SwiftPM
+   package with changes, it also asks for the targets, which narrow what each change can change
    (`TargetGraph`).
 10. `TurnOffSwiftLintPhases`: xcodebuild only. Turns off the commands that run SwiftLint in the
     build phases of the copy's Xcode projects, unless `keepSwiftLintPhases` is set

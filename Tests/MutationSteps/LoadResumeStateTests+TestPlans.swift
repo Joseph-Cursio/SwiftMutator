@@ -11,8 +11,10 @@ extension LoadResumeStateTests {
         let copyTree = await ProjectTree.fingerprint(
             listingIn: URL(fileURLWithPath: copy),
             hashingIn: URL(fileURLWithPath: copy),
-            excluding: []
-        ) { _ in nil }
+            excluding: [],
+            packagesInUse: { _ in nil },
+            list: { _ in nil }
+        )
         let projectTree = await projectTree()
         XCTAssertNotEqual(copyTree.files, projectTree.files, "the copy differs from the project")
         try writeResults(
@@ -39,8 +41,10 @@ extension LoadResumeStateTests {
         let copyTree = await ProjectTree.fingerprint(
             listingIn: URL(fileURLWithPath: copy),
             hashingIn: URL(fileURLWithPath: copy),
-            excluding: []
-        ) { _ in nil }
+            excluding: [],
+            packagesInUse: { _ in nil },
+            list: { _ in nil }
+        )
         try writeResults(
             ResultsHeader.make(project: copyTree, usingTestPlan: true, testPlan: planRecord(sha256: "91a")),
             ResultsEnd.make()

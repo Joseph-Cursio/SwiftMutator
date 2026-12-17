@@ -12,12 +12,14 @@ extension ProjectTreeTests {
         hashingIn hashingRoot: String? = nil,
         excluding excluded: [String] = [],
         pruning prunedFolders: Set<String> = [],
-        list: ProjectFileListing = { await GitFileListing.list(in: $0) }
+        list: ProjectFileListing = { await GitFileListing.list(in: $0) },
+        packagesInUse: LocalPackagesInUse = { _ in nil }
     ) async -> ProjectTree {
         await ProjectTree.fingerprint(
             listingIn: projectURL,
             hashingIn: URL(fileURLWithPath: hashingRoot ?? project),
             excluding: excluded,
+            packagesInUse: packagesInUse,
             list: list,
             pruning: prunedFolders
         )

@@ -99,6 +99,11 @@ struct FingerprintProjectTree: MutationStep {
                 // Each shard's, for a reuse of several shards' files.
                 + (state.resumeState?.files.dropFirst().flatMap { $0.lastHeader.project?.excluded ?? [] } ?? [])
                 + ProjectTree.relativePaths([state.testPlan?.path], under: state.projectDirectoryURL),
+            packagesInUse: SwiftPackageSources.localPackagesInUse(
+                buildingIn: state.mutatedProjectDirectoryURL,
+                testedBy: state.muterConfiguration,
+                process: process
+            ),
             list: { [listFiles = listProjectFiles, project = state.projectDirectoryURL] directory in
                 guard let copyListing, directory == project else { return await listFiles(directory) }
                 return copyListing.paths

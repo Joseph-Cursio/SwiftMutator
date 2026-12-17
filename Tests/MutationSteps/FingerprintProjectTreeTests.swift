@@ -124,6 +124,24 @@ final class FingerprintProjectTreeTests: MuterTestCase {
         )
     }
 
+    // A local package the manifest names in a branch that isn't taken isn't built, so it is neither said nor
+    // fingerprinted: a change to it would otherwise refuse a resume, and test a reuse's results again.
+    func test_aLocalPackageThatIsntInUse_isNeitherSaidNorFingerprinted() async throws {
+        let files = ["Package.swift": #"if useLocal { dependencies += [.package(path: "../Core")] }"#]
+        try write(files, in: project)
+        try write(files, in: copyPath)
+        try write(["Core/Package.swift": "core"], in: project.deletingLastPathComponent)
+        _ = recordListings(Array(files.keys))
+        state.muterConfiguration = MuterConfiguration(executable: "/usr/bin/swift", arguments: ["test"])
+        process.commandResult = { _ in .describing(self.copyPath) }
+        let said = recordPaths(of: .codeOutsideTheProjectBuilt)
+
+        state.apply(try await sut.run(with: state))
+
+        XCTAssertEqual(said.value, [])
+        XCTAssertEqual(state.projectTree?.files.keys.sorted(), ["Package.swift"])
+    }
+
     // A run of a test plan lists its copy by the files the plan recorded, so the workspaces and manifests among them
     // are what the step reads, in the project.
     func test_inATestPlansRun_codeOutsideTheProject_isFoundFromThePlansFiles() async throws {

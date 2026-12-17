@@ -31,6 +31,8 @@ struct LoadResumeState: MutationStep {
     private var provenance: ProvenanceProbe
     @Dependency(\.listProjectFiles)
     private var listProjectFiles: ProjectFileListing
+    @Dependency(\.process)
+    private var process: ProcessFactory
 
     func run(with state: AnyMutationTestState) async throws -> [MutationTestState.Change] {
         guard let continuedURL = state.runOptions.continuedFrom else { return [] }
@@ -250,6 +252,11 @@ struct LoadResumeState: MutationStep {
             hashingIn: state.projectDirectoryURL,
             excluding: ProjectTree.excludedPaths(of: state, under: state.projectDirectoryURL)
                 + (lastHeader.project?.excluded ?? []),
+            packagesInUse: SwiftPackageSources.localPackagesInUse(
+                buildingIn: state.projectDirectoryURL,
+                testedBy: state.muterConfiguration,
+                process: process
+            ),
             list: listProjectFiles
         )
     }
