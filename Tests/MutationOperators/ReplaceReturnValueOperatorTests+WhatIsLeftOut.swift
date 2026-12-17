@@ -60,6 +60,10 @@ extension ReplaceReturnValueOperatorTests {
     func test_aValueThatAlreadyIsTheEmptyOne_isLeftAlone() throws {
         for code in [
             "func f() -> Int? { return nil }",
+            "func f() -> Int? { return .none }",
+            "func f() -> Int? { return (.none) }",
+            "func f() -> Int? { return Optional.none }",
+            "func f() -> Int? { .none }",
             "func f() -> Item! { nil }",
             "func f() -> Optional<Int> { (nil) }",
             "func f() -> [Int] { return [] }",
@@ -92,6 +96,8 @@ extension ReplaceReturnValueOperatorTests {
             "func f() -> [Int] { [0] }",
             "func f() -> [Int: Int] { [0: 0] }",
             "func f() -> Int? { 0 }",
+            "func f() -> Mode? { Mode.none }",
+            "func f() -> Int?? { Optional<Int>.none }",
             "func f() -> [Int]? { [] }",
             "func f() -> String? { \"\" }",
         ] {
