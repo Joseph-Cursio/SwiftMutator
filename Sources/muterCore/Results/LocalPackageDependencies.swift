@@ -1,10 +1,19 @@
 import Foundation
 
+/// Asks which local packages the package in a folder depends on as it is built, by their folders with links resolved:
+/// a manifest may name one in a branch that isn't taken, and only one of a package's manifests is used. Nil when that
+/// can't be told (`SwiftPackageSources.localPackagesInUse`).
+typealias LocalPackagesInUse = @Sendable (_ folder: URL) async -> Set<FilePath>?
+
 /// The local packages a project builds from outside its own folder: those its package manifests name with
 /// `.package(path:)`, and its Xcode projects with a local package reference, each by a literal path, and those theirs
 /// name in turn. SwiftMutator copies only the project, beside it, so a relative path names the same folder from the
 /// project and its copy, and every session builds whatever that folder holds then. A path a manifest computes, and any
 /// other file outside the project that a build or a test reads, isn't found.
+///
+/// The paths are read from a manifest's text, which doesn't say which of them are in effect. So SwiftPM is asked, but
+/// only of a package whose text names a folder outside the project, as most don't. When it can't tell, every folder
+/// named counts: one too many only tests mutants again, while one too few could keep a result that no longer holds.
 enum LocalPackageDependencies {
     struct Dependency: Equatable {
         /// The package's folder, absolute and standardized.
@@ -14,18 +23,44 @@ enum LocalPackageDependencies {
     }
 
     /// The local packages outside `projectRoot` that the manifests among `paths`, relative to it, depend on, directly
-    /// or through each other, sorted by path. A package inside the project is listed with it, and a folder that holds
-    /// the project, which also holds SwiftMutator's copy and logs, is left out.
-    static func outside(_ projectRoot: URL, manifests paths: some Sequence<String>) -> [Dependency] {
-        let root = projectRoot.standardizedFileURL.pathComponents
-        var manifests = paths.filter(isManifest).map { projectRoot.appendingPathComponent($0) }
+    /// or through each other, sorted by path, less those that `inUse` says a package doesn't use. The manifests are
+    /// read in `builtRoot`, the project or its copy beside it, where the tests are built: a test plan's copy keeps the
+    /// manifests the plan was made with. A package inside the project is listed with it, and a folder that holds the
+    /// project, which also holds SwiftMutator's copy and logs, is left out, and so is one that holds no package, as one
+    /// that isn't there.
+    static func outside(
+        _ projectRoot: URL,
+        manifests paths: some Sequence<String>,
+        readIn builtRoot: URL,
+        inUse: LocalPackagesInUse
+    ) async -> [Dependency] {
+        let project = projectRoot.standardizedFileURL.pathComponents
+        let root = builtRoot.standardizedFileURL.pathComponents
+        var manifests = paths.filter(isManifest).map { builtRoot.appendingPathComponent($0) }
         var found: [String: URL] = [:]
+        // What `inUse` said of each folder asked about: a package with several manifests is asked about once.
+        var answers: [URL: Set<FilePath>?] = [:]
         while let manifest = manifests.popLast() {
-            for (folder, _) in packageFolders(namedIn: manifest) {
+            let named = packageFolders(namedIn: manifest).map(\.url).filter { folder in
                 let components = folder.pathComponents
-                guard !components.starts(with: root), !root.starts(with: components), found[folder.path] == nil else {
-                    continue
+                return !components.starts(with: root) && !root.starts(with: components)
+                    && !components.starts(with: project) && found[folder.path] == nil
+                    && !packageManifests(in: folder).isEmpty
+            }
+            guard !named.isEmpty else { continue }
+            var used: Set<FilePath>?
+            // An Xcode project has no branches: it uses every package it references.
+            if manifest.lastPathComponent != "project.pbxproj" {
+                let package = manifest.deletingLastPathComponent().standardizedFileURL
+                if let answer = answers[package] {
+                    used = answer
+                } else {
+                    let canBeTold = !isReachedThroughALink(package, from: builtRoot) && !looksBeyondItsText(package)
+                    used = canBeTold ? await inUse(package) : nil
+                    answers[package] = .some(used)
                 }
+            }
+            for folder in named where used?.contains(folder.path.canonicalPath) ?? true {
                 found[folder.path] = folder
                 manifests += packageManifests(in: folder)
             }
@@ -33,6 +68,28 @@ enum LocalPackageDependencies {
         return found.values
             .sorted { $0.path < $1.path }
             .map { Dependency(url: $0, relativePath: relativePath(of: $0.pathComponents, from: root)) }
+    }
+
+    /// Whether a manifest of the package in `folder` looks at files, its repository or the folder it is evaluated in,
+    /// as one that names a local package only if it's there. SwiftPM caches what a manifest gives by its path, text
+    /// and environment, so the tests can be built with what it gave before such a thing changed, and it evaluates a
+    /// dependency's in the tested package's folder: describe's answer may not be the one the tests are built with.
+    private static func looksBeyondItsText(_ folder: URL) -> Bool {
+        packageManifests(in: folder).contains { manifest in
+            guard let text = try? String(contentsOf: manifest, encoding: .utf8) else { return true }
+            return replacing(lineComment, in: text).range(of: outsideLook, options: .regularExpression) != nil
+        }
+    }
+
+    /// Whether a link leads from `root` to the package in `folder`. SwiftPM builds what such a package names relative
+    /// to the link, but describes it relative to where the link points, which can be another folder.
+    private static func isReachedThroughALink(_ folder: URL, from root: URL) -> Bool {
+        let path = relativePath(of: folder.pathComponents, from: root.standardizedFileURL.pathComponents)
+        let resolved = relativePath(
+            of: URL(fileURLWithPath: folder.path.canonicalPath).pathComponents,
+            from: URL(fileURLWithPath: root.path.canonicalPath).pathComponents
+        )
+        return path != resolved
     }
 
     /// The folders inside `projectRoot` that the manifests among `paths`, relative to it, name by an absolute path,
@@ -76,6 +133,11 @@ enum LocalPackageDependencies {
         #"isa\s*=\s*XCLocalSwiftPackageReference\s*;\s*relativePath\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^;\s]+))\s*;"#
     /// A block comment, or a line that is only a comment: a dependency commented out is no dependency.
     private static let comment = #"(?m)/\*[\s\S]*?\*/|^[ \t]*//.*$"#
+    private static let lineComment = #"(?m)^[ \t]*//.*$"#
+    /// What a manifest reads files, its repository, its working folder, the time or another program's output with.
+    private static let outsideLook = #"\b(?:FileManager|FileHandle|InputStream|UserDefaults|gitInformation"#
+        + #"|currentDirectoryPath|\w*contentsOf\w*|checkResource\w*|resourceValues"#
+        + #"|(?:Process|Date|\w*open\w*|\w*stat|access|getcwd|readlink|realpath|system)\s*\()"#
 
     /// The folders the manifest at `manifest` names, standardized, and whether it names each by an absolute path: a
     /// package manifest's other paths are relative to its folder, and an Xcode project's to the folder that holds it.

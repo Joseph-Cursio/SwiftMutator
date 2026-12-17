@@ -93,7 +93,7 @@ private final class WorkspaceReader: NSObject, XMLParserDelegate {
 
 /// The code outside the project's folder that its build uses from where it is. SwiftMutator copies only the project,
 /// beside it, so a relative path names the same folder from the project and its copy, and that code is built as it is,
-/// unmutated. It is the local packages the project's manifests name (`LocalPackageDependencies`), and the Xcode
+/// unmutated. It is the local packages the project's manifests name and use (`LocalPackageDependencies`), and the Xcode
 /// projects and packages its workspaces reference outside it. A run says what it found once, before anything is
 /// built, as a notice: such a project builds and tests as it would anyway, only without mutants in that code.
 ///

@@ -292,6 +292,9 @@ wrong either way: an argument for a check the build doesn't make changes nothing
   Mutants are made only in the folder SwiftMutator runs in. To mutate that code too, run SwiftMutator from a folder that holds both, such as your repository's root, with arguments naming the project there, or move the code into the project.
   ```
 
+  With `swift test`, a local package that a `Package.swift` names but doesn't use, as in an `if` that
+  isn't taken, is left out, unless SwiftMutator [can't tell](Docs/partial-runs.md).
+
   To mutate that code too, run SwiftMutator from a folder that holds both, with `muter.conf.yml`
   there and `arguments` naming the project in it, such as `--package-path App` for `swift test` or
   `-workspace App/App.xcworkspace` for xcodebuild. The copy is then of that whole folder. Only

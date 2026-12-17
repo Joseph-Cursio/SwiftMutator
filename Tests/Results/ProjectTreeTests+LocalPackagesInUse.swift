@@ -1,0 +1,132 @@
+@testable import muterCore
+import XCTest
+
+extension ProjectTreeTests {
+    // A manifest's text doesn't say which of the packages it names are in effect, so each package that names one
+    // outside the project is asked about, once for all its manifests. One it doesn't use is left out, with what that
+    // one names. When a package can't tell, as Core can't here, all it names counts. An Xcode project has no branches,
+    // so it isn't asked about, and nor is a package that names only what is in the project or isn't there.
+    func test_localPackagesThatArentInUse_areLeftOut() async throws {
+        let root = project
+        project = "\(root)/App"
+        try write([
+            "Package.swift": """
+            dependencies: [.package(path: "../Core"), .package(path: "Packages/Util")]
+            if useLocal { dependencies += [.package(path: "../Unused")] }
+            """,
+            "Package@swift-5.9.swift": #".package(path: "../Core"), .package(path: "../Older")"#,
+            "Packages/Util/Package.swift": #".package(path: "../../../Gone")"#,
+            "App.xcodeproj/project.pbxproj": "isa = XCLocalSwiftPackageReference; relativePath = ../Kit;",
+        ])
+        try write([
+            "Core/Package.swift": #".package(path: "../Base")"#,
+            "Base/Package.swift": "base",
+            "Unused/Package.swift": #".package(path: "../UnusedToo")"#,
+            "UnusedToo/Package.swift": "unused",
+            "Older/Package.swift": "older",
+            "Kit/Package.swift": "kit",
+        ], in: root)
+        let answers = [project.canonicalPath: Set(["\(root)/Core".canonicalPath])]
+        let asked = Locked<[String]>([])
+
+        let tree = await fingerprint(list: { _ in nil }, packagesInUse: { folder in
+            asked.change { $0.append(folder.lastPathComponent) }
+            return answers[folder.path.canonicalPath]
+        })
+
+        XCTAssertEqual(
+            tree.files.keys.filter { $0.hasPrefix("../") }.sorted(),
+            ["../Base/Package.swift", "../Core/Package.swift", "../Kit/Package.swift"]
+        )
+        XCTAssertEqual(asked.value, ["App", "Core"])
+    }
+
+    // SwiftPM doesn't resolve the links in a local package's path, so the two are compared with their links resolved.
+    // Foundation may have resolved them in the path it is listed under, so that isn't checked.
+    func test_aLocalPackageInUse_namedThroughALink_isKept() async throws {
+        let root = project
+        project = "\(root)/App"
+        try write(["Package.swift": #".package(path: "../Link/Core")"#])
+        try write(["Shared/Core/Package.swift": "core"], in: root)
+        try FileManager.default.createSymbolicLink(atPath: "\(root)/Link", withDestinationPath: "Shared")
+        let core = "\(root)/Shared/Core".canonicalPath
+
+        let tree = await fingerprint(list: { _ in nil }, packagesInUse: { _ in [core] })
+
+        XCTAssertEqual(
+            tree.files.keys.filter { $0.hasPrefix("../") }.map { $0.hasSuffix("/Core/Package.swift") },
+            [true]
+        )
+    }
+
+    // SwiftPM describes what a package names relative to where a link to it points, and builds it relative to the link,
+    // so a package reached through one isn't asked about, and all it names counts. A package that can't be told is
+    // asked about once, too, for all its manifests.
+    func test_aPackageReachedThroughALink_isntAskedAbout_andOneThatCantBeTold_isAskedOnce() async throws {
+        let root = project
+        project = "\(root)/App"
+        try write([
+            "Package.swift": #".package(path: "\#(root)/Link")"#,
+            "Package@swift-5.9.swift": #".package(path: "../Kit")"#,
+        ])
+        try write([
+            "Elsewhere/Core/Package.swift": #".package(path: "../Base")"#,
+            "Base/Package.swift": "base",
+            "Kit/Package.swift": "kit",
+        ], in: root)
+        try FileManager.default.createSymbolicLink(atPath: "\(root)/Link", withDestinationPath: "Elsewhere/Core")
+        let asked = Locked<[String]>([])
+
+        let tree = await fingerprint(list: { _ in nil }, packagesInUse: { folder in
+            asked.change { $0.append(folder.lastPathComponent) }
+            return nil
+        })
+
+        XCTAssertEqual(asked.value, ["App"])
+        XCTAssertNotNil(tree.files["../Base/Package.swift"], "\(tree.files.keys.sorted())")
+        XCTAssertNotNil(tree.files["../Kit/Package.swift"])
+    }
+
+    // A test plan's tests are built in its copy, with the manifests the plan was made with, whatever the project's say
+    // now.
+    func test_theManifestsOfTheCopy_areTheOnesRead() async throws {
+        let root = project
+        project = "\(root)/App"
+        let copy = "\(root)/App_plan"
+        try write(["Package.swift": "now without it"])
+        try write(["Package.swift": #".package(path: "../Core")"#], in: copy)
+        try write(["Core/Package.swift": "core"], in: root)
+
+        let tree = await fingerprint(hashingIn: copy) { _ in ["Package.swift"] }
+
+        XCTAssertEqual(tree.files.keys.sorted(), ["../Core/Package.swift", "Package.swift"])
+    }
+
+    // SwiftPM can build the tests with what a manifest gave before a file it looks for, or its repository, changed,
+    // and describe would say what it gives now. One that only reads its environment is asked about, whatever a comment
+    // says.
+    func test_aManifestThatLooksAtFilesOrGit_isntAskedAbout() async throws {
+        let root = project
+        project = "\(root)/App"
+        try write(["Core/Package.swift": "core"], in: root)
+        let conditions = [
+            #"!FileManager.default.fileExists(atPath: "Core.xcframework")"#: true,
+            #"(try? String(contentsOfFile: "local.txt")) != nil"#: true,
+            "Context.gitInformation?.currentTag == nil": true,
+            #"fopen("local.txt", "r") != nil"#: true,
+            #"Context.environment["USE_LOCAL_DEPS"] != nil"#: false,
+            #"ProcessInfo.processInfo.environment["CI"] == nil"#: false,
+        ]
+        for (condition, counts) in conditions {
+            let manifest = """
+            // FileManager would find it.
+            if \(condition) { dependencies += [.package(path: "../Core")] }
+            """
+            try write(["Package.swift": manifest])
+
+            let tree = await fingerprint(list: { _ in nil }, packagesInUse: { _ in [] })
+
+            XCTAssertEqual(tree.files["../Core/Package.swift"] != nil, counts, condition)
+        }
+    }
+}

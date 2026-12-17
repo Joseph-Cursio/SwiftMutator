@@ -51,8 +51,10 @@ struct ProjectTree: Codable, Equatable {
     /// Lists the project at `listingRoot` (git; without it, a walk of `hashingRoot`), adds every Swift and package
     /// file under `hashingRoot`, and hashes each as `hashingRoot` holds it. A listed path that isn't there is left out,
     /// so a tracked file deleted from the working tree reads as removed. The local packages outside the project that
-    /// its manifests name (`LocalPackageDependencies`) are listed and hashed the same way where they are, by their
-    /// paths relative to the project, which start with `../`: no copy is made of them, and every session builds them.
+    /// its manifests name, less those `packagesInUse` says aren't used (`LocalPackageDependencies`), are listed and
+    /// hashed the same way where they are, by their paths relative to the project, which start with `../`: no copy is
+    /// made of them, and every session builds them. The manifests are read in `builtRoot`, where the tests are built:
+    /// `hashingRoot`, unless given.
     ///
     /// The listing comes from the project, not its copy: a repository that ignores SwiftMutator's copies, or that
     /// holds the project in a folder of its own, lists nothing, or the wrong files, in the copy.
@@ -63,15 +65,19 @@ struct ProjectTree: Codable, Equatable {
         listingIn listingRoot: URL,
         hashingIn hashingRoot: URL,
         excluding excluded: [String],
+        packagesInUse: LocalPackagesInUse,
         list: ProjectFileListing,
-        pruning prunedFolders: Set<String> = []
+        pruning prunedFolders: Set<String> = [],
+        builtIn builtRoot: URL? = nil
     ) async -> Self {
         await fingerprinting(
             listingIn: listingRoot,
             hashingIn: hashingRoot,
             excluding: excluded,
+            packagesInUse: packagesInUse,
             list: list,
-            pruning: prunedFolders
+            pruning: prunedFolders,
+            builtIn: builtRoot
         ).tree
     }
 
@@ -90,8 +96,10 @@ struct ProjectTree: Codable, Equatable {
         listingIn listingRoot: URL,
         hashingIn hashingRoot: URL,
         excluding excluded: [String],
+        packagesInUse: LocalPackagesInUse,
         list: ProjectFileListing,
-        pruning prunedFolders: Set<String> = []
+        pruning prunedFolders: Set<String> = [],
+        builtIn builtRoot: URL? = nil
     ) async -> Fingerprinting {
         let listed = await list(listingRoot)
         let paths = self.paths(listed: listed, under: hashingRoot, pruning: prunedFolders).subtracting(excluded)
@@ -99,7 +107,12 @@ struct ProjectTree: Codable, Equatable {
         for path in paths {
             hashes[path] = digest(of: hashingRoot.appendingPathComponent(path))
         }
-        let localPackages = LocalPackageDependencies.outside(listingRoot, manifests: paths)
+        let localPackages = await LocalPackageDependencies.outside(
+            listingRoot,
+            manifests: paths,
+            readIn: builtRoot ?? hashingRoot,
+            inUse: packagesInUse
+        )
         for dependency in localPackages {
             for path in self.paths(listed: await list(dependency.url), under: dependency.url) {
                 hashes[dependency.relativePath + "/" + path] = digest(of: dependency.url.appendingPathComponent(path))

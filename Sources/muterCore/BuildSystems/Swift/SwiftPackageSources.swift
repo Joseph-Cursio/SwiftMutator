@@ -190,7 +190,7 @@ enum SwiftPackageSources {
 
     /// The fields of `swift package describe --type json` that say which files a package compiles, and which targets
     /// its tests reach.
-    private struct Description: Decodable {
+    struct Description: Decodable {
         /// The package's absolute path, with its links resolved.
         let path: String
         let dependencies: [DescriptionDependency]
@@ -200,19 +200,19 @@ enum SwiftPackageSources {
     }
 
     /// A product in a `Description`.
-    private struct DescriptionProduct: Decodable {
+    struct DescriptionProduct: Decodable {
         let name: String
         let targets: [String]
     }
 
     /// A package `swift package describe` says a `Description`'s package depends on.
-    private struct DescriptionDependency: Decodable {
+    struct DescriptionDependency: Decodable {
         /// A local package's absolute path; nil for a package from a repository or a registry.
         let path: String?
     }
 
     /// A target in a `Description`.
-    private struct DescriptionTarget: Decodable {
+    struct DescriptionTarget: Decodable {
         /// Always there in what SwiftPM prints.
         let name: String?
         let type: String
@@ -226,7 +226,7 @@ enum SwiftPackageSources {
         let productDependencies: [String]?
     }
 
-    private static func describe(
+    static func describe(
         _ packagePath: FilePath,
         with swift: String,
         options: [String],
@@ -259,15 +259,20 @@ enum SwiftPackageSources {
     /// The value of the last `--package-path` among `arguments`, given as `--package-path <path>` or
     /// `--package-path=<path>`.
     static func packagePath(in arguments: [String]) -> String? {
-        var path: String?
+        value(of: "--package-path", in: arguments)
+    }
+
+    /// The value of the last `option` among `arguments`, given as `<option> <value>` or `<option>=<value>`.
+    static func value(of option: String, in arguments: [String]) -> String? {
+        var value: String?
         for (index, argument) in arguments.enumerated() {
-            if argument == "--package-path", index + 1 < arguments.count {
-                path = arguments[index + 1]
-            } else if argument.hasPrefix("--package-path=") {
-                path = String(argument.dropFirst("--package-path=".count))
+            if argument == option, index + 1 < arguments.count {
+                value = arguments[index + 1]
+            } else if argument.hasPrefix(option + "=") {
+                value = String(argument.dropFirst(option.count + 1))
             }
         }
-        return path
+        return value
     }
 
     /// The options among `arguments` that describe is given too, in their order, each option with a value as given:
