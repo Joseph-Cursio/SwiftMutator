@@ -8,6 +8,9 @@ import Foundation
 /// itself counts too. A local Swift package's folder counts whole: its own manifest says what
 /// it compiles. It reads the workspace or project the test command opens, with `-workspace` or `-project` or else as
 /// xcodebuild finds one, and the projects those reference.
+///
+/// Links are followed as Xcode follows them. A package's manifest is read by the path the package was reached by, so
+/// that what one reached through a link names is looked for from the link.
 enum XcodeTargetSources {
     /// The files and folders the targets compile from.
     struct Listing: Equatable {
@@ -17,10 +20,21 @@ enum XcodeTargetSources {
         /// with a group, and local packages' folders, whole, their tests included, as a run with coverage leaves
         /// them out. With its links resolved.
         var folders: [FilePath: Set<FilePath>] = [:]
+        /// The local packages' folders, by the paths they were reached by, which the paths their manifests name are
+        /// relative to.
+        var packagePaths: Set<FilePath> = []
+
+        /// Adds the local package in the folder at `path`, which counts whole.
+        mutating func addPackage(at path: FilePath) {
+            let normalized = XcodeBuildConditions.lexicallyNormalized(path)
+            folders[normalized.canonicalPath] = []
+            packagePaths.insert(normalized)
+        }
 
         /// Adds what `other` lists: a file in a folder counts unless both take it out.
         mutating func merge(_ other: Self) {
             files.formUnion(other.files)
+            packagePaths.formUnion(other.packagePaths)
             for (folder, excluded) in other.folders {
                 folders[folder] = folders[folder].map { $0.intersection(excluded) } ?? excluded
             }
@@ -64,7 +78,7 @@ enum XcodeTargetSources {
         }
         var read = Read()
         for package in opened.packages {
-            read.packages.folders[package.canonicalPath] = []
+            read.packages.addPackage(at: package)
         }
         var toRead = opened.projects
         while let project = toRead.popLast() {
@@ -91,39 +105,16 @@ enum XcodeTargetSources {
             fileManager: fileManager
         )
         var listing = read.listing(of: reached)
-        if let failure = addLocalPackagesTheyDependOn(to: &listing, fileManager: fileManager, root: root) {
+        if let failure = addLocalPackagesTheyDependOn(
+            to: &listing,
+            roots: read.packages.packagePaths,
+            fileManager: fileManager,
+            root: root
+        ) {
             return .failure(failure)
         }
         addWhatLinksInTheFoldersLeadTo(to: &listing, fileManager: fileManager)
         return .success(listing)
-    }
-
-    /// Adds to `listing` the local packages that its packages' manifests name with `.package(path:)`, at any depth:
-    /// Xcode builds them too, though no project names them. Nil when they're added, or why one can't be followed.
-    private static func addLocalPackagesTheyDependOn(
-        to listing: inout Listing,
-        fileManager: FileSystemManager,
-        root: FilePath
-    ) -> Failure? {
-        var toRead = listing.folders.keys.filter { fileManager.fileExists(atPath: $0 + "/Package.swift") }
-        var read = Set(toRead)
-        while let package = toRead.popLast() {
-            let url = URL(fileURLWithPath: package)
-            if let manifest = LocalPackageDependencies.manifestWithAComputedPackagePath(in: url) {
-                let named = relative(manifest.path, to: root.canonicalPath)
-                return Failure(reason: "\(named) depends on a local package by a path it can't read")
-            }
-            for folder in LocalPackageDependencies.localPackageFolders(namedBy: url) {
-                let resolved = folder.path.canonicalPath
-                guard read.insert(resolved).inserted, fileManager.fileExists(atPath: resolved + "/Package.swift")
-                else {
-                    continue
-                }
-                listing.folders[resolved] = []
-                toRead.append(resolved)
-            }
-        }
-        return nil
     }
 
     /// Adds to `listing` what the links in its folders lead to outside them: SwiftPM compiles the file a link in a

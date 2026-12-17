@@ -44,7 +44,9 @@ extension XcodeTargetSources {
         let workspace = (try? String(contentsOfFile: contents, encoding: .utf8)).map { text in
             XcodeBuildConditions.BuildFile(name: "contents.xcworkspacedata", text: text, path: contents)
         }
-        guard let locations = workspace.flatMap(XcodeBuildConditions.locations(inWorkspace:)) else {
+        // A location's `..` is taken off before its links are followed, as xcodebuild does.
+        let named = workspace.flatMap(XcodeBuildConditions.locations(inWorkspace:))
+        guard let locations = named?.map(XcodeBuildConditions.lexicallyNormalized) else {
             return .failure(Failure(reason: "it can't read \(relative(container.path, to: root))"))
         }
         if let nested = locations.first(where: { $0.hasSuffix(".xcworkspace") }) {
