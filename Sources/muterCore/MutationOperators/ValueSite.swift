@@ -45,9 +45,9 @@ extension ExprSyntax {
         return nil
     }
 
-    /// The expression inside any parentheses, `try`, `try!` and `await` around it, with its operators folded, so that
-    /// the last thing it works out is on top. `try?` makes an optional, and is kept. A sequence whose operators the
-    /// standard table doesn't hold is left as it is, as their precedence isn't known.
+    /// The expression inside any parentheses, `try`, `try!`, `await` and `unsafe` around it, with its operators folded,
+    /// so that the last thing it works out is on top. `try?` makes an optional, and is kept. A sequence whose operators
+    /// the standard table doesn't hold is left as it is, as their precedence isn't known.
     var withoutValueWrapping: ExprSyntax {
         var expression = self
         while true {
@@ -62,6 +62,8 @@ extension ExprSyntax {
                 expression = attempt.expression
             } else if let wait = expression.as(AwaitExprSyntax.self) {
                 expression = wait.expression
+            } else if let unsafe = expression.as(UnsafeExprSyntax.self) {
+                expression = unsafe.expression
             } else {
                 return expression
             }

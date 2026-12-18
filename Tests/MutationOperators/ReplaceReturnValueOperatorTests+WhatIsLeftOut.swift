@@ -31,6 +31,7 @@ extension ReplaceReturnValueOperatorTests {
             "func f() -> Int { if a { b } else { c } }",
             "func f() -> String { return switch a { case 1: b; default: c } }",
             "struct S { var x: [Int] { if a { b } else { c } } }",
+            "func f() -> Int { unsafe if a { b } else { c } }",
         ] {
             XCTAssertEqual(try values(in: code), [], code)
         }
@@ -54,6 +55,8 @@ extension ReplaceReturnValueOperatorTests {
         XCTAssertEqual(try values(in: "func f() -> [Int]? { return (try? load()) }"), [])
         XCTAssertEqual(try values(in: "func f() throws -> Int { try load() }"), ["try load()"])
         XCTAssertEqual(try values(in: "func f() -> Int { try! load() }"), ["try! load()"])
+        XCTAssertEqual(try values(in: "func f() -> Int? { unsafe try? load() }"), [])
+        XCTAssertEqual(try values(in: "func f() -> Int { unsafe p.pointee }"), ["unsafe p.pointee"])
     }
 
     // That mutant would change nothing.
@@ -62,6 +65,10 @@ extension ReplaceReturnValueOperatorTests {
             "func f() -> Int? { return nil }",
             "func f() -> Int? { return .none }",
             "func f() -> Int? { return (.none) }",
+            "func f() -> Int? { return unsafe nil }",
+            "func f() -> Int { return try 0 }",
+            "func f() async -> Int { return await (0) }",
+            "func f() -> [Int] { unsafe [] }",
             "func f() -> Int? { return Optional.none }",
             "func f() -> Int? { .none }",
             "func f() -> Item! { nil }",
