@@ -93,10 +93,11 @@ extension MutationOperator.Id {
         A value is what a \("return".onCodeEscape) gives, the one expression of a body that returns it, or the \
         initial value of a \(
             "let".onCodeEscape) or \("var".onCodeEscape).
-        It counts when its type is written as \("Bool".onCodeEscape), or when it is a comparison, \(
+        It counts when its type is written as \("Bool".onCodeEscape), or, unless another type is written, when it is \
+        a comparison, \(
             "&&".onCodeEscape), \("||".onCodeEscape) or \("!".onCodeEscape).
-        While the relational operator replacement operator is on, a comparison, as \(
-            "return a < b".onCodeEscape), is left to that operator's constants.
+        While the relational operator replacement operator is on, a comparison it gives a constant, as \(
+            "return a < b".onCodeEscape), is left to it.
         A literal, an \("if".onCodeEscape) or \("switch".onCodeEscape) expression, and a closure that doesn't \
         write its return type are left alone.
 

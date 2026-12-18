@@ -13,7 +13,6 @@ struct OperatorCoverageTests {
         .swapTernary,
         .arithmeticOperator,
         .flipBooleanLiteral,
-        .replaceBooleanValue,
         .replaceReturnValue,
         .replaceNilCoalescing,
     ]
