@@ -26,7 +26,8 @@ extension MutationOperator.Id {
 
         \("+".onCodeEscape) and \("+=".onCodeEscape) also join strings and arrays, so they change only with a sign \
         of numbers beside them: a numeric literal, a name such as \(
-            "items.count".onCodeEscape), or an arithmetic operator other than those two.
+            "items.count".onCodeEscape), or another operator that calculates a number, such as \("*".onCodeEscape) or \(
+            "<<".onCodeEscape).
         One that changes nothing, as in \("x * 1".onCodeEscape), is left alone.
 
         The purpose of this operator is to highlight whether your tests check the value a calculation gives.
