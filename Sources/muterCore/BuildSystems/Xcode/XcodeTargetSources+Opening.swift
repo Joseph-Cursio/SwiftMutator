@@ -40,7 +40,8 @@ extension XcodeTargetSources {
             return .success(Opened(container: container, packages: [package]))
         }
 
-        let contents = container.path + "/contents.xcworkspacedata"
+        // xcodebuild resolves the links in the workspace's own path first, so a location's `..` goes from there.
+        let contents = container.path.canonicalPath + "/contents.xcworkspacedata"
         let workspace = (try? String(contentsOfFile: contents, encoding: .utf8)).map { text in
             XcodeBuildConditions.BuildFile(name: "contents.xcworkspacedata", text: text, path: contents)
         }
@@ -58,5 +59,16 @@ extension XcodeTargetSources {
             return .failure(Failure(reason: "\(relative(container.path, to: root)) names no project or package"))
         }
         return .success(Opened(container: container, projects: projects, packages: packages))
+    }
+
+    /// Where xcodebuild reads the project at `project` from, which the paths in its project file go from. When the
+    /// test command opens it itself, with `-project`, its own workspace, or as the one project in the folder, where
+    /// its links lead. When a workspace or another project names it, its path with `..` taken off first, then its
+    /// folder's links resolved, so that a project file that is itself a link is read beside the link.
+    static func whereXcodeReads(_ project: FilePath, in opened: Opened) -> FilePath {
+        if !opened.container.isWorkspace, project == opened.container.path {
+            return project.canonicalPath
+        }
+        return withItsFolderResolved(project)
     }
 }

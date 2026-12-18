@@ -240,7 +240,7 @@ extension XcodeTargetSourcesTests {
     }
 
     /// Writes a package manifest in `folder`, relative to the root, that depends on the local packages at `paths`.
-    private func writePackage(_ folder: String, naming paths: [String] = []) throws {
+    func writePackage(_ folder: String, naming paths: [String] = []) throws {
         let path = root + (folder.hasPrefix("/") ? "" : "/") + folder
         try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
         let dependencies = paths.map { #".package(path: "\#($0)")"# }.joined(separator: ", ")
@@ -249,7 +249,7 @@ extension XcodeTargetSourcesTests {
     }
 
     /// Makes a symbolic link at `path`, relative to the root, to `destination`, relative to the link's folder.
-    private func link(_ path: String, to destination: String) throws {
+    func link(_ path: String, to destination: String) throws {
         let folder = (root + "/" + path).deletingLastPathComponent
         try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(atPath: root + "/" + path, withDestinationPath: destination)
@@ -258,7 +258,7 @@ extension XcodeTargetSourcesTests {
     /// Writes the shared scheme App of `container`, App.xcworkspace by default, whose build action builds for testing
     /// the packages in `containers`, relative to the folder that holds it, and the targets `targets`, by ID and
     /// container.
-    private func writeWorkspaceScheme(
+    func writeWorkspaceScheme(
         containers: [String] = [],
         targets: [(id: String, container: String)] = [],
         in container: String? = nil

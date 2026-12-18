@@ -10,7 +10,8 @@ import Foundation
 /// xcodebuild finds one, and the projects those reference.
 ///
 /// Links are followed as Xcode follows them. A package's manifest is read by the path the package was reached by, so
-/// that what one reached through a link names is looked for from the link.
+/// that what one reached through a link names is looked for from the link, and a project's paths go from where
+/// xcodebuild reads it (`whereXcodeReads(_:in:)`).
 enum XcodeTargetSources {
     /// The files and folders the targets compile from.
     struct Listing: Equatable {
@@ -83,8 +84,9 @@ enum XcodeTargetSources {
         var toRead = opened.projects
         while let project = toRead.popLast() {
             let resolved = project.canonicalPath
+            let place = whereXcodeReads(project, in: opened)
             guard read.projects[resolved] == nil else { continue }
-            let path = project + "/project.pbxproj"
+            let path = place + "/project.pbxproj"
             let buildFile = (try? String(contentsOfFile: path, encoding: .utf8)).map { text in
                 XcodeBuildConditions.BuildFile(name: "project.pbxproj", text: text, path: path)
             }
@@ -92,6 +94,7 @@ enum XcodeTargetSources {
                 return .failure(Failure(reason: "\(relative(project, to: root)) has no project file it can read"))
             }
             read.projects[resolved] = file
+            read.places[resolved] = place
             switch add(file, of: project, to: &read, root: root) {
             case let .success(referenced): toRead += referenced
             case let .failure(failure): return .failure(failure)
@@ -100,6 +103,7 @@ enum XcodeTargetSources {
 
         let reached = XcodeTestReach.reached(
             in: read.projects,
+            readFrom: read.places,
             container: opened.container,
             arguments: arguments,
             fileManager: fileManager

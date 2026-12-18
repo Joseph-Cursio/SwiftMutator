@@ -21,14 +21,16 @@ enum XcodeTestReach {
     static let bundleExtensions: Set = ["app", "appex", "framework", "bundle", "xctest", "xpc"]
 
     /// The targets the scheme's test action builds, and the local packages it names, which it builds whole, by their
-    /// paths from the folder that holds the scheme's workspace or project.
+    /// paths from the folder that holds the scheme's workspace or project where xcodebuild reads it.
     struct Reach: Equatable {
         let targets: Set<XcodeTargetKey>
         let packages: Set<FilePath>
     }
 
+    /// `places` says where xcodebuild reads each project of `projects`, which a scheme's paths go from.
     static func reached(
         in projects: Projects,
+        readFrom places: [FilePath: FilePath],
         container: (isWorkspace: Bool, path: FilePath),
         arguments: [String],
         fileManager: FileSystemManager
@@ -37,7 +39,7 @@ enum XcodeTestReach {
             argument.kind == .option && argument.name == "-scheme" && argument.written.count > 1
         }
         guard let schemeName = given?.written[1],
-              let (scheme, base) = scheme(named: schemeName, in: container, projects: projects)
+              let (scheme, base) = scheme(named: schemeName, in: container, projects: projects, places: places)
         else {
             return nil
         }
@@ -84,22 +86,25 @@ enum XcodeTestReach {
     }
 
     /// The scheme named `name`, shared or a user's, of the workspace or project `container`, or of a project a
-    /// workspace opens, with the folder its references are relative to: the one that holds its workspace or project.
+    /// workspace opens, with the folder its references are relative to: the one that holds its workspace or project
+    /// where xcodebuild reads it, `container` with its links resolved, and a project as `places` says.
     /// As xcodebuild reads them: shared ones, and the user's own. Nil when it finds none, or one in more than one
     /// container, as it can't tell which xcodebuild opens, or none but another user's of that name, which xcodebuild
     /// doesn't read, so that it may make a scheme of its own.
     private static func scheme(
         named name: String,
         in container: (isWorkspace: Bool, path: FilePath),
-        projects: Projects
+        projects: Projects,
+        places: [FilePath: FilePath]
     ) -> (XcodeScheme, base: FilePath)? {
-        let containers = [container.path] + (container.isWorkspace ? projects.keys.sorted() : [])
+        let opened = (path: container.path, place: container.path.canonicalPath)
+        let named = container.isWorkspace ? projects.keys.sorted().map { ($0, places[$0] ?? $0) } : []
         var found: [(text: String, base: FilePath)] = []
-        for folder in containers {
+        for (folder, place) in [opened] + named {
             for schemes in ["xcshareddata", "xcuserdata/\(NSUserName()).xcuserdatad"] {
                 let path = "\(folder)/\(schemes)/xcschemes/\(name).xcscheme"
                 if let text = try? String(contentsOfFile: path, encoding: .utf8) {
-                    found.append((text, folder.deletingLastPathComponent))
+                    found.append((text, place.deletingLastPathComponent))
                     break
                 }
             }

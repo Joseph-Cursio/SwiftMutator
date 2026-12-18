@@ -12,6 +12,8 @@ extension XcodeTargetSources {
     /// target's Sources phases name, and the local packages, which count whole.
     struct Read {
         var projects: XcodeTestReach.Projects = [:]
+        /// Where xcodebuild reads each project (`whereXcodeReads(_:in:)`), by its path with its links resolved.
+        var places: [FilePath: FilePath] = [:]
         var targets: [XcodeTargetKey: Listing] = [:]
         var testTargets: [XcodeTargetKey: Listing] = [:]
         /// The local packages a workspace or a folder reference names, which count whole.
