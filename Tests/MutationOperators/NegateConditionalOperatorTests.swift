@@ -187,7 +187,7 @@ final class NegateConditionalOperatorTests: MuterTestCase {
         XCTAssertEqual(schema.snapshot.after, "!(a && b)")
     }
 
-    // `if!(a)` doesn't parse, as a `!` touching what's on both sides of it reads as an infix operator.
+    // `if!(a)` doesn't parse, as a `!` touching the keyword before it reads as a force unwrap.
     func test_aConditionTouchingItsKeyword_getsASpace() throws {
         for (statement, mutation) in [
             ("if(a) { work() }", "if !((a)) { work() }"),

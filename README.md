@@ -351,6 +351,12 @@ So far:
 - [RelationalBoundary](Specs/Features/operators/relational_boundary.feature): which comparisons it
   moves and which it leaves alone, how it sits beside RelationalOperatorReplacement, what a report
   shows, and how `muter:` comments leave a comparison out.
+- [RelationalOperatorReplacement](Specs/Features/operators/relational_operator_replacement.feature):
+  which swap and constants each comparison gets, how much a constant replaces, and where a constant
+  can't stand, a loop's condition included.
+- [NegateConditional](Specs/Features/operators/negate_conditional.feature): which conditions it
+  negates and which it leaves alone, how the negation is written, and which comparisons it
+  leaves to RelationalOperatorReplacement.
 
 The other operators, the ways code is left out, and how a run counts its results are to come.
 [Specs/README.md](Specs/README.md) says how to read a feature and run the specs, and

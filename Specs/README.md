@@ -19,7 +19,8 @@ Specs/
   README.md          this file
   STEPS.md           the step vocabulary: every phrase a feature may use, and what it does
   Features/
-    operators/       one feature per mutation operator
+    operators/       one feature per mutation operator: RelationalBoundary, RelationalOperatorReplacement and
+                     NegateConditional so far
   MutatorSpecs/      the muterSpecs target: the step definitions, their own tests, and the tests that run every feature
 ```
 
