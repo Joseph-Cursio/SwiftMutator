@@ -225,7 +225,7 @@ This operator will change arithmetic operators in your code based on this table:
 |        %=         |        *=        |
 +-------------------+------------------+
 
-+ and += also join strings and arrays, so they change only with a sign of numbers beside them: a numeric literal, a name such as items.count, or an arithmetic operator other than those two.
++ and += also join strings and arrays, so they change only with a sign of numbers beside them: a numeric literal, a name such as items.count, or another operator that calculates a number, such as * or <<.
 One that changes nothing, as in x * 1, is left alone.
 
 The purpose of this operator is to highlight whether your tests check the value a calculation gives.

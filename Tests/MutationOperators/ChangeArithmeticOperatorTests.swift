@@ -85,6 +85,24 @@ final class ChangeArithmeticOperatorTests: MuterTestCase {
         XCTAssertEqual(try mutants(of: "func f() { _ = a * 0x1 }"), [])
     }
 
+    // A shift binds tighter than `*`: `a * 1 << n` is `a * (1 << n)`.
+    func test_aOneThatIsShifted_isOnlyPartOfTheOperand() throws {
+        for shift in ["<<", ">>", "&<<", "&>>"] {
+            XCTAssertEqual(try mutants(of: "func f() { _ = a * 1 \(shift) n }"), ["_ = a / 1 \(shift) n"])
+            XCTAssertEqual(try mutants(of: "func f() { _ = a / 1 \(shift) n }"), ["_ = a * 1 \(shift) n"])
+            XCTAssertEqual(try mutants(of: "func f() { _ = a * -1 \(shift) n }"), ["_ = a / -1 \(shift) n"])
+        }
+        // The next operator isn't a shift, or the shift isn't next.
+        XCTAssertEqual(try mutants(of: "func f() { _ = a * 1 & n }"), [])
+        XCTAssertEqual(try mutants(of: "func f() { _ = a * 1 | n << 2 }"), [])
+        XCTAssertEqual(try mutants(of: "func f() { _ = n << a * 1 }"), [])
+        // Dividing by a zero that is shifted compiles.
+        XCTAssertEqual(try mutants(of: "func f() { _ = a * 0 << n }"), ["_ = a / 0 << n"])
+        // Zero shifted is still zero.
+        XCTAssertEqual(try mutants(of: "func f() { _ = a + 0 << n }"), [])
+        XCTAssertEqual(try mutants(of: "func f() { _ = a - 0 << n }"), [])
+    }
+
     // An assignment takes all that follows, so its literal is only part of what it takes.
     func test_aLiteralThatIsOnlyPartOfAnAssignmentsOperand_isMutated() throws {
         XCTAssertEqual(try mutants(of: "func f() { a += 0 + b }"), ["a += 0 - b", "a -= 0 + b"])

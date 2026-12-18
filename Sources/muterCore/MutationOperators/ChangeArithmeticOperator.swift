@@ -49,11 +49,10 @@ enum ChangeArithmeticOperator {
             let name = node.operator.text
             let next = list.index(after: index)
             let right = next < list.endIndex ? list[next] : nil
-            // An assignment takes all that follows, so its literal is its whole operand only if nothing else does.
-            let isAllOfAnAssignmentsOperand = !name.hasSuffix("=") || list.index(after: next) == list.endIndex
             return !list.holdsAStringOrArrayLiteral(around: index)
                 && (!["+", "+="].contains(name) || list.showsNumbers(around: index))
-                && !(right.map { isUnchangedOrInvalid(name, rightOperand: $0) } == true && isAllOfAnAssignmentsOperand)
+                && !(right.map { isUnchangedOrInvalid(name, rightOperand: $0) } == true
+                    && list.isWholeRightOperand(next, of: name))
                 && !wouldJoinAComment(node.operator)
         }
 
@@ -91,9 +90,22 @@ enum ChangeArithmeticOperator {
 }
 
 private extension ExprListSyntax {
+    /// Whether the literal at `index`, right after the operator `name`, is all that operator takes. An assignment takes
+    /// all that follows. A shift binds tighter than `*` and `/`, so `a * 1 << n` is `a * (1 << n)`. It binds tighter
+    /// than `+` and `-` too, but their literal is a zero, which is still zero once shifted.
+    func isWholeRightOperand(_ index: Index, of name: String) -> Bool {
+        let following = self.index(after: index)
+        guard following < endIndex else { return true }
+        if name.hasSuffix("=") {
+            return false
+        }
+        let nextOperator = self[following].as(BinaryOperatorExprSyntax.self)?.operator.text
+        return !["*", "/"].contains(name) || !["<<", ">>", "&<<", "&>>"].contains(nextOperator)
+    }
+
     /// Whether the run of arithmetic around `index` holds a number: a numeric literal, a name that counts something,
-    /// or an operator that only numbers take, as `-` in `a - b + c`. Any other operator ends the run, so the `1` of
-    /// `a + b == 1` says nothing about `a + b`.
+    /// or an operator that only numbers take, as `-` in `a - b + c` or `<<` in `a + b << c`. Any other operator ends
+    /// the run, so the `1` of `a + b == 1` says nothing about `a + b`.
     ///
     /// An assignment takes all that follows, so the `count` of `text += count == 1 ? "" : "s"` isn't its operand. What
     /// follows it is a sign only if the run reaches the end.
@@ -110,20 +122,26 @@ private extension ExprListSyntax {
 
     /// Whether the run around `index` can't be numbers', as in `"Total: " + count` or a path's `dir / name + ".swift"`.
     func holdsAStringOrArrayLiteral(around index: Index) -> Bool {
-        self[..<index].reversed().prefix(while: \.isInAnArithmeticRun).contains(where: \.isAStringOrArrayLiteral)
+        self[..<index].reversed().prefix(while: \.isInAnArithmeticRun).contains(where: \.showsAStringOrArray)
             || self[self.index(after: index)...].prefix(while: \.isInAnArithmeticRun)
-            .contains(where: \.isAStringOrArrayLiteral)
+            .contains(where: \.showsAStringOrArray)
     }
 }
 
 private extension ExprSyntax {
-    private static let arithmeticOperators: Set = ["+", "-", "*", "/", "%", "+=", "-=", "*=", "/=", "%="]
+    /// The operators that hardly anything but numbers takes, and that give a number: the arithmetic ones, but for `+`,
+    /// and those only integers take, on their bits or wrapping on overflow.
+    private static let numbersOperators: Set = {
+        let operators = ["-", "*", "/", "%", "<<", ">>", "&<<", "&>>", "&", "|", "^", "&+", "&-", "&*"]
+        return Set(operators + operators.map { $0 + "=" })
+    }()
 
     /// An operand, or an operator that works out an operand. In an unfolded expression, operands and operators take
     /// turns, and an `as`, `is`, `=` or ternary is an element of its own.
     var isInAnArithmeticRun: Bool {
         if let binaryOperator = self.as(BinaryOperatorExprSyntax.self) {
-            return Self.arithmeticOperators.contains(binaryOperator.operator.text)
+            let name = binaryOperator.operator.text
+            return ["+", "+="].contains(name) || Self.numbersOperators.contains(name)
         }
         return !self.is(AssignmentExprSyntax.self) && !self.is(UnresolvedTernaryExprSyntax.self)
             && !self.is(UnresolvedAsExprSyntax.self) && !self.is(UnresolvedIsExprSyntax.self)
@@ -132,31 +150,21 @@ private extension ExprSyntax {
     /// Whether this element of a run shows that the run is numbers'.
     var showsANumber: Bool {
         if let binaryOperator = self.as(BinaryOperatorExprSyntax.self) {
-            let name = binaryOperator.operator.text
-            return Self.arithmeticOperators.contains(name) && !["+", "+="].contains(name)
+            return Self.numbersOperators.contains(binaryOperator.operator.text)
         }
         if self.is(IntegerLiteralExprSyntax.self) || self.is(FloatLiteralExprSyntax.self) {
             return true
         }
         if let prefix = self.as(PrefixOperatorExprSyntax.self) {
-            return prefix.operator.text == "-"
+            return ["-", "~"].contains(prefix.operator.text)
         }
-        if let only = onlyElementInParentheses {
-            return only.showsANumber
+        if let wrapped {
+            return wrapped.showsANumber
         }
         if let sequence = self.as(SequenceExprSyntax.self) {
             // All of it arithmetic: the `1` of `"item" + (n == 1 ? "" : "s")` says nothing about the `+`.
             return sequence.elements.allSatisfy(\.isInAnArithmeticRun)
                 && sequence.elements.contains(where: \.showsANumber)
-        }
-        if let attempt = self.as(TryExprSyntax.self) {
-            return attempt.expression.showsANumber
-        }
-        if let wait = self.as(AwaitExprSyntax.self) {
-            return wait.expression.showsANumber
-        }
-        if let unsafe = self.as(UnsafeExprSyntax.self) {
-            return unsafe.expression.showsANumber
         }
         if let unwrap = self.as(ForceUnwrapExprSyntax.self) {
             return unwrap.expression.showsANumber
@@ -164,9 +172,22 @@ private extension ExprSyntax {
         return isACount
     }
 
-    var isAStringOrArrayLiteral: Bool {
-        onlyElementInParentheses?.isAStringOrArrayLiteral
-            ?? (self.is(StringLiteralExprSyntax.self) || self.is(ArrayExprSyntax.self))
+    /// Whether this is a string or array literal, or a calculation that holds one, as in `dir / (name + ".swift")`.
+    var showsAStringOrArray: Bool {
+        if let wrapped {
+            return wrapped.showsAStringOrArray
+        }
+        if let sequence = self.as(SequenceExprSyntax.self) {
+            return sequence.elements.allSatisfy(\.isInAnArithmeticRun)
+                && sequence.elements.contains(where: \.showsAStringOrArray)
+        }
+        return self.is(StringLiteralExprSyntax.self) || self.is(ArrayExprSyntax.self)
+    }
+
+    /// What is in the parentheses, or after the `try`, `await` or `unsafe`, if this is one of those.
+    private var wrapped: ExprSyntax? {
+        onlyElementInParentheses ?? self.as(TryExprSyntax.self)?.expression
+            ?? self.as(AwaitExprSyntax.self)?.expression ?? self.as(UnsafeExprSyntax.self)?.expression
     }
 
     /// `items.count`, `count` or `lineCount`.

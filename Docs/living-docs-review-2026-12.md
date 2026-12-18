@@ -38,9 +38,9 @@ Confirmed by running on 2026-12-18, for ChangeArithmeticOperator, and now pinned
 
 - The plan's behaviours all hold: each operator and its assignment form changes as the table says, one mutant for each operator of a chain; `+` and `+=` need a sign of numbers in their run, and the others don't; a string or array literal in the run leaves every operator alone. Its coverage is left to exclusions/coverage.feature. **(run)**
 - `x % 1` is mutated and `x /= -1` isn't (open question 11). **(run)**
-- `a * 1 << n` gets no mutant, nor do `a / 1 << n` and `a * -1 << n`. A shift binds tighter than `*`, so the code is `a * (1 << n)`, and its mutant would give another value: with `a` 5 and `n` 3, 40 becomes 0. The operator takes the literal after it to be its whole operand. The feature marks it `@undecided`. **(run)**
-- `a + b << 1`, `total += 1 << n` and `total += bits & 1` get no mutant. `<<` and `&` bind tighter than `+`, so what they give is an operand of it, and an integer, but they end the run as any other operator does, as Docs/mutation_operators.md says. `@undecided`. **(run)**
-- `folder / (name + ".json")` gets `folder * (name + ".json")`, which doesn't compile for a path. A string or array literal is seen in parentheses only when it's alone there, though a sign of numbers is seen in a whole calculation there. `@undecided`. **(run)**
+- `a * 1 << n` got no mutant, nor did `a / 1 << n` and `a * -1 << n`. A shift binds tighter than `*`, so the code is `a * (1 << n)`, and its mutant gives another value: with `a` 5 and `n` 3, 40 becomes 0. Fixed for #431. **(run)**
+- `a + b << 1`, `total += 1 << n` and `total += bits & 1` got no mutant, though only integers take `<<` and `&`. Decided for #431: an operator that only integers take is a sign of numbers, `~` and the wrapping ones included. **(run)**
+- `folder / (name + ".json")` got `folder * (name + ".json")`, which doesn't compile for a path. A string or array literal was seen in parentheses only when it was alone there. Fixed for #431. **(run)**
 - An assignment that takes more than the literal is mutated, as `x *= 1 + y`. Docs/mutation_operators.md didn't say so, and now does. **(run)**
 - Only a comment right after a `*` keeps it from being mutated, not one that touches it from before, as in `a /* why */* b`. And `x * 0` is left alone for a `Double` too, where `x / 0` would compile. Docs/mutation_operators.md now says both. **(run)**
 

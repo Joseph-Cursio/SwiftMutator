@@ -138,7 +138,8 @@ Feature: ChangeArithmeticOperator swaps + and -, and * and /, and turns % into *
 
     They also join strings and arrays, which a `-` can't take apart, and the code's syntax doesn't say what type a name
     is. A mutant of each would fail to compile too often. The sign has to be in the same run of arithmetic: operands
-    with nothing but the operators of the first rule between them.
+    with nothing between them but the operators of the first rule, and those only integers take, such as `<<`, `&` and
+    `&+`.
 
     Scenario Outline: <code> shows no sign of numbers, so it is left alone
       Given the Swift file:
@@ -157,7 +158,6 @@ Feature: ChangeArithmeticOperator swaps + and -, and * and /, and turns % into *
         | text += line                            |
         | let x = Int(a) + b                      |
         | let x = a! + b                          |
-        | let x = a + ~b                          |
         | let x = a + (b + c)                     |
         | let x = a + (try b())                   |
         | let x = a + (await b())                 |
@@ -261,6 +261,46 @@ Feature: ChangeArithmeticOperator swaps + and -, and * and /, and turns % into *
         | total *= a + b    | total /= a + b    | total *= a - b    |
         | total /= a + b    | total *= a + b    | total /= a - b    |
         | total %= a + b    | total *= a + b    | total %= a - b    |
+
+    # What they give is an integer too, so it doesn't matter which of the two is worked out first: `a + b << c` is
+    # `a + (b << c)`, and `a + b | c` is `(a + b) | c`.
+    Scenario Outline: An operator that only integers take is a sign, as in <code>
+      Given the Swift file:
+        """swift
+        func f() {
+            <code>
+        }
+        """
+      When ChangeArithmeticOperator looks for mutants
+      Then the mutated code is:
+        | <mutated> |
+
+      Examples:
+        | code                   | mutated                |
+        | let x = a + b << c     | let x = a - b << c     |
+        | let x = a >> b + c     | let x = a >> b - c     |
+        | let x = a & mask + b   | let x = a & mask - b   |
+        | let x = a + b ^ c      | let x = a - b ^ c      |
+        | let x = a &+ b + c     | let x = a &+ b - c     |
+        | let x = a + b &- c     | let x = a - b &- c     |
+        | let x = a + b &* c     | let x = a - b &* c     |
+        | let x = a + (b & mask) | let x = a - (b & mask) |
+        | total += a << n        | total -= a << n        |
+        | total += bits & mask   | total -= bits & mask   |
+        | flags <<= a + b        | flags <<= a - b        |
+        | total += ~mask         | total -= ~mask         |
+
+    Scenario: A | is a sign too
+      Given the Swift file:
+        """swift
+        func f() {
+            let x = a + b | c
+        }
+        """
+      When ChangeArithmeticOperator looks for mutants
+      Then the changes are:
+        | line | before | after |
+        | 2    | +      | -     |
 
     Scenario Outline: One sign counts for every + of its run, as in <code>
       Given the Swift file:
@@ -375,27 +415,6 @@ Feature: ChangeArithmeticOperator swaps + and -, and * and /, and turns % into *
         | items += count > 0 ? more : b |
         | numbers += 1...3              |
 
-    # `<<` and `&` bind tighter than `+`, so `a + b << 1` is `a + (b << 1)`, and what they give is an operand of the +.
-    # Only integers take them, so that is a sign of numbers too, but they end the run as any other operator does. Should
-    # these be mutated? Docs/mutation_operators.md says that any other operator ends the run.
-    @undecided
-    Scenario Outline: A shift or & beside the + ends the run too, so <code> is left alone
-      Given the Swift file:
-        """swift
-        func f() {
-            <code>
-        }
-        """
-      When ChangeArithmeticOperator looks for mutants
-      Then there are no mutants
-
-      Examples:
-        | code                  |
-        | let x = a + b << 1    |
-        | let x = count & a + b |
-        | total += 1 << n       |
-        | total += bits & 1     |
-
     Scenario: A sign before += counts, whatever follows it
       Given the Swift file:
         """swift
@@ -429,20 +448,36 @@ Feature: ChangeArithmeticOperator swaps + and -, and * and /, and turns % into *
         | let x = folder / name + ".json" |
         | text += "Total: " + count       |
 
-    # `folder / name + ".json"` is `(folder / name) + ".json"`, so a path is more often written as here. The literal is
-    # looked for in the run, and in parentheses only when it's alone there, so this gets a mutant, which doesn't compile
-    # for a path and costs a rebuild. Should it be left alone? Pinned by no XCTest.
-    @undecided
-    Scenario: A string literal that is only part of what parentheses hold isn't seen
+    # `folder / name + ".json"` is `(folder / name) + ".json"`, so a path is more often written as here.
+    Scenario Outline: A literal in a calculation in parentheses counts for the operator outside too, as in <code>
+      Given the Swift file:
+        """swift
+        func f() throws {
+            <code>
+        }
+        """
+      When ChangeArithmeticOperator looks for mutants
+      Then there are no mutants
+
+      Examples:
+        | code                                    |
+        | let x = folder / (name + ".json")       |
+        | let x = folder / (try name() + ".json") |
+        | let x = ("Total: " + name) + itemCount  |
+        | let x = itemCount + ([1] + more)        |
+        | text += ("Total: " + itemCount)         |
+
+    # What these parentheses give isn't the string.
+    Scenario: A literal in parentheses that hold more than arithmetic doesn't count
       Given the Swift file:
         """swift
         func f() {
-            let x = folder / (name + ".json")
+            let x = a - (name == "b" ? c : d)
         }
         """
       When ChangeArithmeticOperator looks for mutants
       Then the mutated code is:
-        | let x = folder * (name + ".json") |
+        | let x = a + (name == "b" ? c : d) |
 
     Scenario Outline: A literal <where> doesn't count, as in <code>
       Given the Swift file:
@@ -542,11 +577,26 @@ Feature: ChangeArithmeticOperator swaps + and -, and * and /, and turns % into *
         | 4    | /=     | *=    |
 
     # `1 << n` shifts the bits of 1 left n places, so it is 2 to the power n. A shift binds tighter than `*`, so
-    # `a * 1 << n` is `a * (1 << n)`: with a 5 and n 3 it gives 40, and `a / 1 << n` gives 0. ChangeArithmeticOperator
-    # takes the 1 to be the whole right operand, and leaves the `*` alone as if the change gave the same value. Should
-    # it be mutated? Pinned by no XCTest.
-    @undecided
-    Scenario Outline: <code> is left alone, though <mutated> gives another value
+    # `a * 1 << n` is `a * (1 << n)`: with a 5 and n 3 it gives 40, and `a / 1 << n` gives 0.
+    Scenario Outline: <code> is mutated, as the shift makes its literal only part of what it takes
+      Given the Swift file:
+        """swift
+        func f() {
+            let x = <code>
+        }
+        """
+      When ChangeArithmeticOperator looks for mutants
+      Then the mutated code is:
+        | let x = <mutated> |
+
+      Examples:
+        | code        | mutated     |
+        | a * 1 << n  | a / 1 << n  |
+        | a / 1 << n  | a * 1 << n  |
+        | a * -1 << n | a / -1 << n |
+        | a * 1 >> n  | a / 1 >> n  |
+
+    Scenario Outline: <code> is left alone, as <why>
       Given the Swift file:
         """swift
         func f() {
@@ -557,10 +607,9 @@ Feature: ChangeArithmeticOperator swaps + and -, and * and /, and turns % into *
       Then there are no mutants
 
       Examples:
-        | code        | mutated     |
-        | a * 1 << n  | a / 1 << n  |
-        | a / 1 << n  | a * 1 << n  |
-        | a * -1 << n | a / -1 << n |
+        | code       | why                                                 |
+        | a + 0 << n | a zero that is shifted is still zero                |
+        | a * 1 & n  | & binds no tighter than *, so the 1 is all it takes |
 
     # A Double divided by 0 does compile, but the code doesn't show what type a is.
     Scenario Outline: <code> is left alone, as dividing an integer by a literal 0 doesn't compile

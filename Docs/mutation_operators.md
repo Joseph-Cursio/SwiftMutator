@@ -309,16 +309,17 @@ Only an operator in an expression is mutated: not an operator's declaration, nor
 * A name that counts something: `items.count`, `count` or `lineCount`.
 * A negative number, as in `a + -b`.
 * An arithmetic operator other than `+` and `+=`, as in `a * b + c` or `a - b + c`.
+* An operator that only integers take, on their bits or wrapping on overflow, or its assignment form, as in `total += 1 << n`, `a + b & mask`, `a + ~b` or `a + b &* c`.
 * Any of these in parentheses, force-unwrapped, or after `try`, `await` or `unsafe`, as in `lineCount! + a` or `a + (try 1)`.
 * A calculation in parentheses that holds one of these, if all of it is arithmetic, as in `a + (b * c)` or `a + (b + 1)`.
 
-Any other operator, an assignment, a cast or a ternary ends the run, so the `1` of `a + b == 1` is no sign, nor is the `1` of `"item" + (n == 1 ? "" : "s")`. As `+=` takes all that follows, what follows it is a sign only if the run reaches the end. So `price + tax` isn't mutated, though `price - tax` is.
+Any other operator, as `==` or `??`, an assignment, a cast or a ternary ends the run, so the `1` of `a + b == 1` is no sign, nor is the `1` of `"item" + (n == 1 ? "" : "s")`. As `+=` takes all that follows, what follows it is a sign only if the run reaches the end. So `price + tax` isn't mutated, though `price - tax` is.
 
 Some other operators are left alone:
 
-* **One that changes nothing:** `x + 0`, `x - 0`, `x * 1`, `x / 1`, `x * -1`, `x / -1`, and their assignment forms, whose mutants give the same value. `0 + x` and `1 * x` are mutated, as `0 - x` and `1 / x` differ. So is an assignment that takes more than the literal, as in `x *= 1 + y`.
+* **One that changes nothing:** `x + 0`, `x - 0`, `x * 1`, `x / 1`, `x * -1`, `x / -1`, and their assignment forms, whose mutants give the same value. `0 + x` and `1 * x` are mutated, as `0 - x` and `1 / x` differ. So is an operator that takes more than the literal: an assignment, as in `x *= 1 + y`, and a `*` or `/` before a shift, which binds tighter, as `x * 1 << n` is `x * (1 << n)`.
 * **`x * 0` with an integer literal,** as dividing an integer by a literal zero doesn't compile. That is so for a `Double` too, as the code doesn't show its type. `x * 0.0` is mutated.
-* **One in a run with a string or array literal,** as in `"Total: " + count` or `dir / name + ".swift"`, as those aren't numbers. A literal inside a call doesn't count, so the `+` of `g("a") + 1` is mutated.
+* **One in a run with a string or array literal,** as in `"Total: " + count` or `dir / name + ".swift"`, as those aren't numbers. It counts in parentheses too, if all they hold is arithmetic, as in `dir / (name + ".swift")`. A literal inside a call doesn't count, so the `+` of `g("a") + 1` is mutated.
 * **A `*` with a comment right after it,** as in `a */* why */ b`, which as `/` would start a line comment.
 
 A few of these mutants don't compile, and are [left out as build errors](what-gets-mutated.md#mutants-that-dont-compile), at the cost of a rebuild:

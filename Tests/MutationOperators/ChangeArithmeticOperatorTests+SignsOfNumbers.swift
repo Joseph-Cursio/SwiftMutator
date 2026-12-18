@@ -91,6 +91,22 @@ extension ChangeArithmeticOperatorTests {
         XCTAssertEqual(try mutants(of: "func f() { x %= a + b }"), ["x %= a - b", "x *= a + b"])
     }
 
+    // Only integers take these, whether they bind tighter than the `+` or not, so its operands are integers too.
+    func test_aPlusBesideAnOperatorOnlyIntegersTake_isMutated() throws {
+        for name in ["<<", ">>", "&<<", "&>>", "&", "|", "^", "&+", "&-", "&*"] {
+            XCTAssertEqual(try mutants(of: "func f() { _ = a + b \(name) c }"), ["_ = a - b \(name) c"])
+            XCTAssertEqual(try mutants(of: "func f() { _ = a \(name) b + c }"), ["_ = a \(name) b - c"])
+            XCTAssertEqual(try mutants(of: "func f() { _ = a + (b \(name) c) }"), ["_ = a - (b \(name) c)"])
+            XCTAssertEqual(try mutants(of: "func f() { n += a \(name) b }"), ["n -= a \(name) b"])
+            XCTAssertEqual(try mutants(of: "func f() { n \(name)= a + b }"), ["n \(name)= a - b"])
+        }
+        XCTAssertEqual(try mutants(of: "func f() { _ = a + ~b }"), ["_ = a - ~b"])
+        XCTAssertEqual(try mutants(of: "func f() { n += ~a }"), ["n -= ~a"])
+        // What ends the run still does.
+        XCTAssertEqual(try mutants(of: "func f() { _ = a + b == c << 1 }"), [])
+        XCTAssertEqual(try mutants(of: "func f() { text += n & 1 == 0 ? a : b }"), [])
+    }
+
     // A string or an array is never numbers', whichever operator is beside it and whatever else the run shows.
     func test_aRunWithAStringOrArrayLiteral_isLeftAlone() throws {
         for code in [
@@ -106,6 +122,29 @@ extension ChangeArithmeticOperatorTests {
         ] {
             XCTAssertEqual(try mutants(of: "func f() { \(code) }"), [], code)
         }
+    }
+
+    // A calculation in parentheses with such a literal gives a string or an array.
+    func test_aStringOrArrayLiteralInAParenthesizedCalculation_counts() throws {
+        for code in [
+            "_ = folder / (name + \".json\")",
+            "_ = folder / (\"a\" + name)",
+            "_ = folder / ((name + \"a\") + suffix)",
+            "_ = folder / (try \"a\" + name)",
+            "_ = (\"Total: \" + name) + itemCount",
+            "_ = itemCount + ([1] + more)",
+            "text += (\"n: \" + itemCount)",
+            "text += try \"n: \" + itemCount",
+        ] {
+            XCTAssertEqual(try mutants(of: "func f() { \(code) }"), [], code)
+        }
+        // What these give isn't the string.
+        XCTAssertEqual(try mutants(of: "func f() { _ = a - (b == \"c\" ? d : e) }"), ["_ = a + (b == \"c\" ? d : e)"])
+        XCTAssertEqual(
+            try mutants(of: "func f() { _ = a / (g(\"b\") - c) }"),
+            ["_ = a * (g(\"b\") - c)", "_ = a / (g(\"b\") + c)"]
+        )
+        XCTAssertEqual(try mutants(of: "func f() { _ = a / (\"b\" + c).count }"), ["_ = a * (\"b\" + c).count"])
     }
 
     // A literal inside a call, or the string a member is read from, or past the end of the run, doesn't count.
@@ -132,7 +171,6 @@ extension ChangeArithmeticOperatorTests {
             "_ = 1 as Int + a",
             "_ = 1 is Int + a",
             "_ = count ? c : a + b",
-            "_ = count & a + b",
         ] {
             XCTAssertEqual(try mutants(of: "func f() { \(code) }"), [], code)
         }
