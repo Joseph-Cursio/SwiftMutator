@@ -15,10 +15,13 @@ extension NegateConditionalOperatorTests {
         if try a == b { work() }
         if try (a < b) { work() }
         if await (a == b) { work() }
+        if unsafe a == b { work() }
+        if unsafe (a == b) { work() }
+        if try unsafe !(a < b) { work() }
         """)
 
         XCTAssertEqual(negations(in: code, leavingComparisonsAlone: true), [])
-        XCTAssertEqual(negations(in: code).count, 10)
+        XCTAssertEqual(negations(in: code).count, 13)
     }
 
     // The tree isn't folded, so these are sequences of five or more, but a comparison is still what's worked out last.

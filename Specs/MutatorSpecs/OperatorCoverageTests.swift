@@ -11,7 +11,6 @@ struct OperatorCoverageTests {
         .removeSideEffects,
         .logicalOperator,
         .swapTernary,
-        .negateConditional,
         .arithmeticOperator,
         .flipBooleanLiteral,
         .replaceBooleanValue,

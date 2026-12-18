@@ -2,7 +2,7 @@
 
 Writing Gherkin specs for SwiftMutator started with a map of what the tool does: five readers, one each for the comparison operators, the other operators, the shared rules and exclusions, and the outcomes and score. Each checked the prose docs against the code and the tests, and found 175 behaviours worth a scenario. This file keeps what the map found that the specs alone won't show: where the docs and the code disagree, and the questions a spec has to settle before it can state a rule.
 
-**How far to trust it.** The readers worked from the code alone and ran nothing. Items marked **(verified)** were checked against the code by a second agent. Items marked **(run)** were confirmed on 2026-12-10 by running them. Treat every other item as a lead to check before acting on it. On 2026-12-10 every item under "Where the docs and the code disagree" was re-checked against main, by running it where it is about behaviour, and filed as an issue (#378-#396). Each item now names its issue, and says which of its parts didn't hold up.
+**How far to trust it.** The readers worked from the code alone and ran nothing. Items marked **(verified)** were checked against the code by a second agent. Items marked **(run)** were confirmed by running them, on 2026-12-10 unless their section gives another date. Treat every other item as a lead to check before acting on it. On 2026-12-10 every item under "Where the docs and the code disagree" was re-checked against main, by running it where it is about behaviour, and filed as an issue (#378-#396). Each item now names its issue, and says which of its parts didn't hold up.
 
 README.md line numbers below are those of commit be6b5034 (`git show be6b5034:README.md`), before the README was split into pages under Docs/.
 
@@ -20,6 +20,12 @@ Confirmed by running, for RelationalOperatorReplacement, and now pinned in Specs
 - A loop's condition loses the constant that would keep it going through `||` and `!`, and keeps both beside `&&` or after a comma. **(run)**
 - A `muter:disable-next-line` that leaves out only the line where a comparison ends leaves out its swap on the line before too. When the comparison is a whole condition, NegateConditional's negation comes back. **(run)**
 - Corrected on 2026-12-10, found while checking the feature: Docs/mutation_operators.md said only a loop's condition changes the mutant counts, left `unsafe` out beside `try` and `await`, and didn't say that a directive brings NegateConditional back. ROROperator.swift said the constant is what an ordering comparison gives when its operands are "apart"; it is what it gives when they are equal. Comparison.swift's list of comparisons with no constant left out `try` and `try?`.
+
+Confirmed by running on 2026-12-18, for NegateConditional, and now pinned in Specs/Features/operators/negate_conditional.feature:
+
+- The plan's behaviours all hold: each expression of a condition list is negated, and conditions that aren't expressions, literals, `repeat`-`while`, ternaries, a `case`'s `where` and `#_hasSymbol` are left alone; `try` and `await` stay inside the parentheses; a condition touching its keyword or comma gets a space. **(run)**
+- A `for … where` filter is left alone (open question 12), though RelationalBoundary and RelationalOperatorReplacement mutate a comparison there. Docs/mutation_operators.md didn't say so, and now does. **(run)**
+- NegateConditional didn't look through `unsafe`, as it does through `try` and `await`, so in a run `if unsafe (a == b)` got a negation beside RelationalOperatorReplacement's two constants, and `while unsafe true` was negated. ReplaceBooleanValue gave `return unsafe (a == b)` its pair for the same reason. Fixed for #423, and the feature pins NegateConditional's side. **(run)**
 
 ## Where the docs and the code disagree
 
@@ -103,7 +109,7 @@ Confirmed by running, for RelationalOperatorReplacement, and now pinned in Specs
 10. For `_ = flag ? 1 : 2`, does the first link's `snapshot.before` include `_ = ` (SwapTernaryOperator.swift:37-41)? Unpinned; confirm before writing that Then.
 11. `%` identity: `x % 1` → `x * 1` is mutated, and `a /= -1` is excluded but untested (ChangeArithmeticOperator.swift:62-77). Worth a scenario?
 12. Unpinned candidates:
-    - NegateConditional on a `for…where` filter (should be untouched; only `case…where` is pinned, NegateConditionalOperatorTests.swift:87, 90).
+    - ~~NegateConditional on a `for…where` filter.~~ **Settled on 2026-12-18: it is left alone,** as negate_conditional.feature now pins.
     - `#Preview` at top level as a dropped mutant (only "no schemata" is pinned, RewriterTests+Macros.swift:91-101).
     - disable-declaration inside one #if clause.
     - The timeout-rerun cap of min(max(workers/4, 1), timeouts) (PerformMutationTesting+MutantRuns.swift:253; README.md:2253 omits the cap).
