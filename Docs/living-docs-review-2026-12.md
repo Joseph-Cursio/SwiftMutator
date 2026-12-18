@@ -32,7 +32,7 @@ Confirmed by running on 2026-12-18, for ReplaceBooleanValue, and now pinned in S
 - The plan's behaviours all hold: each value gets `true`, placed where it starts, and `false`, placed where it ends; a value counts by a type written as `Bool`, or by its last operator; `try`, `try!` and `await` are looked through, and `try?` isn't. **(run)**
 - A `let` that holds a closure's only `$0` gets its pair, and both mutants build in a run (open question 2). **(run)**
 - The literal a `??` falls back on is left to ReplaceNilCoalescing only when that operator mutates the `??`. `return try load() ?? false`, a file that declares a `??` of its own, and a `??` whose mutant a `muter:` comment leaves out all keep both. Docs/mutation_operators.md didn't say so, and now does. **(run)**
-- Still undecided: `unsafe` isn't looked through when deciding whether a value is a Bool. `let x = unsafe (a && b)` gets no mutant, where `try` in its place gives the pair, and `return unsafe true` gets the pair, whose `true` no test can kill. The feature tags both `@undecided`. **(run)**
+- `unsafe` wasn't looked through when deciding whether a value is a Bool. `let x = unsafe (a && b)` got no mutant, where `try` in its place gives the pair, and `return unsafe true` got the pair, whose `true` no test can kill. ReplaceReturnValue, which shares the code, gave `return unsafe 0` a `0`, and `return try 0` one too. Fixed for #426, and the feature pins ReplaceBooleanValue's side. **(run)**
 
 ## Where the docs and the code disagree
 

@@ -339,22 +339,22 @@ Feature: ReplaceBooleanValue replaces a Bool value with true, and in a second mu
         | try!      |
         | await     |
         | try await |
+        | unsafe    |
+
+    Scenario: unsafe before parentheses doesn't hide the operator inside them
+      Given the Swift file:
+        """swift
+        func f() { let x = unsafe (a && b) }
+        """
+      When ReplaceBooleanValue looks for mutants
+      Then the mutated code is:
+        | let x = true  |
+        | let x = false |
 
     Scenario: try? hides the operator after it, as it gives an optional
       Given the Swift file:
         """swift
         func f() { let x = try? load() < b }
-        """
-      When ReplaceBooleanValue looks for mutants
-      Then there are no mutants
-
-    # Pinned by no XCTest. Should unsafe be looked through, as try and await are? With try in its place, this value
-    # gets its pair.
-    @undecided
-    Scenario: unsafe hides the operator after it
-      Given the Swift file:
-        """swift
-        func f() { let x = unsafe (a && b) }
         """
       When ReplaceBooleanValue looks for mutants
       Then there are no mutants
@@ -376,6 +376,7 @@ Feature: ReplaceBooleanValue replaces a Bool value with true, and in a second mu
         | true                               |
         | (false)                            |
         | try true                           |
+        | unsafe true                        |
         | if a { b } else { c }              |
         | switch a { case 1: b; default: c } |
 
@@ -391,20 +392,6 @@ Feature: ReplaceBooleanValue replaces a Bool value with true, and in a second mu
         | before  | after |
         | check() | true  |
         | check() | false |
-
-    # Pinned by no XCTest. The same question as for unsafe above. The true mutant gives what the original gives, so no
-    # test can kill it.
-    @undecided
-    Scenario: A literal after unsafe gets the pair
-      Given the Swift file:
-        """swift
-        func f() -> Bool { return unsafe true }
-        """
-      When ReplaceBooleanValue looks for mutants
-      Then the changes are:
-        | before      | after |
-        | unsafe true | true  |
-        | unsafe true | false |
 
   Rule: The whole value is replaced, and what is around it stays
 

@@ -158,7 +158,7 @@ final class ReplaceBooleanValueOperatorTests: MuterTestCase {
         XCTAssertEqual(try values(in: "func f() -> Bool { a <=> b }"), ["a <=> b"])
     }
 
-    func test_parenthesesTryAndAwait_areSeenThrough() throws {
+    func test_parenthesesTryAwaitAndUnsafe_areSeenThrough() throws {
         XCTAssertEqual(try values(in: "func f() { let x = (a < b) }"), ["(a < b)"])
         XCTAssertEqual(try values(in: "func f() throws { let x = try load() < b }"), ["try load() < b"])
         XCTAssertEqual(try values(in: "func f() { let x = try! load() < b }"), ["try! load() < b"])
@@ -168,6 +168,14 @@ final class ReplaceBooleanValueOperatorTests: MuterTestCase {
             ["try await (load() && b)"]
         )
         XCTAssertEqual(try values(in: "func f() async throws -> Bool { try await load() }"), ["try await load()"])
+        for value in [
+            "unsafe !p.pointee", "unsafe (a && b)", "unsafe a && b", "unsafe a === b", "unsafe (a < b)",
+            "try unsafe (a && b)",
+        ] {
+            XCTAssertEqual(try values(in: "func f() throws { let x = \(value) }"), [value], value)
+        }
+        XCTAssertEqual(try values(in: "func f() -> Bool? { unsafe (a < b) }"), ["unsafe (a < b)"])
+        XCTAssertEqual(try values(in: "func f() { let x = unsafe p.pointee }"), [])
     }
 
     // `try?` makes an optional, which a later line may unwrap: `true` in its place doesn't compile there.

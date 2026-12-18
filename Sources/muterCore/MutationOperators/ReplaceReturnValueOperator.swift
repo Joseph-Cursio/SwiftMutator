@@ -285,6 +285,6 @@ private extension ExprSyntax {
         if let attempt = core.as(TryExprSyntax.self), attempt.questionOrExclamationMark?.text == "?" {
             return false
         }
-        return !empty.isWritten(as: self)
+        return !empty.isWritten(as: core)
     }
 }
