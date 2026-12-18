@@ -154,32 +154,39 @@ don't commit it.
 
 ## Continuous integration
 
-GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs on every pull request
-and every push to `main`:
+GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs these on every pull
+request and every push to `main`:
 
-- **Unit tests** on `macos-26` with Xcode 26.6 (Swift 6.3), and on `xcode-27` with Xcode 27.0
-  (Swift 6.4). Each builds the package and its tests, then runs `swift test --filter
-  '^muterTests\.'`, with snapshots never recorded. The first is one Swift release and one macOS
-  release behind the current ones, so a failure only there usually means code that needs the
-  newest toolchain. GitHub still calls the `xcode-27` image a preview. Each job restores `.build`
-  as the last push to `main` left it, for the same toolchain and `Package.resolved`, so the
-  dependencies aren't built again. Only pushes to `main` save it.
 - **SwiftLint**, in SwiftLint's own 0.65.1 container, with the rules `.swiftlint.yml` takes from
   `../SwiftLintConfig`.
+- **Unit tests on Linux**, with Swift 6.4. It builds the package and its tests, then runs the unit
+  tests and the specs, with snapshots never recorded. The tests that need macOS skip there.
+
+A pull request can't be merged into `main` until both pass. A ruleset on `main` requires them by
+name, so renaming one needs the ruleset changed too. It doesn't require the branch to be up to
+date with `main`, and the maintainer can bypass it.
+
+**The macOS jobs don't run on pull requests,** as GitHub often had no macOS runner for them, and a
+pull request then waited until they were run again. So run `make test` on a Mac before you open
+one: no job on a pull request runs the tests that need macOS. These run on every push to `main`:
+
+- **Unit tests** on `macos-26` with Xcode 26.6 (Swift 6.3), and on `xcode-27` with Xcode 27.0
+  (Swift 6.4), each with the specs. The first is one Swift release and one macOS release behind
+  the current ones, so a failure only there usually means code that needs the newest toolchain, or
+  a `Package.resolved` without [its pin for Swift 6.3](#packageresolveds-pin-for-swift-63). GitHub
+  still calls the `xcode-27` image a preview. Each job restores `.build` as the last run on `main`
+  left it, for the same toolchain and `Package.resolved`, so the dependencies aren't built again.
+  Only a run on `main` saves it.
 - **SwiftLint analyzer**, on `xcode-27` with SwiftLint 0.65.1: the shared config's analyzer
   rules, which need a compiler log, through
   [Scripts/ci-swiftlint-analyze.sh](Scripts/ci-swiftlint-analyze.sh). Any finding fails it, and
-  so does a file SwiftLint couldn't analyze. On a pull request, `unused_import` looks only at
-  the Swift files the pull request changes, as it takes 45 minutes or more over every file. A
-  push to `main` runs it over every file. The other rules always look at every file. To run
-  them all locally, use `../SwiftLintConfig/scripts/swiftlint-analyze.sh`.
-- **Unit tests on Linux**, Swift 6.4, only on pushes to `main` and by hand, and never blocking
-  ([#130](https://github.com/Joseph-Cursio/SwiftMutator/issues/130)).
+  so does a file SwiftLint couldn't analyze. To run the rules locally, use
+  `../SwiftLintConfig/scripts/swiftlint-analyze.sh`.
 
-A pull request can't be merged into `main` until both macOS unit-test jobs and SwiftLint pass. A
-ruleset on `main` requires them. It doesn't require the branch to be up to date with `main`, and
-the maintainer can bypass it. It names the jobs, so a change of runner or Xcode, which renames a
-job, needs the ruleset changed too.
+After a merge, check `main`'s run, as its macOS results don't show on the pull request. If GitHub
+cancelled a job because no runner took it, run it again with `gh run rerun <run> --failed`. To run every job on
+a branch of this repository before merging, as for a change to the dependencies or one that Swift
+6.3 may not accept, use `gh workflow run CI --ref <branch>`.
 
 [.github/workflows/regression-tests.yml](.github/workflows/regression-tests.yml) runs
 `make regression-test` on `main` once a day and by hand, on `xcode-27`, in about 15 minutes.
