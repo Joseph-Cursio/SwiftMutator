@@ -183,6 +183,41 @@ extension XcodeTargetSourcesTests {
         XCTAssertTrue(listing.contains(root + "/Kit/Sources/Kit/Kit.swift"))
     }
 
+    // Xcode doesn't open a package through a workspace entry, or a project's folder reference, that is itself a link
+    // to it, though it does when the package is named another way too, as by a manifest.
+    func test_aPackageAWorkspaceOrProjectNamesByALinkItself_isLeftOut() throws {
+        try writePackage("shared/Core")
+        try writePackage("shared/Kit")
+        try link("work/Core", to: "../shared/Core")
+        try link("work/Kit", to: "../shared/Kit")
+        try writePackage("work/App", naming: ["../Kit"])
+        try writeProject(objects: [
+            "MAIN": group(children: ["CORE"]),
+            "CORE": [
+                "isa": "PBXFileReference", "lastKnownFileType": "wrapper", "path": "Core", "sourceTree": "<group>",
+            ],
+        ], at: root + "/work/App.xcodeproj")
+        try writeWorkspace(["group:work/App.xcodeproj", "group:work/App", "group:work/Core", "group:work/Kit"])
+
+        let listing = try listing(arguments: ["-workspace", "App.xcworkspace", "test"])
+
+        XCTAssertFalse(listing.contains(root + "/shared/Core/Sources/Core/Core.swift"))
+        XCTAssertTrue(listing.contains(root + "/shared/Kit/Sources/Kit/Kit.swift"))
+    }
+
+    // A workspace entry that is itself a link to a package is left out with a slash at its end too.
+    func test_aWorkspaceEntryThatIsALinkWithASlash_isLeftOut() throws {
+        try writePackage("shared/Core")
+        try writePackage("shared/Kit")
+        try link("work/Core", to: "../shared/Core")
+        try writeWorkspace(["group:work/Core/", "group:shared/Kit"])
+
+        let listing = try listing(arguments: ["-workspace", "App.xcworkspace", "test"])
+
+        XCTAssertFalse(listing.contains(root + "/shared/Core/Sources/Core/Core.swift"))
+        XCTAssertTrue(listing.contains(root + "/shared/Kit/Sources/Kit/Kit.swift"))
+    }
+
     // A synced folder that holds a manifest counts for its own files: Xcode compiles them into the target, and builds
     // none of the packages the manifest names.
     func test_aSyncedFolderWithAManifest_countsForItsFilesAlone() throws {

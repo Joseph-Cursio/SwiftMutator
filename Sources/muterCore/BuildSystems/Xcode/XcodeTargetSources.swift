@@ -241,7 +241,7 @@ enum XcodeTargetSources {
         if type == "wrapper.pb-project" {
             return .success(.project(location))
         }
-        let isAPackage = FileManager.default.fileExists(atPath: location + "/Package.swift")
+        let isAPackage = FileManager.default.fileExists(atPath: location + "/Package.swift") && !isALink(location)
         return .success(isAPackage ? .packageFolder(location) : nil)
     }
 

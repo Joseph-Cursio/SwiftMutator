@@ -54,11 +54,17 @@ extension XcodeTargetSources {
             return .failure(Failure(reason: "the workspace names another workspace, \(relative(nested, to: root))"))
         }
         let projects = locations.filter { $0.hasSuffix(".xcodeproj") }
-        let packages = locations.filter { fileManager.fileExists(atPath: $0 + "/Package.swift") }
+        let packages = locations.filter { fileManager.fileExists(atPath: $0 + "/Package.swift") && !isALink($0) }
         guard !projects.isEmpty || !packages.isEmpty else {
             return .failure(Failure(reason: "\(relative(container.path, to: root)) names no project or package"))
         }
         return .success(Opened(container: container, projects: projects, packages: packages))
+    }
+
+    /// Whether the last part of `path` is a symbolic link. Xcode doesn't open a package by a workspace entry, or a
+    /// project's folder reference, that is itself a link to it, as Xcode 27.3 was seen to do; a link above it is fine.
+    static func isALink(_ path: FilePath) -> Bool {
+        (try? FileManager.default.destinationOfSymbolicLink(atPath: path)) != nil
     }
 
     /// Where xcodebuild reads the project at `project` from, which the paths in its project file go from. When the

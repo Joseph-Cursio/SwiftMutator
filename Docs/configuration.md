@@ -236,7 +236,9 @@ coverage, those the tests never ran.
   project files say: a target's Sources phase, the folders synced with its groups less the files
   their exceptions take out, and a local package's folder whole, its tests included, with the
   local packages it depends on, which are looked for from the path it is reached by, through a
-  link too, as Xcode does. The targets it builds are those the scheme `-scheme` names builds
+  link too, as Xcode does. Not a package a workspace entry or a folder reference names by a path
+  that is itself a link, which Xcode doesn't open, unless a manifest or a project's package
+  reference names it too. The targets it builds are those the scheme `-scheme` names builds
   for testing, tests, or tests in its test plans, and those they depend on, link, embed or are
   hosted by, at any depth, and the local packages those use; when the scheme can't say, as with
   no shared or user scheme file, or a test plan Xcode makes itself, every target counts. Not a
