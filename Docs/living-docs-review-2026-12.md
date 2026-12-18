@@ -34,6 +34,16 @@ Confirmed by running on 2026-12-18, for ReplaceBooleanValue, and now pinned in S
 - The literal a `??` falls back on is left to ReplaceNilCoalescing only when that operator mutates the `??`. `return try load() ?? false`, a file that declares a `??` of its own, and a `??` whose mutant a `muter:` comment leaves out all keep both. Docs/mutation_operators.md didn't say so, and now does. **(run)**
 - `unsafe` wasn't looked through when deciding whether a value is a Bool. `let x = unsafe (a && b)` got no mutant, where `try` in its place gives the pair, and `return unsafe true` got the pair, whose `true` no test can kill. ReplaceReturnValue, which shares the code, gave `return unsafe 0` a `0`, and `return try 0` one too. Fixed for #426, and the feature pins ReplaceBooleanValue's side. **(run)**
 
+Confirmed by running on 2026-12-18, for ChangeArithmeticOperator, and now pinned in Specs/Features/operators/change_arithmetic_operator.feature:
+
+- The plan's behaviours all hold: each operator and its assignment form changes as the table says, one mutant for each operator of a chain; `+` and `+=` need a sign of numbers in their run, and the others don't; a string or array literal in the run leaves every operator alone. Its coverage is left to exclusions/coverage.feature. **(run)**
+- `x % 1` is mutated and `x /= -1` isn't (open question 11). **(run)**
+- `a * 1 << n` gets no mutant, nor do `a / 1 << n` and `a * -1 << n`. A shift binds tighter than `*`, so the code is `a * (1 << n)`, and its mutant would give another value: with `a` 5 and `n` 3, 40 becomes 0. The operator takes the literal after it to be its whole operand. The feature marks it `@undecided`. **(run)**
+- `a + b << 1`, `total += 1 << n` and `total += bits & 1` get no mutant. `<<` and `&` bind tighter than `+`, so what they give is an operand of it, and an integer, but they end the run as any other operator does, as Docs/mutation_operators.md says. `@undecided`. **(run)**
+- `folder / (name + ".json")` gets `folder * (name + ".json")`, which doesn't compile for a path. A string or array literal is seen in parentheses only when it's alone there, though a sign of numbers is seen in a whole calculation there. `@undecided`. **(run)**
+- An assignment that takes more than the literal is mutated, as `x *= 1 + y`. Docs/mutation_operators.md didn't say so, and now does. **(run)**
+- Only a comment right after a `*` keeps it from being mutated, not one that touches it from before, as in `a /* why */* b`. And `x * 0` is left alone for a `Double` too, where `x / 0` would compile. Docs/mutation_operators.md now says both. **(run)**
+
 ## Where the docs and the code disagree
 
 **Operators**
@@ -114,7 +124,7 @@ Confirmed by running on 2026-12-18, for ReplaceBooleanValue, and now pinned in S
 8. Do the specs fix ROR's per-comparison mutant order (true / swap / false by position), or compare as sets? Recommendation: fix it.
 9. ~~SwapTernary's double space after the colon.~~ **Settled: an accident, fixed for #383.** The moved branch and the `:` each brought a space.
 10. For `_ = flag ? 1 : 2`, does the first link's `snapshot.before` include `_ = ` (SwapTernaryOperator.swift:37-41)? Unpinned; confirm before writing that Then.
-11. `%` identity: `x % 1` → `x * 1` is mutated, and `a /= -1` is excluded but untested (ChangeArithmeticOperator.swift:62-77). Worth a scenario?
+11. ~~`%` identity: `x % 1` → `x * 1` is mutated, and `a /= -1` is excluded but untested.~~ **Settled on 2026-12-18: both are right, and change_arithmetic_operator.feature pins them.** `x % 1` is 0 and `x * 1` is `x`, so a test can tell them apart, and `a / -1` is `a * -1`.
 12. Unpinned candidates:
     - ~~NegateConditional on a `for…where` filter.~~ **Settled on 2026-12-18: it is left alone,** as negate_conditional.feature now pins.
     - `#Preview` at top level as a dropped mutant (only "no schemata" is pinned, RewriterTests+Macros.swift:91-101).

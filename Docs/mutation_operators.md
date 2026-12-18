@@ -316,10 +316,10 @@ Any other operator, an assignment, a cast or a ternary ends the run, so the `1` 
 
 Some other operators are left alone:
 
-* **One that changes nothing:** `x + 0`, `x - 0`, `x * 1`, `x / 1`, `x * -1`, `x / -1`, and their assignment forms, whose mutants give the same value. `0 + x` and `1 * x` are mutated, as `0 - x` and `1 / x` differ.
-* **`x * 0` with an integer literal,** as dividing an integer by a literal zero doesn't compile. `x * 0.0` is mutated.
+* **One that changes nothing:** `x + 0`, `x - 0`, `x * 1`, `x / 1`, `x * -1`, `x / -1`, and their assignment forms, whose mutants give the same value. `0 + x` and `1 * x` are mutated, as `0 - x` and `1 / x` differ. So is an assignment that takes more than the literal, as in `x *= 1 + y`.
+* **`x * 0` with an integer literal,** as dividing an integer by a literal zero doesn't compile. That is so for a `Double` too, as the code doesn't show its type. `x * 0.0` is mutated.
 * **One in a run with a string or array literal,** as in `"Total: " + count` or `dir / name + ".swift"`, as those aren't numbers. A literal inside a call doesn't count, so the `+` of `g("a") + 1` is mutated.
-* **A `*` touching a comment,** as in `a */* why */ b`, which as `/` would start a line comment.
+* **A `*` with a comment right after it,** as in `a */* why */ b`, which as `/` would start a line comment.
 
 A few of these mutants don't compile, and are [left out as build errors](what-gets-mutated.md#mutants-that-dont-compile), at the cost of a rebuild:
 

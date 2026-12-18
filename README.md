@@ -360,6 +360,9 @@ So far:
 - [ReplaceBooleanValue](Specs/Features/operators/replace_boolean_value.feature): which values it
   replaces with `true` and `false`, how it tells a Bool without types, and which mutants it leaves
   to RelationalOperatorReplacement and ReplaceNilCoalescing.
+- [ChangeArithmeticOperator](Specs/Features/operators/change_arithmetic_operator.feature): what each
+  operator becomes, how it tells without types that a `+` adds numbers, and which changes it doesn't
+  make because they would give the same value or not compile.
 
 The other operators, the ways code is left out, and how a run counts its results are to come.
 [Specs/README.md](Specs/README.md) says how to read a feature and run the specs, and

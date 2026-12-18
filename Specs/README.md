@@ -19,8 +19,12 @@ Specs/
   README.md          this file
   STEPS.md           the step vocabulary: every phrase a feature may use, and what it does
   Features/
-    operators/       one feature per mutation operator: RelationalBoundary, RelationalOperatorReplacement,
-                     NegateConditional and ReplaceBooleanValue so far
+    operators/       one feature per mutation operator, so far:
+      change_arithmetic_operator.feature       swaps + and -, and * and /, and turns % into *
+      negate_conditional.feature               sends the code down the other branch
+      relational_boundary.feature              moves an ordering comparison's boundary by one value
+      relational_operator_replacement.feature  asks for a test on each side of a comparison
+      replace_boolean_value.feature            replaces a Bool value with true, then with false
   MutatorSpecs/      the muterSpecs target: the step definitions, their own tests, and the tests that run every feature
 ```
 
