@@ -89,8 +89,8 @@ enum NegateConditionalOperator {
 }
 
 private extension ExprSyntax {
-    /// The expression inside any parentheses, `!`, `try` and `await` around it, none of which change what negating it
-    /// amounts to.
+    /// The expression inside any parentheses, `!`, `try`, `await` and `unsafe` around it, none of which change what
+    /// negating it amounts to.
     var withoutWrapping: ExprSyntax {
         var expression = self
         while true {
@@ -103,6 +103,8 @@ private extension ExprSyntax {
                 expression = attempt.expression
             } else if let wait = expression.as(AwaitExprSyntax.self) {
                 expression = wait.expression
+            } else if let unsafe = expression.as(UnsafeExprSyntax.self) {
+                expression = unsafe.expression
             } else {
                 return expression
             }

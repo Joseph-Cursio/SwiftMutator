@@ -16,6 +16,8 @@ extension ReplaceBooleanValueOperatorTests {
             "func f() -> Bool { a == b }",
             "func f() throws -> Bool { try load() >= b }",
             "func f() async -> Bool { await load() != b }",
+            "func f() -> Bool { unsafe a < b }",
+            "func f() -> Bool { unsafe (a < b) }",
             "func f() { let x: Bool = a <= b }",
             "func f() { let x: Bool? = a > b }",
         ] {
@@ -57,6 +59,7 @@ extension ReplaceBooleanValueOperatorTests {
             "func f() -> Bool { return !(a > b) }",
             "func f() throws -> Bool { try !(load() == b) }",
             "func f() async -> Bool { await !(load() < b) }",
+            "func f() -> Bool { unsafe !(a < b) }",
             "func f() { let x: Bool = !(a != b) }",
         ] {
             XCTAssertEqual(try values(in: code, leavingComparisonsAlone: true), [], code)

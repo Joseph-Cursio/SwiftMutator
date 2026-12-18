@@ -155,6 +155,7 @@ Feature: NegateConditional sends the code down the other branch
         | if !true { work() }          |
         | while try (true) { work() }  |
         | if await (true) { work() }   |
+        | while unsafe true { work() } |
 
   Rule: Only an if, guard or while has a condition it negates
 
@@ -205,6 +206,7 @@ Feature: NegateConditional sends the code down the other branch
         | marker |
         | try    |
         | await  |
+        | unsafe |
 
     # `if!(a)` doesn't parse: touching the keyword before it, the `!` reads as a force unwrap. After a comma it would
     # parse, but gets the space too.
@@ -282,6 +284,7 @@ Feature: NegateConditional sends the code down the other branch
         | guard (a != b) else { return } |
         | if try a == b { return }       |
         | if await (a == b) { return }   |
+        | if unsafe (a == b) { return }  |
 
     # RelationalOperatorReplacement leaves out the constant that would keep the loop going. What it keeps is wrong only
     # where the negation is too.
@@ -370,23 +373,6 @@ Feature: NegateConditional sends the code down the other branch
         | case                       | code                                             |
         | a closure's only use of $0 | let g: (Int) -> Void = { if $0 == 1 { return } } |
         | an unknown operator        | if a <~> b == c { return }                       |
-
-    # Pinned by no XCTest. NegateConditional looks inside parentheses after a `try` or an `await`, but not after an
-    # `unsafe`, so here its negation comes beside the two constants that stand for it. `if unsafe a == b` gets none.
-    # Should this one?
-    @undecided
-    Scenario: In a run, a comparison in parentheses after unsafe gets a negation beside its constants
-      Given the Swift file:
-        """swift
-        func f() {
-            if unsafe (a == b) { return }
-        }
-        """
-      When every operator looks for mutants
-      Then the mutants come from these operators, in any order:
-        | NegateConditional             |
-        | RelationalOperatorReplacement |
-        | RelationalOperatorReplacement |
 
   Rule: A report places the mutant where the condition starts
 

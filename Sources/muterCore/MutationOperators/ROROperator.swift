@@ -117,8 +117,8 @@ enum ROROperator {
     }
 
     /// The operator of the comparison this operator replaces `expression` with a constant for, or nil: the last thing
-    /// `expression` works out, inside any parentheses, `try` and `await`, is one of its comparisons, and that
-    /// comparison gets a constant, as one whose value is used and that the standard table folds does. In a loop's
+    /// `expression` works out, inside any parentheses, `try`, `await` and `unsafe`, is one of its comparisons, and
+    /// that comparison gets a constant, as one whose value is used and that the standard table folds does. In a loop's
     /// condition, where it leaves out the constant that would keep the loop going, the swap or the other constant
     /// stands for it. NegateConditional and ReplaceBooleanValue leave such an expression to it. With
     /// `throughNegations`, which ReplaceBooleanValue asks for, it looks through a prefix `!` too, as a `!` only swaps
@@ -139,6 +139,8 @@ enum ROROperator {
                 expression = attempt.expression
             } else if let wait = expression.as(AwaitExprSyntax.self) {
                 expression = wait.expression
+            } else if let unsafe = expression.as(UnsafeExprSyntax.self) {
+                expression = unsafe.expression
             } else {
                 break
             }

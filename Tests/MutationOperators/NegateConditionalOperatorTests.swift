@@ -100,6 +100,8 @@ final class NegateConditionalOperatorTests: MuterTestCase {
         if !true { work() }
         while try (true) { work() }
         if await (true) { work() }
+        while unsafe true { work() }
+        while try unsafe (true) { work() }
         """)
 
         XCTAssertEqual(negations(in: code), [])
@@ -255,14 +257,15 @@ final class NegateConditionalOperatorTests: MuterTestCase {
         XCTAssertEqual(negations(in: code), ["!(ready)"])
     }
 
-    func test_tryAndAwait_stayInsideTheParentheses() {
+    func test_tryAwaitAndUnsafe_stayInsideTheParentheses() {
         let code = """
         func f() async throws {
             if try check() { work() }
             if await check() { work() }
+            if unsafe check() { work() }
         }
         """
 
-        XCTAssertEqual(negations(in: code), ["!(try check())", "!(await check())"])
+        XCTAssertEqual(negations(in: code), ["!(try check())", "!(await check())", "!(unsafe check())"])
     }
 }

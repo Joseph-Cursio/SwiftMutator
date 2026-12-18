@@ -25,8 +25,7 @@ Confirmed by running on 2026-12-18, for NegateConditional, and now pinned in Spe
 
 - The plan's behaviours all hold: each expression of a condition list is negated, and conditions that aren't expressions, literals, `repeat`-`while`, ternaries, a `case`'s `where` and `#_hasSymbol` are left alone; `try` and `await` stay inside the parentheses; a condition touching its keyword or comma gets a space. **(run)**
 - A `for … where` filter is left alone (open question 12), though RelationalBoundary and RelationalOperatorReplacement mutate a comparison there. Docs/mutation_operators.md didn't say so, and now does. **(run)**
-- NegateConditional doesn't look through `unsafe`, as it does through `try` and `await`. In a run, `if unsafe a == b` gets no negation, but `if unsafe (a == b)` gets one beside RelationalOperatorReplacement's two constants, which is tagged `@undecided`. **(run)**
-- `while unsafe true` is negated, though `while true` and `while try (true)` aren't, for the same reason. No scenario pins it. **(run)**
+- NegateConditional didn't look through `unsafe`, as it does through `try` and `await`, so in a run `if unsafe (a == b)` got a negation beside RelationalOperatorReplacement's two constants, and `while unsafe true` was negated. ReplaceBooleanValue gave `return unsafe (a == b)` its pair for the same reason. Fixed for #423, and the feature pins NegateConditional's side. **(run)**
 
 ## Where the docs and the code disagree
 
