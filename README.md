@@ -357,6 +357,9 @@ So far:
 - [NegateConditional](Specs/Features/operators/negate_conditional.feature): which conditions it
   negates and which it leaves alone, how the negation is written, and which comparisons it
   leaves to RelationalOperatorReplacement.
+- [ReplaceBooleanValue](Specs/Features/operators/replace_boolean_value.feature): which values it
+  replaces with `true` and `false`, how it tells a Bool without types, and which mutants it leaves
+  to RelationalOperatorReplacement and ReplaceNilCoalescing.
 
 The other operators, the ways code is left out, and how a run counts its results are to come.
 [Specs/README.md](Specs/README.md) says how to read a feature and run the specs, and

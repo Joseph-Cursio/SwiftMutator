@@ -254,9 +254,10 @@ SwiftMutator started from Muter's `master` at that fork and adds:
 - **Bool values:** `ReplaceBooleanValue` replaces a Bool value with `true`, and in a second mutant
   with `false`, as PIT's `TRUE_RETURNS` and `FALSE_RETURNS` do: what a function, a getter or a
   closure that writes its return type returns, and a `let` or `var`'s initial value. The tree has
-  no types, so a value counts when its type is written as `Bool`, or when it is a comparison,
-  `&&`, `||` or `!`. So `return items.isEmpty` in a function that returns `Bool`, or
-  `let hidden = !visible`, gets mutants that no other operator gives. It runs by default. While
+  no types, so a value counts when its type is written as `Bool`, or, unless another type is
+  written, when it is a comparison, `&&`, `||` or `!`. So `return items.isEmpty` in a function that
+  returns `Bool`, or `let hidden = !visible`, gets mutants that no other operator gives. It runs by
+  default. While
   `RelationalOperatorReplacement` is on, a value that is a comparison, under a `!` or not, is left to that operator's
   constants, as below. A run recorded before it is continued as above, by naming that run's
   operators with `--operators`, and a baseline file written before it is refused, as it records the
