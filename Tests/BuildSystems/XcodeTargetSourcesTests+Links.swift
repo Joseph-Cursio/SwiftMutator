@@ -341,14 +341,15 @@ extension XcodeTargetSourcesTests {
     }
 
     /// Writes the shared scheme App of `container`, App.xcworkspace by default, whose build action builds for testing
-    /// the packages in `containers`, relative to the folder that holds it, and the targets `targets`, by ID and
+    /// the packages in `containers`, relative to the folder that holds it, by the products of their folders' names, and
+    /// the targets `targets`, by ID and
     /// container.
     func writeWorkspaceScheme(
         containers: [String] = [],
         targets: [(id: String, container: String)] = [],
         in container: String? = nil
     ) throws {
-        let entries = containers.map { ("Tests", $0) } + targets
+        let entries = containers.map { ($0.lastPathComponent, $0) } + targets
         let references = entries.map { entry in
             #"<BuildActionEntry buildForTesting = "YES"><BuildableReference BlueprintIdentifier = "\#(entry.0)" "#
                 + #"ReferencedContainer = "container:\#(entry.1)"/></BuildActionEntry>"#

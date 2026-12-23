@@ -121,6 +121,31 @@ extension XcodeTargetSourcesTests {
         XCTAssertEqual(listing.files, [root + "/App.swift"])
     }
 
+    // A package that only a project references, and no target uses, may stand in for one a remote package names. One
+    // that only a target the scheme doesn't build uses is left out.
+    func test_aReferencedPackageNoTargetUses_counts_whenARemotePackageIsUsed() throws {
+        try writePackages("Fork", "ForTheTool")
+        for (package, packages) in [("REMOTE", ["Fork"]), ("NONE", [])] {
+            try writeProject(objects: [
+                "MAIN": group(children: []),
+                "FORK": ["isa": "XCLocalSwiftPackageReference", "relativePath": "Fork"],
+                "FORTHETOOL": ["isa": "XCLocalSwiftPackageReference", "relativePath": "ForTheTool"],
+                "REMOTE": ["isa": "XCRemoteSwiftPackageReference", "repositoryURL": "https://example.com/Remote.git"],
+                "PRODUCT": ["isa": "XCSwiftPackageProductDependency", "productName": "Remote", "package": "REMOTE"],
+                "TOOLPRODUCT": [
+                    "isa": "XCSwiftPackageProductDependency", "productName": "ForTheTool", "package": "FORTHETOOL",
+                ],
+                "APP": target("App")
+                    .merging(["packageProductDependencies": package == "REMOTE" ? ["PRODUCT"] : []]) { _, new in new },
+                "TOOL": target("Tool").merging(["packageProductDependencies": ["TOOLPRODUCT"]]) { _, new in new },
+            ])
+            try writeWorkspace(["group:App.xcodeproj"])
+            try writeWorkspaceScheme(targets: [("APP", "App.xcodeproj")])
+
+            XCTAssertEqual(try packagesListed(), packages, package)
+        }
+    }
+
     /// The packages that count of a test command that opens App.xcworkspace with the scheme App, by their paths.
     private func packagesListed() throws -> [String] {
         try listing(arguments: Self.workspaceTest).packagePaths

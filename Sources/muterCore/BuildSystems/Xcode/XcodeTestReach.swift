@@ -20,11 +20,12 @@ enum XcodeTestReach {
     /// The kinds of bundle a test host or bundle loader setting names, by the extension of its product.
     static let bundleExtensions: Set = ["app", "appex", "framework", "bundle", "xctest", "xpc"]
 
-    /// The targets the scheme's test action builds, and the local packages it names a target or product of, by their
-    /// paths from the folder that holds the scheme's workspace, project or package where xcodebuild reads it.
+    /// The targets the scheme's test action builds, and the local packages it names targets or products of, with
+    /// their names, by the packages' paths from the folder that holds the scheme's workspace, project or package where
+    /// xcodebuild reads it.
     struct Reach: Equatable {
         let targets: Set<XcodeTargetKey>
-        let packages: Set<FilePath>
+        let packages: [FilePath: Set<String>]
     }
 
     /// `places` says where xcodebuild reads each project of `projects`, which a scheme's paths go from, and `opened`
@@ -64,13 +65,13 @@ enum XcodeTestReach {
         }
 
         var seeds: [XcodeTargetKey] = []
-        var packages: Set<FilePath> = []
+        var packages: [FilePath: Set<String>] = [:]
         for reference in references {
             let path = XcodeBuildConditions.lexicallyNormalized(
                 reference.container.isEmpty ? base : base + "/" + reference.container
             )
             if !path.hasSuffix(".xcodeproj"), fileManager.fileExists(atPath: path + "/Package.swift") {
-                packages.insert(path)
+                packages[path, default: []].insert(reference.identifier)
                 continue
             }
             guard let key = key(of: reference, base: base, projects: projects) else {

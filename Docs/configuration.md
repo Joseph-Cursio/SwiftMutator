@@ -245,7 +245,8 @@ coverage, those the tests never ran.
   no shared or user scheme file, or a test plan Xcode makes itself, every target counts, and
   every local package. A package that the workspace or a project only opens doesn't count, unless
   something the scheme builds uses a remote package: that one's manifest, which SwiftMutator
-  doesn't read, may name any opened package. Not a
+  doesn't read, may name any opened package. Nor does one that only a project's package reference
+  names and only the scheme or a test plan tests, as xcodebuild leaves such tests out. Not a
   file only a test target compiles, which is a test file, unless a target under test compiles it
   too, nor one no such target compiles, as an example's, an unused tool's or a script's. That reads the workspace or project
   the test command opens, and the projects it references; when it can't tell, as for a target an
