@@ -376,8 +376,11 @@ So far:
 - [ReplaceReturnValue](Specs/Features/operators/replace_return_value.feature): which empty value each
   written return type gets, what counts as a returned value, and which it leaves alone, as one that
   is empty already or that a result builder may take.
+- [RemoveSideEffects](Specs/Features/operators/remove_side_effects.feature): which lines it removes, in
+  which bodies, the calls it never removes, and the lines it keeps because the code needs them.
 
-The other operators, the ways code is left out, and how a run counts its results are to come.
+That is every operator. The rules between them, the ways code is left out, and how a run counts its
+results are to come.
 [Specs/README.md](Specs/README.md) says how to read a feature and run the specs, and
 [Specs/STEPS.md](Specs/STEPS.md) what each step means.
 
