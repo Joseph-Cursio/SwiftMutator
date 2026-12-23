@@ -118,6 +118,42 @@ extension LoadConfigurationTests {
         )
     }
 
+    // The first run to write the key's file names it through a symbolic link, as `"$PWD/muter.baseline.yml"` does in a
+    // project under `/tmp`: the current folder has its links resolved, and the file isn't there to be looked up.
+    func test_aRunThatWritesTheKeysFile_throughASymbolicLink_setsTheKeyAside() async throws {
+        let (directory, link) = try makeDirectoryWithSymbolicLink()
+        fileManager.currentDirectoryPathToReturn = directory
+
+        let writing = try await gates(
+            of: "baseline: muter.baseline.yml\nmaxNewSurvivors: 2\n",
+            options: .make(writeBaseline: "\(link)/muter.baseline.yml")
+        )
+        XCTAssertEqual(writing, RunGates())
+    }
+
+    // The key's file is only read, through a link there too, so writing the file the link leads to, there or not,
+    // writes the key's. Writing at the link replaces it, and leaves a key that names what it led to as it was.
+    func test_aRunThatWritesTheFile_aLinkAtTheKeysPathLeadsTo_setsTheKeyAside() async throws {
+        let (directory, _) = try makeDirectoryWithSymbolicLink()
+        fileManager.currentDirectoryPathToReturn = directory
+        let link = "\(directory)/muter.baseline.yml"
+        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: "ci/shared.yml")
+
+        for isThere in [false, true] {
+            if isThere {
+                try FileManager.default.createDirectory(atPath: "\(directory)/ci", withIntermediateDirectories: true)
+                XCTAssertTrue(FileManager.default.createFile(atPath: "\(directory)/ci/shared.yml", contents: Data()))
+            }
+            let writing = try await gates(
+                of: "baseline: muter.baseline.yml\n",
+                options: .make(writeBaseline: "\(directory)/ci/shared.yml")
+            )
+            XCTAssertEqual(writing, RunGates(), "\(isThere)")
+        }
+        let atTheLink = try await gates(of: "baseline: ci/shared.yml\n", options: .make(writeBaseline: link))
+        XCTAssertEqual(atTheLink, RunGates(baseline: "\(directory)/ci/shared.yml", maxNewSurvivors: 0))
+    }
+
     // A count only says what a baseline file allows: with neither `--baseline` nor `baseline:` it is a configuration
     // error, the flag's as the key's. `maxDoubtfulKills` needs no file.
     func test_aCountWithoutABaselineFile_isRefused() async throws {

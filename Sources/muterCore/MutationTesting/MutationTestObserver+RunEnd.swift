@@ -29,7 +29,13 @@ extension MutationTestObserver {
         let didSave = ReportWriter.save(report, to: reportPath, using: fileManager)
         let others = saveOtherReports(of: outcome, besides: { $0 }, after: didSave ? [reportPath] : [])
         let baselineFile = runOptions.writeBaseline.map {
-            BaselineFileSaving.save(outcome, to: $0, version: Self.version(of: outcome), using: fileManager)
+            BaselineFileSaving.save(
+                outcome,
+                to: $0,
+                version: Self.version(of: outcome),
+                using: fileManager,
+                after: (didSave ? [reportPath] : []) + others.filter(\.saved).map(\.path)
+            )
         }
         writeSummary(RunSummary(
             of: outcome,
@@ -123,7 +129,7 @@ extension MutationTestObserver {
         var saved = saved
         return outcome.reports.compactMap { request in
             guard let requestedPath = path(request.path) else { return nil }
-            guard !saved.contains(where: { ResultsFile.isSameFile(requestedPath, $0) }) else {
+            guard !saved.contains(where: { SavedPlace.isOne(requestedPath, $0) }) else {
                 return (requestedPath, false)
             }
             let report = request.format.reporter.report(from: outcome)

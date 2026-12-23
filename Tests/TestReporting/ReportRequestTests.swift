@@ -83,6 +83,60 @@ final class ReportRequestTests: MuterTestCase {
         XCTAssertNil(ReportRequest.clash(among: [("a", "/out/r"), ("b", "/out/r.partial")], ofARun: false))
     }
 
+    // Neither file is there yet, so only the links in their folders can tell that they are one. `/tmp`, a link on
+    // macOS, makes `"$PWD/r.md"` and `r.md` such a pair.
+    func test_clash_findsOneFileThroughASymbolicLink_beforeItIsThere() throws {
+        let (directory, link) = try makeDirectoryWithSymbolicLink()
+        for name in ["r.md", "new/folder/r.md"] {
+            for isARun in [true, false] {
+                XCTAssertEqual(
+                    ReportRequest.clash(
+                        among: [("a", "\(directory)/\(name)"), ("b", "\(link)/\(name)")], ofARun: isARun
+                    ),
+                    "a and b would save to the same file",
+                    name
+                )
+            }
+        }
+        XCTAssertEqual(
+            ReportRequest.clash(among: [("a", "\(directory)/r.md"), ("b", "\(link)/r.partial.md")], ofARun: true),
+            "b would save where a's partial report goes when a run stops"
+        )
+        XCTAssertNil(ReportRequest.clash(among: [("a", "\(directory)/r.md"), ("b", "\(link)/s.md")], ofARun: true))
+    }
+
+    // A link to a folder that saving the first report makes: `latest` leads to `out`, which isn't there yet. Two links
+    // that lead to each other lead nowhere, and are given up on.
+    func test_clash_followsALinkToAFolderNotMadeYet() throws {
+        let (directory, _) = try makeDirectoryWithSymbolicLink()
+        for (link, target) in [("latest", "out"), ("one", "two"), ("two", "one")] {
+            try FileManager.default.createSymbolicLink(atPath: "\(directory)/\(link)", withDestinationPath: target)
+        }
+
+        XCTAssertEqual(
+            ReportRequest.clash(
+                among: [("a", "\(directory)/out/r.md"), ("b", "\(directory)/latest/r.md")], ofARun: true
+            ),
+            "a and b would save to the same file"
+        )
+        XCTAssertNil(ReportRequest.clash(
+            among: [("a", "\(directory)/out/r.md"), ("b", "\(directory)/one/r.md")], ofARun: true
+        ))
+    }
+
+    // Saving a report replaces a link at its path, and leaves the file it led to alone: these are two files.
+    func test_clash_letsAReportReplaceALinkToAnother() throws {
+        let (directory, _) = try makeDirectoryWithSymbolicLink()
+        let report = "\(directory)/r.md"
+        XCTAssertTrue(FileManager.default.createFile(atPath: report, contents: Data()))
+        try FileManager.default.createSymbolicLink(
+            atPath: "\(directory)/latest.md", withDestinationPath: report
+        )
+
+        XCTAssertNil(ReportRequest.clash(among: [("a", report), ("b", "\(directory)/latest.md")], ofARun: true))
+        XCTAssertFalse(SavedPlace.isOne(report, "\(directory)/latest.md"))
+    }
+
     // A shell expands `~` only at the start of a word, never after `markdown:`, and YAML never does.
     func test_aLeadingTilde_isTheHomeFolder() {
         let home = NSHomeDirectory()
