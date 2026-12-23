@@ -5,7 +5,8 @@ struct FileReport: Codable, Comparable {
     /// Its path relative to the project, as every report shows it but the Xcode format; for a file outside the
     /// project, its absolute path. The JSON's `path`.
     let relativePath: String
-    /// The score of its mutants; nil, and left out of the JSON, when none was scored, as every one was a build error.
+    /// The score of its mutants; nil, and left out of the JSON, when none was scored, as every one was a build error,
+    /// or as no test ran the file, so no mutant was made in it.
     let mutationScore: Int?
     var appliedOperators: [AppliedMutationOperator]
 
@@ -54,13 +55,29 @@ struct FileReport: Codable, Comparable {
         lhs.relativePath < rhs.relativePath
     }
 
-    /// What the plain and HTML reports' Mutation Score column shows: the score, or "none" when there is none.
+    /// Whether no test ran the file, so no mutant was made in it: its one row stands for the file.
+    var isWithoutCoverage: Bool {
+        appliedOperators.allSatisfy(\.isAFileWithoutCoverage)
+    }
+
+    /// How many mutants the file has, which a file no test ran has none of.
+    var mutantCount: Int {
+        appliedOperators.count { !$0.isAFileWithoutCoverage }
+    }
+
+    /// What the plain and HTML reports' Mutation Score column shows: the score, "none" when there is none, or that no
+    /// test ran the file.
     var scoreCell: String {
-        mutationScore.map(String.init) ?? "none"
+        isWithoutCoverage ? TestSuiteOutcome.noCoverage.asMutationTestOutcome : mutationScore.map(String.init) ?? "none"
     }
 }
 
 extension [FileReport] {
+    /// How many of the files have mutants: the others are files no test ran.
+    var filesWithMutants: Int {
+        count { $0.mutantCount > 0 }
+    }
+
     /// Whether some killed mutant recorded its tests, so the reports show a Killed By column.
     var showsKillingTests: Bool {
         contains { report in report.appliedOperators.contains { $0.killedByTests != nil } }

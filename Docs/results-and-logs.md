@@ -142,6 +142,39 @@ swift-mutator report "../SwiftProjectLint_muter_logs/Oct 4, 2026 at 1:16 PM" -f 
 
 [Reports from the file](results-file.md#reports-from-the-file) has the details.
 
+### How a test run is classified
+
+A mutant's verdict comes from its test run's log and exit status. When the run ends by itself, the
+first of these that applies decides:
+
+| What the run shows | Verdict |
+|---|---|
+| Its log has a build error's marker: `xcodebuild: error:`, `error: terminated`, `failed with a nonzero exit code`, `Testing cancelled because the build failed` or `Command failed with exit code 1.` | Build error, even when the log also counts failed tests or ends with `** TEST FAILED **` |
+| Its log counts a failed test or an issue, as in `with 1 failure` or `with 2 issues`, or says `** TEST FAILED **` | Killed by a failed test, whatever the exit status |
+| It exits with a status other than 0 | Killed by a crash, even when the log shows no crash, or nothing at all |
+| It exits with 0 | Survived, whatever else the log shows, or not covered when [its code never ran](running.md#whether-a-mutants-code-ran) |
+
+- **A `Fatal error` line decides nothing here.** A test process that crashes makes the test command
+  exit with a status other than 0, and that is what counts. A test that catches a crash can print the
+  same line and pass, so with a status of 0 the mutant survived.
+- **A test command that exits with another status for its own reasons** counts as a crash: a wrapper
+  script that fails after the tests pass, for example, seems to kill the mutant. If it does so with no
+  mutant on, the baseline fails and the run stops.
+- **The markers are looked for anywhere in the log.** A test that always prints one fails the baseline,
+  and the run stops. One that prints it only with a mutant on, as in a failure's message, makes that
+  mutant a build error, which the score leaves out.
+- **A run SwiftMutator stops** has no exit status of its own. One [stopped at its first failed
+  test](configuration.md#stopping-at-the-first-failed-test) is killed by it, and one stopped at a
+  crash is killed by that. One stopped at the time limit is a timeout, unless its log shows a failed
+  test or a crash, and there a `Fatal error` line can count (see [Timeouts are run
+  again](configuration.md#timeouts-are-run-again)).
+- **A test command that couldn't start** is a build error.
+
+Some mutants are tested again: [timeouts](configuration.md#timeouts-are-run-again), [kills only
+suspect tests made](#kills-tested-again-alone) and [kills whose code never
+ran](running.md#whether-a-mutants-code-ran). Each of those runs is classified the same way, and those
+sections say when its verdict replaces the first.
+
 ### Killing tests and suspect tests
 
 The plain text, HTML and JSON reports name the tests that failed for each killed mutant, as its log

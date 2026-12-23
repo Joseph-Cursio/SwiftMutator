@@ -88,12 +88,12 @@ Confirmed by running on 2026-12-18, for ChangeArithmeticOperator, and now pinned
 26. README.md:664-665 says "exit 2 with every mutant a build error, whatever the threshold". That happens only when failUnder is set (MutationTestObserver+RunEnd.swift:78-80); without it the run exits 0 (README.md:1286-1287). (#393)
 27. A run of only build errors shows a 0% headline (mutationScoring.swift:24-31; MuterTestReportTests.swift:119) but "none" in the file tables and no `mutationScore` in summary.json (README.md:1246-1248, 1287-1288). One situation, two answers. **(#394; the reports that show a score now say "none", and the JSON report leaves it out. So does a report of a run with no results yet, whose headline was -1%.)**
 28. **Broken link (verified):** Docs/Architecture.md:184 points to `MutationSteps/ControlRuns.swift`; the real file is `PerformMutationTesting+ControlRuns.swift`. (#395)
-29. README.md:750-751 (`--sample` and `--since` runs are gate-checked) is unpinned. ScoreGateTests covers only oneMutant and shard (ScoreGateTests.swift:153-172). (#396)
-30. **Classification rules pinned but undocumented** (README.md:2270-2283 covers only timeouts): (#396)
+29. README.md:750-751 (`--sample` and `--since` runs are gate-checked) is unpinned. ScoreGateTests covers only oneMutant and shard (ScoreGateTests.swift:153-172). (#396) **(#396; ScoreGateTests now pins both.)**
+30. **Classification rules pinned but undocumented** (README.md:2270-2283 covers only timeouts): (#396) **(#396; Docs/results-and-logs.md now gives the rules as they are, and a test pins them in order. Whether to change any is open question 5.)**
     - A non-zero exit with no failure is a crash kill (TestSuiteOutcome.swift:79-81; +SkippedTests.swift:36).
     - A Fatal error line with status 0 is a survivor (TestSuiteResultParsingTests.swift:34-37).
     - A build-error marker outranks a failed footer (TestSuiteOutcome.swift:73-77; Tests :53-55).
-31. README.md:1538: the "skipped (no coverage)" row carries a file score of 0 (MuterTestReport.swift:190-204). Unpinned. (#396)
+31. README.md:1538: the "skipped (no coverage)" row carries a file score of 0 (MuterTestReport.swift:190-204). Unpinned. (#396) **(#396; the row now counts no mutant and has no score, and a test pins it in every report.)**
 32. **(new, verified)** The README's running example mutant `Sources/Lint/Rules.swift:42:17 RelationalBoundary` is shown as `< → <=` at README.md:856 and :1018, but as `changed >= to >` at :1754. (#392)
 
 ---

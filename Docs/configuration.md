@@ -383,6 +383,10 @@ one test run alone takes about 14 s. The reruns took 5 of the run's 15 minutes. 
 survive in a whole run under the default limit, and of the 4 that timed out again, 3 time out there too;
 the fourth is killed there, after more than 24 s.
 
+This is about a run stopped at the time limit. In one that ends by itself, a crash shows in its exit
+status, not in these lines: see [How a test run is
+classified](results-and-logs.md#how-a-test-run-is-classified).
+
 A timeout that a failed test or a crash in its log doesn't explain still counts as a survivor,
 unlike Stryker, which counts it as killed. No test was shown to catch the mutant, and as above, a
 timeout is often a mutant that was only slow. One whose log shows a failed test is killed, and one

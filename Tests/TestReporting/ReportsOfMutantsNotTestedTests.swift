@@ -121,6 +121,50 @@ final class ReportsOfMutantsNotTestedTests: MuterTestCase {
         ])
     }
 
+    // Coverage says no test ran the file, so no mutant was made in it: its row counts none, has no score and names no
+    // mutant, in every report, as the headline and the counts leave it out.
+    func test_theRowOfAFileNoTestRan_countsNoMutant_andHasNoScore() throws {
+        let killed = MutationTestOutcome.Mutation.make(
+            testSuiteOutcome: .failed,
+            point: .make(filePath: "/p/Sources/Rules.swift", position: 3),
+            key: MutantKey(path: "Sources/Rules.swift", mutationOperatorId: .ror, line: 3, column: 3, occurrence: 0)
+        )
+        let outcome = MutationTestOutcome(
+            mutations: [killed],
+            coverage: .make(percent: 64, filesWithoutCoverage: ["/p/Sources/Unused.swift"]),
+            mutatedProjectPath: "/p"
+        )
+
+        let plain = PlainTextReporter().report(from: outcome)
+        XCTAssertTrue(plain.contains("SwiftMutator introduced 1 mutants in 1 files."), plain)
+        let rows = plain.split(separator: "\n")
+            .filter { $0.hasPrefix("Sources/Unused.swift") }
+            .map { $0.split(separator: " ").joined(separator: " ") }
+        XCTAssertEqual(rows, [
+            "Sources/Unused.swift - \("skipped (no coverage)".green)",
+            "Sources/Unused.swift 0 skipped (no coverage)",
+        ])
+
+        let html = HTMLReporter().report(from: outcome)
+        XCTAssertTrue(html.contains(
+            "<td class=\"left-aligned\">Sources/Unused.swift</td><td class=\"right-aligned\">0</td>"
+                + "<td class=\"right-aligned\" style=\"color: #7f8c8d\">skipped (no coverage)</td>"
+        ))
+        XCTAssertFalse(html.contains("Sources/Unused.swift:0:0"))
+        XCTAssertTrue(html.contains("<span class=\"strong\">1</span> files."))
+
+        let markdown = MarkdownReporter().report(from: outcome)
+        XCTAssertTrue(markdown.contains("\n| `Sources/Unused.swift` | 0 | skipped (no coverage) |\n"), markdown)
+
+        let json = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(JsonReporter().report(from: outcome).utf8)) as? [String: Any]
+        )
+        let files = try XCTUnwrap(json["fileReports"] as? [[String: Any]])
+        XCTAssertEqual(files.map { $0["fileName"] as? String }, ["Rules.swift", "Unused.swift"])
+        XCTAssertEqual(files.map { $0["mutationScore"] as? Int }, [100, nil])
+        XCTAssertEqual(json["globalMutationScore"] as? Int, 100)
+    }
+
     func test_aSampleWithNothingScored_hasNoInterval_andSaysSo() throws {
         let selection = SampleSelection(size: 1, seed: 3, mutantsSampledFrom: 4, mutantsSampled: 1)
 

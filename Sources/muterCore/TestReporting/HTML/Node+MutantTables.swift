@@ -33,7 +33,7 @@ extension Node where Context: HTML.BodyContext {
                 .forEach(fileReports.sorted()) { report in
                     .tr(
                         .td(.class("left-aligned"), .text(report.relativePath)),
-                        .td(.class("right-aligned"), "\(report.appliedOperators.count)"),
+                        .td(.class("right-aligned"), "\(report.mutantCount)"),
                         .td(.class("right-aligned"), .style("color: \(report.scoreColor)"), .text(report.scoreCell))
                     )
                 }
@@ -87,14 +87,7 @@ extension Node where Context: HTML.BodyContext {
                             .class("left-aligned"),
                             .text(MuterTestReport.place(report.appliedOperator, in: report.relativePath))
                         ),
-                        .td(
-                            .class("left-aligned"),
-                            .attribute(
-                                named: "title",
-                                value: report.appliedOperator.mutationPoint.mutationOperatorId.explanation
-                            ),
-                            .raw("<wbr>\(report.appliedOperator.mutationPoint.mutationOperatorId.friendlyName)<wbr>")
-                        ),
+                        .operatorCell(of: report.appliedOperator),
                         .td(.class("mutation-snapshot"), .diff(of: report.appliedOperator)),
                         .td(
                             .raw(report.appliedOperator.outcomeIcon)
@@ -239,7 +232,7 @@ extension Node where Context: HTML.BodyContext {
         .div(
             .class("snapshot-changes"),
             .if(
-                appliedOperator.testSuiteOutcome == .noCoverage && !appliedOperator.isANotCoveredMutant,
+                appliedOperator.isAFileWithoutCoverage,
                 .span(
                     .class("snapshot-no-coverage"),
                     ""
@@ -259,6 +252,22 @@ extension Node where Context: HTML.BodyContext {
                     )
                 )
             )
+        )
+    }
+}
+
+extension Node where Context == HTML.TableRowContext {
+    /// The cell that names `appliedOperator`'s operator, which says what it does under the pointer; "-" for the row of
+    /// a file no test ran, which has none.
+    static func operatorCell(of appliedOperator: AppliedMutationOperator) -> Self {
+        guard !appliedOperator.isAFileWithoutCoverage else {
+            return .td(.class("left-aligned"), .text(appliedOperator.operatorCell))
+        }
+        let operatorId = appliedOperator.mutationPoint.mutationOperatorId
+        return .td(
+            .class("left-aligned"),
+            .attribute(named: "title", value: operatorId.explanation),
+            .raw("<wbr>\(operatorId.friendlyName)<wbr>")
         )
     }
 }

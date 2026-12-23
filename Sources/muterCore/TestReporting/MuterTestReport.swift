@@ -137,8 +137,10 @@ struct MuterTestReport: Equatable, Codable {
             }
     }
 
-    /// "Sources/Foo/Rules.swift:42:17": a mutant's place, by its file's path relative to the project.
+    /// "Sources/Foo/Rules.swift:42:17": a mutant's place, by its file's path relative to the project; the path alone
+    /// for the row of a file no test ran.
     static func place(_ appliedOperator: AppliedMutationOperator, in relativePath: String) -> String {
+        guard !appliedOperator.isAFileWithoutCoverage else { return relativePath }
         let position = appliedOperator.mutationPoint.position
         return "\(relativePath):\(position.line):\(position.column)"
     }
@@ -197,7 +199,7 @@ struct MuterTestReport: Equatable, Codable {
             FileReport(
                 fileName: URL(fileURLWithPath: filePath).lastPathComponent,
                 path: filePath,
-                mutationScore: 0,
+                mutationScore: nil,
                 appliedOperators: [
                     .init(
                         mutationPoint: .null,

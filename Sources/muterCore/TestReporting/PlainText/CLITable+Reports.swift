@@ -15,7 +15,7 @@ extension CLITable {
         let fileNames = operators.map { mutant in
             Row(value: MuterTestReport.place(mutant.appliedOperator, in: mutant.relativePath))
         }
-        let appliedMutations = mutants.map { Row(value: $0.mutationPoint.mutationOperatorId.rawValue) }
+        let appliedMutations = mutants.map { Row(value: $0.operatorCell) }
         let mutationTestResults = coloringFunction(mutants.map { Row(value: $0.outcomeWords) })
         let killedBy = mutants.map { Row(value: $0.killedByCell) }
         let reused = mutants.map { Row(value: $0.reusedCell) }
@@ -96,7 +96,7 @@ extension CLITable {
 
         for fileReport in fileReports {
             fileNames.append(Row(value: fileReport.relativePath))
-            numberOfInsertedMutants.append(Row(value: "\(fileReport.appliedOperators.count)"))
+            numberOfInsertedMutants.append(Row(value: "\(fileReport.mutantCount)"))
             mutationScores.append(Row(value: fileReport.scoreCell))
         }
 

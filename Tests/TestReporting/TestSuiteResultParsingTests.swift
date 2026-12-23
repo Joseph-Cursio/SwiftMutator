@@ -58,6 +58,35 @@ final class TestSuiteResultParsingTests: MuterTestCase {
         XCTAssertEqual(TestSuiteOutcome.from(testLog: contents, terminationStatus: 0), .buildError)
     }
 
+    // The rules for a run that ended by itself, in order, as Docs/results-and-logs.md gives them: a build error's
+    // marker, then a counted failure, then the exit status, whatever else the log says.
+    func test_aFinishedRun_isClassifiedByTheFirstRuleThatApplies() {
+        let buildError = "Testing cancelled because the build failed.\n"
+        let failure = "Executed 3 tests, with 1 failure (0 unexpected) in 0.1 (0.1) seconds\n"
+        let noFailure = "Executed 3 tests, with 0 failures (0 unexpected) in 0.1 (0.1) seconds\n"
+        let crash = "Example/Sum.swift:3: Fatal error: Index out of range\n"
+        assertOutcome(.buildError, of: buildError + failure + "** TEST FAILED **", exitStatus: 65)
+        assertOutcome(.buildError, of: buildError, exitStatus: 0)
+        assertOutcome(.failed, of: failure, exitStatus: 1)
+        assertOutcome(.failed, of: failure, exitStatus: 0)
+        assertOutcome(.failed, of: crash + failure, exitStatus: 1)
+        assertOutcome(.runtimeError, of: crash, exitStatus: 1)
+        assertOutcome(.runtimeError, of: noFailure, exitStatus: 1)
+        assertOutcome(.runtimeError, of: "", exitStatus: 1)
+        assertOutcome(.passed, of: crash, exitStatus: 0)
+        assertOutcome(.passed, of: noFailure, exitStatus: 0)
+        assertOutcome(.passed, of: "", exitStatus: 0)
+    }
+
+    private func assertOutcome(
+        _ outcome: TestSuiteOutcome,
+        of log: String,
+        exitStatus: Int32,
+        line: UInt = #line
+    ) {
+        XCTAssertEqual(TestSuiteOutcome.from(testLog: log, terminationStatus: exitStatus), outcome, line: line)
+    }
+
     func loadLogFile(named name: String) -> String {
         guard let data = FileManager.default
             .contents(atPath: "\(fixturesDirectory)/TestLogsForParsing/\(name)"),

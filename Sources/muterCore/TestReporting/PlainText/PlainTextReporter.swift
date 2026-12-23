@@ -28,7 +28,7 @@ struct PlainTextReporter: Reporter {
         These are all of the ways that SwiftMutator introduced changes into your code.
 
         In total, SwiftMutator introduced \(report.totalAppliedMutationOperators) mutants in \
-        \(report.fileReports.count) files.
+        \(report.fileReports.filesWithMutants) files.
 
         \(CLITable.appliedMutationOperators(from: report.fileReports).description)\(
             operatorLegend(from: report)
