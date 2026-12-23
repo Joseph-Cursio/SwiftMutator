@@ -99,6 +99,75 @@ final class SchemataMutationMappingTests: XCTestCase {
         XCTAssertEqual(mapping.resolved(under: elsewhere), mapping)
     }
 
+    // An operator's test compares what the visitor found with the mapping it expects, so one that files a mutant under
+    // another block has to fail (#387). Each of these holds the same blocks and the same mutants.
+    func test_mappingsThatHoldAMutantInAnotherBlock_arentEqual() throws {
+        let first = try mutant(line: 6, column: 5)
+        let second = try mutant(line: 10, column: 5)
+        let third = try mutant(line: 15, column: 5)
+        func mapping(_ one: MutationSchemata, _ two: MutationSchemata) throws -> SchemataMutationMapping {
+            try .make((source: "let one = 1", schemata: one), (source: "let two = 2", schemata: two), filePath: path)
+        }
+
+        XCTAssertNotEqual(try mapping([first], [second]), try mapping([second], [first]))
+        XCTAssertNotEqual(try mapping([first, second], [third]), try mapping([first], [second, third]))
+    }
+
+    // Two functions can have the same body, so a block's text doesn't always tell it from another. Its place does.
+    func test_mappingsThatSwapTheMutantsOfTwoBlocksWithTheSameText_arentEqual() throws {
+        let source = try sourceCode("func one() { run() }\nfunc two() { run() }")
+        let bodies = CodeBlockListCollector.lists(in: source).filter { $0.description.trimmed == "run()" }
+        XCTAssertEqual(bodies.count, 2)
+        let found = try [mutant(line: 1, column: 14), mutant(line: 2, column: 14)]
+        func mapping(filing schemata: MutationSchemata) -> SchemataMutationMapping {
+            var filed = SchemataMutationMapping(filePath: path)
+            for (body, schema) in zip(bodies, schemata) {
+                filed.add(body, schema)
+            }
+            return filed
+        }
+
+        XCTAssertEqual(mapping(filing: found), mapping(filing: found))
+        XCTAssertNotEqual(mapping(filing: found), mapping(filing: found.reversed()))
+    }
+
+    // A body's one statement has the body's text and place, and only its kind tells them apart. Blocks are kept by key,
+    // whose order varies from one mapping to the next while both are in memory, so many are compared at once.
+    func test_mappingsThatSwapTheMutantsOfABodyAndItsOneStatement_arentEqual() throws {
+        let body = try sourceCode("run()").statements
+        let statement = try XCTUnwrap(body.first)
+        let first = try mutant(line: 1, column: 1)
+        let second = try mutant(line: 1, column: 4)
+        func mapping(ofBody inBody: MutationSchema, ofStatement inOne: MutationSchema) -> SchemataMutationMapping {
+            var filed = SchemataMutationMapping(filePath: path)
+            filed.add(at: .statements(body), inBody)
+            filed.add(at: .statement(statement), inOne)
+            return filed
+        }
+
+        let same = (0 ..< 100).map { _ in mapping(ofBody: first, ofStatement: second) }
+        let swapped = (0 ..< 100).map { _ in mapping(ofBody: second, ofStatement: first) }
+
+        XCTAssertEqual(same.filter { $0 == same[0] }.count, 100)
+        XCTAssertEqual(swapped.filter { $0 == same[0] }.count, 0)
+    }
+
+    // A test lists the blocks, and the mutants of each, in the order that reads best, not the one they are found in.
+    func test_mappingsThatListTheSameBlocksInAnotherOrder_areEqual() throws {
+        let first = try mutant(line: 6, column: 5)
+        let second = try mutant(line: 7, column: 5)
+        let third = try mutant(line: 10, column: 5)
+
+        XCTAssertEqual(
+            try SchemataMutationMapping.make(
+                (source: "let one = 1", schemata: [first, second]), (source: "let two = 2", schemata: [third])
+            ),
+            try SchemataMutationMapping.make(
+                (source: "let two = 2", schemata: [third]), (source: "let one = 1", schemata: [second, first])
+            )
+        )
+    }
+
     private func mutant(
         line: Int,
         column: Int,

@@ -13,7 +13,7 @@ import SwiftSyntax
 /// A body's one statement has the same offset and text as the body, so the key says which of them it is of, or the
 /// rewriter would switch both.
 struct CodeBlockKey: Hashable, Comparable {
-    enum Kind: Hashable {
+    enum Kind: Hashable, Comparable {
         case statements
         case statement
         case initialValue

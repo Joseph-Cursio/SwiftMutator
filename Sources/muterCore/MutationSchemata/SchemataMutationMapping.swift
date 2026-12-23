@@ -29,9 +29,15 @@ struct SchemataMutationMapping: Sendable, Codable, Equatable, CustomStringConver
     /// operator keep the order discovery found them in, which their occurrences number: blocks in source order, and
     /// each block's mutants as they were added.
     var mutationSchemata: MutationSchemata {
-        mappings.keys
-            .sorted { ($0.offset, $0.text) < ($1.offset, $1.text) }
-            .flatMap { mappings[$0] ?? [] }
+        Self.inFileOrder(
+            mappings.keys
+                .sorted { ($0.offset, $0.text) < ($1.offset, $1.text) }
+                .flatMap { mappings[$0] ?? [] }
+        )
+    }
+
+    private static func inFileOrder(_ schemata: MutationSchemata) -> MutationSchemata {
+        schemata
             .enumerated()
             .sorted { ($0.element.orderInFile, $0.offset) < ($1.element.orderInFile, $1.offset) }
             .map(\.element)
@@ -271,12 +277,23 @@ struct SchemataMutationMapping: Sendable, Codable, Equatable, CustomStringConver
         try container.encode(mutationSchemata, forKey: .mappings)
     }
 
+    /// Each block's text with the mutants it holds, by text, then by place for blocks with the same text.
+    private var mutantsByBlock: [(text: String?, schemata: MutationSchemata)] {
+        mappings
+            .sorted { ($0.key.text, $0.key.offset, $0.key.kind) < ($1.key.text, $1.key.offset, $1.key.kind) }
+            .map { (codeBlockText[$0.key], Self.inFileOrder($0.value)) }
+    }
+
+    /// Whether both hold the same blocks, and each block the same mutants. The order they were added in counts only
+    /// for repeats of one place and operator, which it numbers (`mutationSchemata`). Only tests compare mappings,
+    /// mostly what a visitor found with one made from each block's text alone, so neither a block's offset nor its
+    /// kind is compared. Nor is the file's path, or how a block's mutants are switched.
     static func == (
         lhs: Self,
         rhs: Self
     ) -> Bool {
-        lhs.codeBlocks == rhs.codeBlocks &&
-            lhs.mutationSchemata == rhs.mutationSchemata
+        lhs.mutationSchemata == rhs.mutationSchemata &&
+            lhs.mutantsByBlock.elementsEqual(rhs.mutantsByBlock, by: ==)
     }
 
     // Pretty print for testing assertions description
