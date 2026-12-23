@@ -109,6 +109,25 @@ extension ProjectTreeTests {
         XCTAssertEqual(found, ["../Base", "../Link"])
     }
 
+    // The project's files are the same when such a link is pointed at another package there, but the build isn't.
+    func test_aLinkOutsideTheProject_pointedAtAnotherPackageInIt_isAChange() async throws {
+        let root = project
+        project = "\(root)/App"
+        try write([
+            "Package.swift": #".package(path: "../Core")"#,
+            "Packages/v1/Core/Package.swift": "core",
+            "Packages/v2/Core/Package.swift": "core",
+        ])
+        try link("\(root)/Core", to: "App/Packages/v1/Core")
+        let earlier = await fingerprint { _ in nil }
+
+        try FileManager.default.removeItem(atPath: "\(root)/Core")
+        try link("\(root)/Core", to: "App/Packages/v2/Core")
+        let changes = await fingerprint { _ in nil }.changes(since: earlier)
+
+        XCTAssertEqual(changes, [.init(path: "../Core", kind: .changed)])
+    }
+
     // The files of such a package are the project's own, so they count once, by their paths in the project, and one
     // left out there, as the run's own report, is left out. A test plan's copy isn't the project, though: the build
     // takes the package from the project, so what is there counts too, by the link.
@@ -125,7 +144,7 @@ extension ProjectTreeTests {
         try link("\(root)/Link", to: "App/Packages/Core")
         let copy = "\(root)/App_mutated"
         try write(files, in: copy)
-        let inTheProject = ["Package.swift", "Packages/Core/Core.swift", "Packages/Core/Package.swift"]
+        let inTheProject = ["../Link", "Package.swift", "Packages/Core/Core.swift", "Packages/Core/Package.swift"]
         let report = ["Packages/Core/report.txt"]
 
         for folder in [project, copy] {
@@ -144,7 +163,7 @@ extension ProjectTreeTests {
             comparingAKeptCopy: true
         )
 
-        XCTAssertEqual(kept.files.keys.sorted(), ["../Link/Core.swift", "../Link/Package.swift"] + inTheProject)
+        XCTAssertEqual(Set(kept.files.keys), Set(["../Link/Core.swift", "../Link/Package.swift"] + inTheProject))
         XCTAssertEqual(kept.files["../Link/Core.swift"], sha256("let sum = a + b"))
         XCTAssertEqual(kept.files["Packages/Core/Core.swift"], sha256("let sum = a - b"))
     }

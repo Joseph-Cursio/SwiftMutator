@@ -370,7 +370,8 @@ they are a usage error, with status 64.
   do for SwiftPM and Xcode, not from the folder it points to. A link inside your project to a package
   outside it counts too, under the path of the folder it points to. When a link outside your project
   leads to a package inside it, the package's files count once, under their paths in the project, so
-  a `--resume-ignoring` glob needs only those.
+  a `--resume-ignoring` glob needs only those. The link itself counts under its own path, `../Core`:
+  pointing it at another package is a change.
   With `swift test`, a package that a `Package.swift` names counts only if it is in use, as
   `swift package describe` lists it: one named in an `if` that isn't taken, or only in a
   `Package@swift-5.9.swift` that this Swift doesn't read, doesn't. Every package named counts when

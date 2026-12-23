@@ -52,7 +52,7 @@ extension FingerprintProjectTreeTests {
 
         XCTAssertEqual(
             state.projectTree?.files.keys.sorted(),
-            ["../Link/Package.swift", "Core/Package.swift", "Package.swift"]
+            ["../Link", "../Link/Package.swift", "Core/Package.swift", "Package.swift"]
         )
     }
 
