@@ -140,6 +140,39 @@ final class MutationTestObserverOtherReportsTests: MuterTestCase {
         }
     }
 
+    // Nor is the summary written over a file the run was asked for, which would be lost though the run says it was
+    // saved: `-o`'s report, another, or the baseline file, known to be one with it only once it is there. Another
+    // file beside it changes nothing.
+    func test_theSummary_isntWrittenOverAFileSavedBeforeIt() throws {
+        let (folder, link) = try makeDirectoryWithSymbolicLink()
+        // As each is once saved; the saves here are pretend.
+        for name in ["summary.json", "other.json"] {
+            XCTAssertTrue(FileManager.default.createFile(atPath: "\(folder)/\(name)", contents: Data()))
+        }
+        for (name, isTheSummary) in [("summary.json", true), ("other.json", false)] {
+            let path = "\(link)/\(name)"
+            let asked: [(run: Run.Options, reports: [ReportRequest])] = [
+                (.make(reportURL: URL(fileURLWithPath: path)), []),
+                (.make(), [ReportRequest(format: .markdown, path: path)]),
+                (.make(writeBaseline: path), []),
+            ]
+            for (run, reports) in asked {
+                let written = WriteFileSpy()
+                current.writeFile = written.writeFile
+                sut = MutationTestObserver(runOptions: run)
+                try sut.start()
+                runEvents.send(.resultsFileCreated(path: "\(folder)/results.jsonl"))
+
+                var finished = outcome(reports: reports)
+                finished.baselineScope = BaselineScope(operators: [], skipCoverage: false, configuration: .init())
+                runEvents.send(.mutationTestingFinished(finished))
+
+                XCTAssertNotNil(fileManager.createdFiles[path], path)
+                XCTAssertEqual(written.pathPassed, isTheSummary ? nil : "\(folder)/summary.json")
+            }
+        }
+    }
+
     // A run of one mutant says where each went after its block, -o's first.
     func test_aRunOfOneMutant_saysWhereEachReportWent() throws {
         options = .make(reportURL: URL(fileURLWithPath: "/out/report.txt"))

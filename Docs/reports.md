@@ -352,7 +352,8 @@ swift-mutator triage 'Sources/Lint/Rules.swift:42:17 RelationalBoundary' --remov
 Once its baseline has passed, a run writes `summary.json` beside its results file when it finishes
 or stops, replacing an earlier session's, so a script can read the outcome without parsing a
 report. It is written without `-o` too. A resumed run's file stays in the first session's log
-folder, and so does its summary. A run whose results file couldn't be made, or written in full,
+folder, and so does its summary. So a resume whose `-o`, `--report` or `--write-baseline` names that
+`summary.json` is refused, as the summary would replace it. A run whose results file couldn't be made, or written in full,
 writes it in its own log folder, without `run`. One killed, or stopped at once by a second Ctrl-C,
 may not get to write it. A run whose baseline fails, or that is stopped before its baseline has
 passed, writes none, so a resumed run leaves the earlier session's summary as it was: its exit

@@ -3,9 +3,15 @@ extension MutationTestObserver {
     /// folder once a write to that file failed. One that can't be written is left out: the results file holds
     /// everything it says. Only a run that gets past its baseline finishes or ends early, so only such a run writes
     /// one.
-    func writeSummary(_ summary: RunSummary) {
+    ///
+    /// Nor is it written over one of `saved`, the files the run was asked for and has just saved, which would be lost
+    /// without a word. `LoadResumeState` refuses those before the run by their paths, and two that differ only in case
+    /// are one file on a volume that ignores it, which is known only once the file is there. A run that ends early
+    /// saves only partial reports, whose names are never the summary's.
+    func writeSummary(_ summary: RunSummary, after saved: [String] = []) {
         guard let path = RunSummary.path(besideResultsFile: resultsFilePath, loggingDirectory: loggingDirectory)
         else { return }
+        guard !saved.contains(where: { SavedPlace.isOne($0, path) }) else { return }
         try? writeFile(String(lossyUTF8: summary.json), path)
     }
 
@@ -28,22 +34,24 @@ extension MutationTestObserver {
         let report = reporter.report(from: outcome)
         let didSave = ReportWriter.save(report, to: reportPath, using: fileManager)
         let others = saveOtherReports(of: outcome, besides: { $0 }, after: didSave ? [reportPath] : [])
+        let savedReports = (didSave ? [reportPath] : []) + others.filter(\.saved).map(\.path)
         let baselineFile = runOptions.writeBaseline.map {
             BaselineFileSaving.save(
                 outcome,
                 to: $0,
                 version: Self.version(of: outcome),
                 using: fileManager,
-                after: (didSave ? [reportPath] : []) + others.filter(\.saved).map(\.path)
+                after: savedReports
             )
         }
-        writeSummary(RunSummary(
+        let summary = RunSummary(
             of: outcome,
             ended: .finished,
             report: didSave ? reportPath : nil,
             checks: checks,
             reports: others.filter(\.saved).map(\.path)
-        ))
+        )
+        writeSummary(summary, after: savedReports + [baselineFile?.savedPath].compactMap(\.self))
 
         if let oneMutantRun {
             logger.oneMutantTested(oneMutantRun, reports: (reportPath.isEmpty ? [] : [(reportPath, didSave)]) + others)
