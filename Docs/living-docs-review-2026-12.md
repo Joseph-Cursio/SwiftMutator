@@ -92,6 +92,12 @@ Confirmed by running on 2026-12-23, for `muter:` comments, and now pinned in Spe
 
 - The plan's behaviours all hold, and Docs/what-gets-mutated.md describes them rightly, but for one word: a `muter:disable` at the end of a `switch` case covered only the case's last statement, not the case. That is corrected there. That code left out this way isn't counted as dropped needs a step for dropped mutants, and is left to exclusions/compiler_directives.feature; what a removed line's report says is in operators/remove_side_effects.feature. **(run)**
 
+Confirmed by running on 2026-12-23, for `#if`, and now pinned in Specs/Features/exclusions/compiler_directives.feature:
+
+- The plan's behaviours all hold, and Docs/what-gets-mutated.md describes them rightly. Code a `muter:` comment leaves out isn't counted as dropped, in a `#if` or outside one. **(run)**
+- The feature says what the build is and what follows from it. How a run works out what the build is, from `swift` or `xcodebuild`, is left to the unit tests in Tests/BuildConditions. **(run)**
+- Open question: a condition with a part a run can't tell is undecided even where its other part settles it, as `os(iOS) && WIDGET` for macOS, but for a `canImport` on the right. The compiler leaves one branch out, so its mutants can only survive, unless coverage leaves them out. That is `@undecided` in the feature, and the docs now say it. **(run)**
+
 ## Where the docs and the code disagree
 
 **Operators**
