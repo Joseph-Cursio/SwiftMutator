@@ -29,65 +29,69 @@ extension Syntax {
 
 extension ExprSyntax {
     /// Whether this needs its type from where it is, as Swift can't tell it from the expression alone, or would
-    /// give it a default that needn't be the left side's, inside any parentheses and prefix operators: `nil`, a
-    /// number, string or regex literal, an array or dictionary literal, a closure, an implicit member such as `.zero`
-    /// or `.init()`, and operators between such terms, as in `0 + 1`. `true` and `false` are always Bools.
+    /// give it a default that needn't be the left side's, inside any parentheses, `try`, `await`, `unsafe` and prefix
+    /// operators: `nil`, a number, string or regex literal, an array or dictionary literal, a closure, an implicit
+    /// member such as `.zero` or `.init()`, and operators between such terms, as in `0 + 1`. `true` and `false` are
+    /// always Bools.
     var takesItsTypeFromItsContext: Bool {
-        if let tuple = self.as(TupleExprSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first,
-           only.label == nil {
-            return only.expression.takesItsTypeFromItsContext
-        }
-        if let prefix = self.as(PrefixOperatorExprSyntax.self) {
+        let core = withoutValueWrappingOrOptionalTry
+        if let prefix = core.as(PrefixOperatorExprSyntax.self) {
             return prefix.expression.takesItsTypeFromItsContext
         }
-        if let infix = self.as(InfixOperatorExprSyntax.self) {
+        if let infix = core.as(InfixOperatorExprSyntax.self) {
             return infix.operator.is(BinaryOperatorExprSyntax.self) && infix.leftOperand.takesItsTypeFromItsContext
                 && infix.rightOperand.takesItsTypeFromItsContext
         }
-        if let sequence = self.as(SequenceExprSyntax.self) {
+        if let sequence = core.as(SequenceExprSyntax.self) {
             return sequence.elements.allSatisfy { element in
                 element.is(BinaryOperatorExprSyntax.self) || element.takesItsTypeFromItsContext
             }
         }
-        return `is`(NilLiteralExprSyntax.self) || `is`(IntegerLiteralExprSyntax.self)
-            || `is`(FloatLiteralExprSyntax.self) || `is`(StringLiteralExprSyntax.self)
-            || `is`(RegexLiteralExprSyntax.self) || `is`(ArrayExprSyntax.self) || `is`(DictionaryExprSyntax.self)
-            || `is`(ClosureExprSyntax.self) || isRootedInAnImplicitMember
+        return core.is(NilLiteralExprSyntax.self) || core.is(IntegerLiteralExprSyntax.self)
+            || core.is(FloatLiteralExprSyntax.self) || core.is(StringLiteralExprSyntax.self)
+            || core.is(RegexLiteralExprSyntax.self) || core.is(ArrayExprSyntax.self)
+            || core.is(DictionaryExprSyntax.self) || core.is(ClosureExprSyntax.self)
+            || core.isRootedInAnImplicitMember
     }
 
-    /// What this names, inside any parentheses, when it is one of the two shapes Swift won't assign to themselves: a
-    /// variable, as `one`, or `self`'s property, as `self.one`. Nil for anything else, as `b.v`, a call or a subscript.
+    /// What this names, inside any parentheses, `try`, `await` and `unsafe`, when it is one of the two shapes Swift
+    /// won't assign to themselves: a variable, as `one`, or `self`'s property, as `self.one`. Nil for anything else, as
+    /// `b.v`, a call or a subscript, or a `try?`, which makes another value of what it covers.
     var selfAssignedName: String? {
-        if let tuple = self.as(TupleExprSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first,
-           only.label == nil {
-            return only.expression.selfAssignedName
-        }
-        if let reference = self.as(DeclReferenceExprSyntax.self), reference.argumentNames == nil,
+        let core = withoutValueWrapping
+        if let reference = core.as(DeclReferenceExprSyntax.self), reference.argumentNames == nil,
            reference.baseName.tokenKind != .keyword(.self) {
             return reference.baseName.plainName
         }
-        if let member = self.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
+        if let member = core.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
            member.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
             return "self." + member.declName.baseName.plainName
         }
         return nil
     }
 
-    /// Whether Swift can't give this a type alone, inside any parentheses: `nil`, an empty array or dictionary
-    /// literal, an implicit member such as `.zero`, or a closure. A number or string literal, or one with elements,
-    /// has a default type of its own.
+    /// Whether Swift can't give this a type alone, inside any parentheses, `try`, `await` and `unsafe`: `nil`, an empty
+    /// array or dictionary literal, an implicit member such as `.zero`, or a closure. A number or string literal, or
+    /// one with elements, has a default type of its own.
     var hasNoTypeOfItsOwn: Bool {
-        if let tuple = self.as(TupleExprSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first,
-           only.label == nil {
-            return only.expression.hasNoTypeOfItsOwn
-        }
-        if let array = self.as(ArrayExprSyntax.self) {
+        let core = withoutValueWrappingOrOptionalTry
+        if let array = core.as(ArrayExprSyntax.self) {
             return array.elements.isEmpty
         }
-        if let dictionary = self.as(DictionaryExprSyntax.self), case .colon = dictionary.content {
+        if let dictionary = core.as(DictionaryExprSyntax.self), case .colon = dictionary.content {
             return true
         }
-        return `is`(NilLiteralExprSyntax.self) || `is`(ClosureExprSyntax.self) || isRootedInAnImplicitMember
+        return core.is(NilLiteralExprSyntax.self) || core.is(ClosureExprSyntax.self) || core.isRootedInAnImplicitMember
+    }
+
+    /// The expression inside any parentheses, `try`, `await` and `unsafe` (`withoutValueWrapping`), and inside any
+    /// `try?` too, whose optional has no type either when what it covers has none, as in `try? .load()`.
+    private var withoutValueWrappingOrOptionalTry: ExprSyntax {
+        var core = withoutValueWrapping
+        while let attempted = core.as(TryExprSyntax.self)?.expression {
+            core = attempted.withoutValueWrapping
+        }
+        return core
     }
 
     /// Whether this is an implicit member, as `.zero`, or a call, subscript or member of one, as `.init(1)` or
