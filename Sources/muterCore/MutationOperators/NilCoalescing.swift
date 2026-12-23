@@ -116,7 +116,7 @@ struct NilCoalescing {
     /// The fallback as it takes the term's place, with the term's trivia: a `//` comment after it stays a comment. A
     /// space keeps it apart from a name or keyword it would otherwise touch, as in `return(a) ?? b`, and parentheses
     /// from an operator it would join, as in `x=a ?? -1`, where `=-` is one, or that an implicit member would follow,
-    /// as in `x=a ?? .low`, where `=.` is.
+    /// as in `x=a ?? .low`, as Swift doesn't take an operator with no space before it straight before a dot.
     private var replacement: ExprSyntax {
         let previous = coalescing.previousToken(viewMode: .sourceAccurate)
             ?? sequence.previousToken(viewMode: .sourceAccurate)

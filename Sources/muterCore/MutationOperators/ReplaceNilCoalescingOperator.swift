@@ -1,7 +1,7 @@
 import SwiftSyntax
 
 /// Replaces a nil-coalescing term, `a ?? b`, with its fallback, `b`, so the code always takes the value on the right.
-/// A test that never sees the left side nil, or never sees it not nil, can't tell the two apart. Each `??` of a chain
+/// A test tells the two apart only by giving the left side a value that differs from the fallback. Each `??` of a chain
 /// gets its own mutant: `a ?? b ?? c` becomes `b ?? c` and `a ?? c`. The term comes from the standard operators'
 /// precedence (`NilCoalescing`), so a sequence the standard table can't fold gets none.
 enum ReplaceNilCoalescingOperator {
@@ -46,7 +46,8 @@ enum ReplaceNilCoalescingOperator {
                 ),
                 // Coverage goes by the operator, which ran whenever the term did, as a later link's ran whenever the
                 // link before it fell back: the fallback's own region didn't run when the left side was never nil,
-                // which is the survivor this operator is for. `--changed-lines` goes by the whole sequence.
+                // where the mutant still tells whether a test notices its value. `--changed-lines` goes by the whole
+                // sequence.
                 changing: node,
                 spanning: coalescing.sequence
             )

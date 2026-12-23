@@ -27,6 +27,7 @@ Specs/
       relational_boundary.feature              moves an ordering comparison's boundary by one value
       relational_operator_replacement.feature  asks for a test on each side of a comparison
       replace_boolean_value.feature            replaces a Bool value with true, then with false
+      replace_nil_coalescing.feature           replaces a ?? b with its fallback, b
   MutatorSpecs/      the muterSpecs target: the step definitions, their own tests, and the tests that run every feature
 ```
 

@@ -187,11 +187,11 @@ extension ReplaceNilCoalescingOperatorTests {
             "func f() { self.one = other.one ?? self.one }",
             "func f() { one = other.one ?? (one) }",
             "func f() { `default` = other.value ?? `default` }",
-            "func f() throws { one = try other.one() ?? one }",
+            "func f() throws { self.one = try other.one() ?? self.one }",
             // The whole term in parentheses, where the assignment is outside the folded sequence.
             "func f() { one = (other.one ?? one) }",
             "func f() { self.one = ((other.one ?? self.one)) }",
-            "func f() throws { one = try (other.one() ?? one) }",
+            "func f() throws { self.one = try (other.one() ?? self.one) }",
         ] {
             XCTAssertEqual(try values(in: code), [], code)
         }
@@ -227,13 +227,18 @@ extension ReplaceNilCoalescingOperatorTests {
         XCTAssertEqual(try values(in: "func f() { x ??= a ?? b }"), [])
     }
 
-    func test_aSequenceWithAnOperatorTheProjectDeclares_isLeftAlone() throws {
+    // Only the standard operators' precedence is known, though the file may declare the operator with its own.
+    func test_aSequenceWithAnOperatorThatIsntSwiftsOwn_isLeftAlone() throws {
         XCTAssertEqual(try values(in: "func f() -> Int { a ?? b +++ c }"), [])
+        XCTAssertEqual(
+            try values(in: "infix operator +++: AdditionPrecedence\nfunc f() -> Int { a +++ b ?? c }"), []
+        )
+        XCTAssertEqual(try values(in: "func f() -> Int { a ?? (b +++ c) }"), ["a ?? (b +++ c)"])
         XCTAssertEqual(try values(in: "func f() -> Int { o ??? n }"), [])
     }
 
     func test_aCoalescingOperatorPassedByName_isLeftAlone() throws {
-        XCTAssertEqual(try values(in: "func f() -> Int? { items.reduce(nil, ??) }"), [])
+        XCTAssertEqual(try values(in: "func f() { use(??) }"), [])
     }
 
     // Any `??` in the file may be the overload, whose fallback needn't be what it gives: `Binding<Int>` from `0`.

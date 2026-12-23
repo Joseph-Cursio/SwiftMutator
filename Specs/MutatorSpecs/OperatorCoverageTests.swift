@@ -11,7 +11,6 @@ struct OperatorCoverageTests {
         .removeSideEffects,
         .swapTernary,
         .replaceReturnValue,
-        .replaceNilCoalescing,
     ]
 
     static let tagPrefix = "@operator:"

@@ -61,6 +61,14 @@ Confirmed by running on 2026-12-23, for FlipBooleanLiteral, and now pinned in Sp
 - `while unsafe true`, and the same with `try` or `await`, was flipped, and the mutant didn't compile where the code relies on the loop. Fixed for #457. **(run)**
 - Patterns are all left alone, but most would compile flipped: only a `switch` with no `default` needs the rule. The docs and the feature now say so. Checked with the compiler. **(run)**
 
+Confirmed by running on 2026-12-23, for ReplaceNilCoalescing, and now pinned in Specs/Features/operators/replace_nil_coalescing.feature:
+
+- The plan's behaviours all hold: each link of a chain gets a mutant; the term goes by the standard precedence; a marker stays and must still cover something; a fallback that takes its type from its place is left alone where the place gives none. Its coverage, judged at the `??`, is left to exclusions/coverage.feature. **(run)**
+- Any operator that isn't Swift's own keeps a `??` in its sequence from being replaced, even one the file declares with its precedence, and `return(a) ?? .low` becomes `return.low`. Docs/mutation_operators.md said neither (#385), and now does. **(run)**
+- Docs/mutation_operators.md said that a test which only ever gives the left side a value can't tell `a ?? b` from `b`. It can, when the value differs from the fallback. It also said that everything left alone wouldn't compile, where `let y = 0` and `([]).isEmpty` do. Both are now put right. Checked with the compiler. **(run)**
+- A `muter:` comment that left out only the line with the `??` left `return a ?? 0` with no mutant from any operator. Fixed with #460. **(run)**
+- A ternary or an array made only of implicit members, as `on ? .zero : .unit` or `[.zero]`, is put where nothing gives it a type, and doesn't compile. Not fixed: #465, `@wip` in the feature. **(run)**
+
 ## Where the docs and the code disagree
 
 **Operators**
@@ -83,7 +91,7 @@ Confirmed by running on 2026-12-23, for FlipBooleanLiteral, and now pinned in Sp
     - Where the mutant is reported (the statement's END) is undocumented (RemoveSideEffectsOperator.swift:138; RemoveSideEffectsOperatorTests.swift:26).
     - The explanation at MutationOperator.swift:88 omits non-call discards and whole closure statements (+Bodies.swift:47).
     - Documented but unpinned: :182 (closure-end and `repeat` cases that still fail to build), :176 (`forEach { reset($0) }`), :170 (`self.print`), :184 (a same-named non-lock is kept).
-13. **ReplaceNilCoalescing.** `return(a) ?? .low` → `return.low` is undocumented (Docs :493; ReplaceNilCoalescingOperatorTests.swift:216). Docs :481 says "an operator the project declares", but any non-standard operator blocks it, declared or not (NilCoalescing.swift:208; +WhatIsLeftOut.swift:230-233). (#385)
+13. **ReplaceNilCoalescing.** `return(a) ?? .low` → `return.low` is undocumented (Docs :493; ReplaceNilCoalescingOperatorTests.swift:216). Docs :481 says "an operator the project declares", but any non-standard operator blocks it, declared or not (NilCoalescing.swift:208; +WhatIsLeftOut.swift:230-233). **(#385; Docs/mutation_operators.md now says both.)**
 14. **ReplaceReturnValue.** Builder attributes inside `#if` or in a closure signature count, undocumented at :449 (+ResultBuilders.swift:14, 45; ReplaceReturnValueOperator.swift:134, 254-259). RemoveSideEffects (`…Builder` / `some`, Docs :182; CodeBlockItemListSyntax+OpaqueBodies.swift:124-127) and ReplaceReturnValue (any unlisted attribute, :449; ReplaceReturnValueOperator.swift:245-260) disagree about what may be a builder. README.md:355 omits subscripts (Docs :426; Tests :146-150). (#386)
 15. **Test-readability nit:** ChangeLogicalConnectorOperatorTests.swift:35-55 pairs `source:` labels with the wrong mutations. It passes only because of how `==` compares (SchemataMutationMapping.swift:248-254). **(#387; the labels are now right, and `==` compares which block holds each mutant.)**
 

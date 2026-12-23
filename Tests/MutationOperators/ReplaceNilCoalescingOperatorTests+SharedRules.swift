@@ -107,7 +107,7 @@ extension ReplaceNilCoalescingOperatorTests {
         XCTAssertEqual(visitor.schemataMappings.mutationSchemata.map(\.position.line), [5])
     }
 
-    // A fallback no test ran is the survivor this operator is for: coverage goes by the `??`, which ran with the term.
+    // A fallback no test ran still gets its mutant: coverage goes by the `??`, which ran with the term.
     // A later link of a chain sits in the fallback before it, and only matters when that ran.
     func test_aFallbackThatNeverRan_keepsItsMutant_butALaterLinkInIt_hasNone() throws {
         let visitor = try visitor(
