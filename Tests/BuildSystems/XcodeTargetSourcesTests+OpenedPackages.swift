@@ -210,6 +210,28 @@ extension XcodeTargetSourcesTests {
         }
     }
 
+    // The package that has the product can be one that only another package's manifest leads to.
+    func test_aProductSaidToBeOfAPackageThatDoesntHaveIt_isLookedForInWhatTheOpenedPackagesDependOn() throws {
+        try writePackages("nested/Core", "Unused")
+        try writePackage("nested/Middle", naming: ["../Core"])
+        try writeProject(objects: [
+            "MAIN": group(children: []),
+            "UNUSED": ["isa": "XCLocalSwiftPackageReference", "relativePath": "Unused"],
+            "PRODUCT": ["isa": "XCSwiftPackageProductDependency", "productName": "Core", "package": "UNUSED"],
+            "APP": target("App").merging(["packageProductDependencies": ["PRODUCT"]]) { _, new in new },
+        ])
+        try writeWorkspace(["group:App.xcodeproj", "group:nested/Middle"])
+        try writeWorkspaceScheme(targets: [("APP", "App.xcodeproj")])
+        XCTAssertEqual(try packagesListed(), ["Unused", "nested/Core"])
+
+        // One named by a path that is computed can't be looked in, so it can't be told.
+        try write(
+            #"let package = Package(name: "Middle", dependencies: [.package(path: "../\(name)")])"#,
+            to: "nested/Middle/Package.swift"
+        )
+        XCTAssertNotNil(try listingFailure(arguments: Self.workspaceTest))
+    }
+
     // A package that something built depends on counts, in place of another folder of its name.
     func test_anOpenedPackageThatOneThatCountsDependsOn_counts() throws {
         try writePackage("Core", naming: ["../elsewhere/base", "../linked/Kit"])

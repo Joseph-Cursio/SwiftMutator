@@ -57,7 +57,8 @@ extension XcodeTargetSources.Read {
     /// The packages whose products the targets `reach` names use. A product said to be of no package is looked for by
     /// its name in the manifests. When none declares it, every package counts, as it may be of one they depend on. One
     /// said to be of a package that doesn't have it, or of a remote one, whose manifest isn't here to read, is looked
-    /// for too: Xcode finds it by its name, and the package said can be left from before the product moved.
+    /// for too: Xcode finds it by its name, and the package said can be left from before the product moved. When that
+    /// is a local one, the packages that only another's manifest leads to are looked in as well.
     func packagesUsed(by reach: XcodeTestReach.Reach) -> Set<FilePath> {
         let used = XcodeTestReach.productsUsed(by: reach.targets, in: projects)
         var packages: Set<FilePath> = []
@@ -86,10 +87,26 @@ extension XcodeTargetSources.Read {
             }
             guard let declared = PackageDeclarations(ofPackageIn: folder), !declared.computesAProduct else { continue }
             for product in products where !declared.declares(product: product) {
-                packages.formUnion(declaring(product) + computing)
+                let found = declaring(product)
+                if found.isEmpty {
+                    guard let further = packagesReached(having: product) else { return everyPackage }
+                    packages.formUnion(further)
+                }
+                packages.formUnion(found + computing)
             }
         }
         return packages
+    }
+
+    /// The packages opened or referenced, or that those lead to, that declare `product`, or may, as one that computes a
+    /// product's name. Nil when none declares it and a manifest names a package by a path it computes, which may.
+    private func packagesReached(having product: String) -> Set<FilePath>? {
+        let (reached, areAllRead) = packagesReached(from: everyPackage)
+        let declarations = reached.map { (path: $0, declared: PackageDeclarations(ofPackageIn: $0)) }
+        let declaring = declarations.filter { $0.declared?.declares(product: product) ?? false }
+        guard areAllRead || !declaring.isEmpty else { return nil }
+        let computing = declarations.filter { $0.declared?.computesAProduct ?? true }
+        return Set((declaring + computing).map(\.path))
     }
 
     /// Adds to `listing` the packages opened or referenced that those it lists use, and gives whether there were any.
