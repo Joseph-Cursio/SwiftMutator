@@ -12,6 +12,74 @@ extension GeneratedEnvironmentCacheTests {
         ])
     }
 
+    /// swift-syntax reads some directives as neither a statement nor a member: one inside a call, in a clause the
+    /// compiler skips, and one that starts on the line of the `in` of a closure it misreads for its capture list's
+    /// `#if`. The copies have to lose those too, or the location is closed twice. One of
+    /// these functions opens and closes one in such a closure, and the last closes one in a `case` that holds no more.
+    func test_theGeneratedCodeBuildsAroundDirectivesThatAreNoStatements() throws {
+        _ = try compileMutatedCheck(alongside: [
+            "Misread.swift": Self.misreadDirectivesCode,
+        ])
+    }
+
+    private static let misreadDirectivesCode = """
+    func note(_ one: Int = 1) {}
+    func run<Value>(_ body: () -> Value) -> Value { body() }
+    #sourceLocation(file: "Misread.swift.gyb", line: 1)
+    func closedAfterASkippedOne(_ items: [Int]) -> Int {
+        let count = items.count > 1 ? 1 : items.count
+        #if compiler(>=99)
+        note(
+    #sourceLocation(file: "Other.swift.gyb", line: 1)
+            2)
+        #endif
+    #sourceLocation()
+        return count
+    }
+    #sourceLocation(file: "Misread.swift.gyb", line: 20)
+    func closedInAMisreadClosure(_ base: Int) -> Int {
+        note(base > 1 ? 1 : base)
+        return run { [base = base
+            #if true
+            .advanced(by: 1)
+            #endif
+        ] in run {
+    #sourceLocation()
+            return base
+        } }
+    }
+    func pairedInAMisreadClosure(_ base: Int) -> Int {
+        note(base > 1 ? 1 : base)
+        return run { [base = base
+            #if true
+            .advanced(by: 1)
+            #endif
+        ] in run {
+    #sourceLocation(file: "Misread (1).swift.gyb", line: 40)
+            let next = base + 1 // kept
+    #sourceLocation()
+            return next
+        } }
+    }
+    #sourceLocation(file: "Misread.swift.gyb", line: 60)
+    func closedInAMisreadCase(_ base: Int) -> Int {
+        note(base > 1 ? 1 : base)
+        return run { [base = base
+            #if true
+            .advanced(by: 1)
+            #endif
+        ] in run {
+            switch base {
+            case 1:
+    #sourceLocation()
+            default:
+                note(base)
+            }
+            return base
+        } }
+    }
+    """
+
     private static let sourceLocationDirectivesCode = """
     #sourceLocation(file: "Located.swift.gyb", line: 1)
     func closed(_ items: [Int]) -> Int {

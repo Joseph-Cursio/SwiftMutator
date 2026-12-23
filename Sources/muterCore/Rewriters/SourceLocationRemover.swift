@@ -2,7 +2,34 @@ import SwiftSyntax
 
 /// Drops the `#sourceLocation` directives of a mutant's copy of a statement list, at any depth: from its
 /// statement lists, a `case` body's among them, and from the member lists of the types it declares.
+///
+/// swift-syntax doesn't read every directive as a statement or a member. One can be inside a call, in an `#if compiler`
+/// clause the compiler skips, or in code swift-syntax misreads and keeps as unexpected tokens. Such a directive's
+/// tokens are left without text, which takes it out of the code wherever it is.
 final class SourceLocationRemover: SyntaxRewriter {
+    /// Whether the tokens being visited are those of a directive that is no statement or member, up to its `)`.
+    private var isInADirective = false
+
+    override func visit(_ token: TokenSyntax) -> TokenSyntax {
+        var text = ""
+        if token.tokenKind == .poundSourceLocation,
+           token.nextToken(viewMode: .sourceAccurate)?.tokenKind == .leftParen {
+            isInADirective = true
+            // Only a `case` label's `:` can come before a directive, and the `case` may hold nothing else.
+            if token.previousToken(viewMode: .sourceAccurate)?.tokenKind == .colon {
+                text = "do {}"
+            }
+        }
+        guard isInADirective else {
+            return token
+        }
+        if token.tokenKind == .rightParen {
+            isInADirective = false
+        }
+        // With its trivia, which a missing token wouldn't have, as a line break in it can end the statement before.
+        return token.with(\.tokenKind, .identifier(text))
+    }
+
     override func visit(_ node: CodeBlockItemListSyntax) -> CodeBlockItemListSyntax {
         super.visit(Self.dropping(from: node) { $0.item.is(PoundSourceLocationSyntax.self) })
     }
