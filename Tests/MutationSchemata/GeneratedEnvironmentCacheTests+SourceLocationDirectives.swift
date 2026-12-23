@@ -4,8 +4,8 @@ extension GeneratedEnvironmentCacheTests {
     /// closed the location, every later branch closed it again and failed to compile. Each function here but the
     /// last closes one: in its own list, after a statement on the same line, in a closure, a `case`, a type, a list
     /// with a switch of its own, a multi-line string, a call the list's first mutant removes, a `case` whose line
-    /// ends in a comment, a result builder, and before a block comment that code follows on the next line. The last
-    /// opens one and closes it in an `#if` clause of a type's members, which swift-syntax parses as unexpected text.
+    /// ends in a comment, a result builder, before a block comment that code follows on the next line, and in an
+    /// `#if` clause of a type's members. The last opens the one it closes in such a clause.
     func test_theGeneratedCodeBuildsAroundSourceLocationDirectives() throws {
         _ = try compileMutatedCheck(alongside: [
             "Located.swift": Self.sourceLocationDirectivesCode,
@@ -115,6 +115,17 @@ extension GeneratedEnvironmentCacheTests {
     #sourceLocation() /* a note that runs
     onto the next line */ let other = count < 3
         return other ? count : 0
+    }
+    #sourceLocation(file: "Located.swift.gyb", line: 105)
+    func closedInATypesIf(_ items: [Int]) -> Int {
+        let count = items.count > 1 ? 1 : items.count
+        struct Box {
+            let value = 1
+            #if true
+    #sourceLocation()
+            #endif
+        }
+        return count + Box().value
     }
     func pairedInATypesIf(_ items: [Int]) -> Int {
         let count = items.count > 1 ? 1 : items.count
