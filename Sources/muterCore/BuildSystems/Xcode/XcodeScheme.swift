@@ -26,7 +26,7 @@ private final class SchemeReader: NSObject, XMLParserDelegate {
     var autocreatesATestPlan = false
     var hasATestable = false
     /// The names of the elements the parser is in, outermost first, and whether each counts: a build action entry
-    /// counts when it builds for testing.
+    /// counts when it builds for testing, as xcodebuild takes one that doesn't say.
     private var path: [(name: String, counts: Bool)] = []
 
     func parser(
@@ -38,7 +38,7 @@ private final class SchemeReader: NSObject, XMLParserDelegate {
     ) {
         switch elementName {
         case "BuildActionEntry":
-            path.append((elementName, attributes["buildForTesting"] == "YES"))
+            path.append((elementName, (attributes["buildForTesting"] ?? "YES").uppercased() == "YES"))
 
         case "TestAction":
             autocreatesATestPlan = attributes["shouldAutocreateTestPlan"] == "YES"

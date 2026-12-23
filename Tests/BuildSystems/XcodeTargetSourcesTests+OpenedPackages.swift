@@ -100,6 +100,27 @@ extension XcodeTargetSourcesTests {
         XCTAssertEqual(try packagesListed(), ["Core"])
     }
 
+    // A build entry that doesn't say whether it builds for testing, as one a script writes, does.
+    func test_aPackageABuildEntryNames_countsUnlessTheEntrySaysItDoesntBuildForTesting() throws {
+        try writePackages("Core")
+        try writeWorkspace(["group:Core"])
+        for (attribute, packages) in [
+            ("", ["Core"]), (#"buildForTesting = "YES""#, ["Core"]), (#"buildForTesting = "yes""#, ["Core"]),
+            (#"buildForTesting = "NO""#, []),
+        ] {
+            try write(
+                """
+                <Scheme><BuildAction><BuildActionEntries><BuildActionEntry \(attribute)><BuildableReference \
+                BlueprintIdentifier = "Core" ReferencedContainer = "container:Core"/></BuildActionEntry>\
+                </BuildActionEntries></BuildAction></Scheme>
+                """,
+                to: "App.xcworkspace/xcshareddata/xcschemes/App.xcscheme"
+            )
+
+            XCTAssertEqual(try packagesListed(), packages, attribute)
+        }
+    }
+
     // The schemes of a package that a workspace opens are in its own folder, and name it by an empty path.
     func test_aSchemeAnOpenedPackageHolds_isRead() throws {
         try writePackages("Core", "Unused")
