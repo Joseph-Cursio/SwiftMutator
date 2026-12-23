@@ -90,6 +90,31 @@ extension DiscoverMutationPointsTests {
         XCTAssertEqual(numbers.map(\.mutationOperatorId), [.replaceReturnValue])
     }
 
+    // A comment on a line that starts with the `??` leaves out ReplaceNilCoalescing's mutant, though the term starts on
+    // the line before, so nothing would stand for the value's own.
+    func test_aCoalescingWhoseOperatorACommentLeavesOut_keepsTheOthersMutants() async throws {
+        let comments = [
+            (before: "// muter:disable-next-line", after: ""),
+            (before: "// muter:disable", after: "// muter:enable"),
+        ]
+        for (before, after) in comments {
+            for fallback in ["0", "(unsafe 0)", "7"] {
+                let code = "func f() -> Int {\n    return n()\n        \(before)\n        "
+                    + "?? \(fallback)\n    \(after)\n}\n"
+                let schemata = try await schemata(discoveredIn: code, by: .allOperators)
+                XCTAssertEqual(schemata.map(\.mutationOperatorId), [.replaceReturnValue], code)
+                XCTAssertEqual(schemata.map(\.snapshot.after), ["0"], code)
+            }
+            for fallback in ["false", "(unsafe false)"] {
+                let code = "func f() -> Bool {\n    return (\n        b()\n            \(before)\n            "
+                    + "?? \(fallback)\n        \(after)\n    )\n}\n"
+                let schemata = try await schemata(discoveredIn: code, by: .allOperators)
+                XCTAssertEqual(schemata.map(\.mutationOperatorId), [.replaceBooleanValue, .replaceBooleanValue], code)
+                XCTAssertEqual(schemata.map(\.snapshot.after), ["true", "false"], code)
+            }
+        }
+    }
+
     // Without ReplaceNilCoalescing, as under `skipOperators`, the others keep their mutants.
     func test_aCoalescingWhoseFallbackIsTheValuesReplacement_keepsTheOthersMutantsWithoutReplaceNilCoalescing()
         async throws {

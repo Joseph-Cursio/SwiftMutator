@@ -12,6 +12,8 @@ struct NilCoalescing {
     let coalescing: InfixOperatorExprSyntax
     /// The term's first token in the file's tree, where its mutant is placed.
     let first: TokenSyntax
+    /// The `??` in the file's tree, which its mutant counts as changing.
+    let operatorNode: BinaryOperatorExprSyntax
 
     /// The characters an operator is made of, which two operators that touch would join into one.
     private static let operatorCharacters: Set<Character> = Set("/=-+!*%<>&|^~?")
@@ -47,6 +49,7 @@ struct NilCoalescing {
         self.folded = foldedSequence
         self.coalescing = term
         self.first = firstToken
+        self.operatorNode = node
 
         let removed = firstToken.positionAfterSkippingLeadingTrivia..<node.operator.endPositionBeforeTrailingTrivia
         guard !parentSequence.dropsAClosuresArgument(removing: removed),

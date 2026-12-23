@@ -101,7 +101,7 @@ enum ReplaceBooleanValueOperator {
             guard !declaresACoalescingOperator else { return nil }
             let fallback = coalescing.fallback.withoutParenthesesOrMarkers
             guard let literal = fallback.as(BooleanLiteralExprSyntax.self)?.literal.tokenKind,
-                  !isLeftOutByADirective(startLocation(for: coalescing.first, afterLeadingTrivia: true), in: value.root)
+                  !isLeftOutByADirective(coalescing, in: value.root)
             else { return nil }
             return literal == .keyword(.true) ? .true : .false
         }
