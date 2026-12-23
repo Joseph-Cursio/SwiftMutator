@@ -24,6 +24,9 @@ enum MutatorSteps {
         try registry.define("the Swift file:") { world, context in
             world.write(try context.docString().content)
         }
+        try registry.define("excludeCalls lists {string}") { world, context in
+            try world.excludeCalls(context.arguments[0].text)
+        }
         try registry.define("{word} looks for mutants") { world, context in
             try world.findMutants(by: context.arguments[0].text)
         }
