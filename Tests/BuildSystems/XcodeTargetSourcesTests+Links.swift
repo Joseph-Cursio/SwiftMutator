@@ -250,6 +250,32 @@ extension XcodeTargetSourcesTests {
         XCTAssertEqual(try listing().packagePaths.count, 2)
     }
 
+    // On the way through Core, the search stops at the Core that Kit names by another link, as it came through it. On
+    // the way through Middle it goes on there, to the Base beside that link, whichever way comes first.
+    func test_aPackageACircleStoppedTheSearchAt_isFollowedOnAWayWithoutIt() throws {
+        try writePackage("shared/Core", naming: ["../Base", "../../Kit"])
+        try link("one/Core", to: "../shared/Core")
+        try link("two/Core", to: "../shared/Core")
+        try writePackage("one/Base")
+        try writePackage("two/Base")
+        try writePackage("Kit", naming: ["../two/Core"])
+
+        // The packages a project references are followed in the order of their paths.
+        for middle in ["first/Middle", "way/Middle"] {
+            try writePackage(middle, naming: ["../../Kit"])
+            try writeProject(objects: [
+                "MAIN": group(children: []),
+                "CORE": ["isa": "XCLocalSwiftPackageReference", "relativePath": "one/Core"],
+                "MIDDLE": ["isa": "XCLocalSwiftPackageReference", "relativePath": middle],
+            ])
+
+            let listing = try listing()
+
+            XCTAssertTrue(listing.contains(root + "/one/Base/Sources/Base/Base.swift"), middle)
+            XCTAssertTrue(listing.contains(root + "/two/Base/Sources/Base/Base.swift"), middle)
+        }
+    }
+
     // Xcode takes a local package for a remote one of the same name by the name of the link it is reached by, not the
     // name of the folder the link points to.
     func test_aLinkedPackageStandingInForARemoteOne_goesByTheLinksName() throws {

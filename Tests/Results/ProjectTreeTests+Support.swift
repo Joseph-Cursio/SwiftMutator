@@ -13,7 +13,7 @@ extension ProjectTreeTests {
         excluding excluded: [String] = [],
         pruning prunedFolders: Set<String> = [],
         list: ProjectFileListing = { await GitFileListing.list(in: $0) },
-        packagesInUse: LocalPackagesInUse = { _ in nil }
+        packagesInUse: @escaping LocalPackagesInUse = { _ in nil }
     ) async -> ProjectTree {
         await ProjectTree.fingerprint(
             listingIn: projectURL,

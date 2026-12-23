@@ -204,6 +204,47 @@ extension ProjectTreeTests {
         XCTAssertEqual(found, ["../Core", "../One/Base"])
     }
 
+    // On the way through Core, the search stops at the Core that Kit names by another link, as it came through it. On
+    // the way through Middle it didn't, so it goes on there, to the Base beside that link, whichever way comes first.
+    func test_aPackageACircleStoppedTheSearchAt_isFollowedOnAWayWithoutIt() async throws {
+        let root = project
+        project = "\(root)/App"
+        try write([
+            "Middle/Package.swift": #".package(path: "../Kit")"#,
+            "Kit/Package.swift": #".package(path: "../two/Core")"#,
+            "shared/Core/Package.swift": #".package(path: "../Base"), .package(path: "../../Kit")"#,
+            "one/Base/Package.swift": "one",
+            "two/Base/Package.swift": "two",
+        ], in: root)
+        try link("\(root)/one/Core", to: "../shared/Core")
+        try link("\(root)/two/Core", to: "../shared/Core")
+
+        for names in [["../one/Core", "../Middle"], ["../Middle", "../one/Core"]] {
+            try write(["Package.swift": names.map { ".package(path: \"\($0)\")" }.joined(separator: ", ")])
+
+            let found = await localPackages()
+
+            XCTAssertEqual(found, ["../Kit", "../Middle", "../one/Base", "../one/Core", "../two/Base"], "\(names)")
+        }
+    }
+
+    // Packages that all name each other have more ways through them than could be followed: the search gives up on
+    // following each way, not on the packages.
+    func test_manyPackagesThatAllNameEachOther_areAllListed() async throws {
+        let root = project
+        project = "\(root)/App"
+        let names = (1...14).map { "Package\($0)" }
+        try write(["Package.swift": #".package(path: "../Package1")"#])
+        for name in names {
+            let others = names.filter { $0 != name }.map { ".package(path: \"../\($0)\")" }
+            try write(["\(name)/Package.swift": others.joined(separator: ", ")], in: root)
+        }
+
+        let found = await localPackages()
+
+        XCTAssertEqual(found, names.map { "../\($0)" }.sorted())
+    }
+
     /// The local packages found outside the project, by their paths from it.
     private func localPackages() async -> [String] {
         await ProjectTree.fingerprinting(

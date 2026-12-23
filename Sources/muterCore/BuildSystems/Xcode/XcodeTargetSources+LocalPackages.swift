@@ -1,11 +1,10 @@
 import Foundation
 
 extension XcodeTargetSources {
-    /// Adds to `listing` the local packages its packages depend on, at any depth
-    /// (`addLocalPackages(namedBy:roots:to:fileManager:root:)`). A package at one of `roots`, the paths the workspace
-    /// opens packages by, or a project as a folder, is a root package: Xcode builds it there in place of any other
-    /// path to the same folder, so the folder is followed from those paths alone. Nil when they're added, or why one
-    /// can't be followed.
+    /// Adds to `listing` the local packages its packages depend on, at any depth (`DependencySearch`). A package at one
+    /// of `roots`, the paths the workspace opens packages by, or a project as a folder, is a root package: Xcode builds
+    /// it there in place of any other path to the same folder, so the folder is followed from those paths alone. Nil
+    /// when they're added, or why one can't be followed.
     static func addLocalPackagesTheyDependOn(
         to listing: inout Listing,
         roots: Set<FilePath>,
@@ -14,57 +13,87 @@ extension XcodeTargetSources {
     ) -> Failure? {
         let rootFolders = Set(roots.map(\.canonicalPath))
         let named = listing.packagePaths.filter { roots.contains($0) || !rootFolders.contains($0.canonicalPath) }
-        return addLocalPackages(
-            namedBy: named.sorted(),
-            roots: roots,
-            to: &listing,
-            fileManager: fileManager,
-            root: root
-        )
-    }
-
-    /// Adds to `listing` the local packages that the manifests of the packages at `packages`, by the paths they were
-    /// reached by, name with `.package(path:)`, at any depth: Xcode builds them too, though no project names them. Each
-    /// manifest is read by the path its package was named by, as SwiftPM looks for what it names from there, through
-    /// a link too. Nil when they're added, or why one can't be followed.
-    private static func addLocalPackages(
-        namedBy packages: [FilePath],
-        roots: Set<FilePath>,
-        to listing: inout Listing,
-        fileManager: FileSystemManager,
-        root: FilePath
-    ) -> Failure? {
-        let rootFolders = Set(roots.map(\.canonicalPath))
-        var read = Set(packages)
-        var toRead = packages.filter { fileManager.fileExists(atPath: $0 + "/Package.swift") }
-            .map { (path: $0, within: Set([identity(of: $0)])) }
-        while let package = toRead.popLast() {
-            let url = URL(fileURLWithPath: package.path)
-            if let manifest = LocalPackageDependencies.manifestWithAComputedPackagePath(in: url) {
-                let named = relative(manifest.path, to: root.canonicalPath)
-                return Failure(reason: "\(named) depends on a local package by a path it can't read")
+        var search = DependencySearch(roots: roots, rootFolders: rootFolders, fileManager: fileManager, root: root)
+        do {
+            for path in named.sorted() where fileManager.fileExists(atPath: path + "/Package.swift") {
+                try search.follow(path, within: [])
             }
-            for folder in LocalPackageDependencies.localPackageFolders(namedBy: url) {
-                let identity = identity(of: folder.path)
-                let isAnotherPathToARoot = !roots.contains(folder.path)
-                    && rootFolders.contains(folder.path.canonicalPath)
-                guard !package.within.contains(identity), !isAnotherPathToARoot, read.insert(folder.path).inserted,
-                      fileManager.fileExists(atPath: folder.path + "/Package.swift")
-                else {
-                    continue
-                }
-                listing.addPackage(at: folder.path)
-                toRead.append((folder.path, package.within.union([identity])))
-            }
+        } catch {
+            return error
+        }
+        for path in search.found {
+            listing.addPackage(at: path)
         }
         return nil
     }
 
-    /// The package at `path`: its folder, and the name it is reached by, which is how SwiftPM tells local packages
-    /// apart. One it came through isn't followed again: through a link back to a folder above, each time round a
-    /// circle is a new path, which SwiftPM refuses but a manifest can name in a branch that isn't taken.
-    private static func identity(of path: FilePath) -> String {
-        "\(path.canonicalPath)/\(path.lastPathComponent.lowercased())"
+    /// A package a manifest names, by the path it names it by, and how SwiftPM tells it apart.
+    private struct NamedPackage {
+        let path: FilePath
+        let identity: String
+    }
+
+    /// Finds the local packages that manifests name with `.package(path:)`, at any depth: Xcode builds them too, though
+    /// no project names them. Each manifest is read by the path its package was named by, as SwiftPM looks for what it
+    /// names from there, through a link too.
+    private struct DependencySearch {
+        let roots: Set<FilePath>
+        let rootFolders: Set<FilePath>
+        let fileManager: FileSystemManager
+        let root: FilePath
+        private(set) var found: Set<FilePath> = []
+        private var followed = FollowedPackages()
+        /// The packages each one read names, by its path: one followed again needn't be read again.
+        private var named: [FilePath: [NamedPackage]] = [:]
+
+        init(roots: Set<FilePath>, rootFolders: Set<FilePath>, fileManager: FileSystemManager, root: FilePath) {
+            self.roots = roots
+            self.rootFolders = rootFolders
+            self.fileManager = fileManager
+            self.root = root
+        }
+
+        /// Follows the package at `path`, reached through the packages `within`, unless it was from there, and gives
+        /// those it stopped at (`FollowedPackages`). Fails when it can't follow one.
+        @discardableResult
+        mutating func follow(_ path: FilePath, within: Set<String>) throws(Failure) -> Set<String> {
+            if let stops = followed.stops(below: path, within: within) {
+                return stops
+            }
+            let identity = FollowedPackages.identity(of: path)
+            let way = within.union([identity])
+            var stopped: Set<String> = []
+            for package in try packages(namedAt: path) {
+                guard !way.contains(package.identity) else {
+                    stopped.insert(package.identity)
+                    continue
+                }
+                found.insert(package.path)
+                try stopped.formUnion(follow(package.path, within: way))
+            }
+            stopped.remove(identity)
+            followed.follow(path, stoppingAt: stopped)
+            return stopped
+        }
+
+        /// The local packages that the manifests of the one at `path` name, but another path to one at `roots`.
+        private mutating func packages(namedAt path: FilePath) throws(Failure) -> [NamedPackage] {
+            if let read = named[path] {
+                return read
+            }
+            let url = URL(fileURLWithPath: path)
+            if let manifest = LocalPackageDependencies.manifestWithAComputedPackagePath(in: url) {
+                let manifestPath = relative(manifest.path, to: root.canonicalPath)
+                throw Failure(reason: "\(manifestPath) depends on a local package by a path it can't read")
+            }
+            let packages = LocalPackageDependencies.localPackageFolders(namedBy: url)
+                .map(\.path)
+                .filter { roots.contains($0) || !rootFolders.contains($0.canonicalPath) }
+                .filter { fileManager.fileExists(atPath: $0 + "/Package.swift") }
+                .map { NamedPackage(path: $0, identity: FollowedPackages.identity(of: $0)) }
+            named[path] = packages
+            return packages
+        }
     }
 
     /// `path` with its `..` taken off, then the links in its folder resolved, but not one it ends in. Xcode takes two

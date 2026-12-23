@@ -37,58 +37,97 @@ enum LocalPackageDependencies {
         _ projectRoot: URL,
         manifests paths: some Sequence<String>,
         readIn builtRoot: URL,
-        inUse: LocalPackagesInUse
+        inUse: @escaping LocalPackagesInUse
     ) async -> [Dependency] {
-        let root = builtRoot.standardizedFileURL.pathComponents
-        let bounds = ProjectBounds(roots: [projectRoot, builtRoot])
-        var manifests = paths.filter(isManifest).map { Manifest(url: builtRoot.appendingPathComponent($0), within: []) }
-        var found: [String: URL] = [:]
-        var followed: Set<FilePath> = []
-        // What `inUse` said of each folder asked about: a package with several manifests is asked about once.
-        var answers: [URL: Set<FilePath>?] = [:]
-        while let manifest = manifests.popLast() {
-            let named = packageFolders(namedIn: manifest.url)
-                .compactMap { bounds.package(at: $0.url) }
-                .filter { package in
-                    !followed.contains(package.url.path) && !manifest.within.contains(package.identity)
-                        && !packageManifests(in: package.url).isEmpty
-                }
-            guard !named.isEmpty else { continue }
-            var used: Set<FilePath>?
-            // An Xcode project has no branches: it uses every package it references.
-            if manifest.url.lastPathComponent != "project.pbxproj" {
-                let package = manifest.url.deletingLastPathComponent().standardizedFileURL
-                if let answer = answers[package] {
-                    used = answer
-                } else {
-                    let canBeTold = !isReachedThroughALink(package, from: builtRoot) && !looksBeyondItsText(package)
-                    used = canBeTold ? await inUse(package) : nil
-                    answers[package] = .some(used)
-                }
-            }
-            for package in named where used?.contains(package.url.path.canonicalPath) ?? true {
-                if let place = package.listedAs {
-                    // The same one whatever order they are read in.
-                    let target = package.target.path
-                    found[target] = found[target].map { $0.path < place.path ? $0 : place } ?? place
-                }
-                followed.insert(package.url.path)
-                let within = manifest.within.union([package.identity])
-                manifests += packageManifests(in: package.url).map { Manifest(url: $0, within: within) }
-            }
+        var search = Search(projectRoot: projectRoot, builtRoot: builtRoot, inUse: inUse)
+        for path in paths.filter(isManifest).sorted() {
+            _ = await search.follow([builtRoot.appendingPathComponent(path)], within: [])
         }
-        return found.values
+        let root = builtRoot.standardizedFileURL.pathComponents
+        return search.found.values
             .sorted { $0.path < $1.path }
             .map { Dependency(url: $0, relativePath: relativePath(of: $0.pathComponents, from: root)) }
     }
 
-    /// A manifest to read, and the `identity` of each package that led to it, its own among them. One of these that it
-    /// names isn't followed again: SwiftPM refuses such a circle, and through links each time round is a new path. It
-    /// can be named in a branch that isn't taken, though, and the search doesn't come back to what was followed, so a
-    /// package that only another way to it builds is missed.
-    private struct Manifest {
-        let url: URL
-        let within: Set<String>
+    /// The search of `outside`, from one manifest to the packages it names, and on to theirs.
+    private struct Search {
+        let builtRoot: URL
+        let inUse: LocalPackagesInUse
+        let bounds: ProjectBounds
+        /// Each package to list, by its folder with links resolved.
+        private(set) var found: [String: URL] = [:]
+        private var followed = FollowedPackages()
+        /// What `inUse` said of each folder asked about: a package with several manifests is asked about once.
+        private var answers: [URL: Set<FilePath>?] = [:]
+        /// The packages each manifest read names: one followed again needn't be read again.
+        private var named: [URL: [NamedPackage]] = [:]
+
+        init(projectRoot: URL, builtRoot: URL, inUse: @escaping LocalPackagesInUse) {
+            self.builtRoot = builtRoot
+            self.inUse = inUse
+            bounds = ProjectBounds(roots: [projectRoot, builtRoot])
+        }
+
+        /// Follows the packages that `manifests`, a package's, name and use, but those that led to it, `within`, its
+        /// own among them, which it stops at and gives back (`FollowedPackages`). SwiftPM refuses such a circle, but
+        /// it can be named in a branch that isn't taken.
+        mutating func follow(_ manifests: [URL], within: Set<String>) async -> Set<String> {
+            var stopped: Set<String> = []
+            for manifest in manifests {
+                let packages = packages(namedIn: manifest)
+                stopped.formUnion(packages.map(\.identity).filter(within.contains))
+                var toFollow: [NamedPackage] = []
+                for package in packages where !within.contains(package.identity) {
+                    if let stops = followed.stops(below: package.url.path, within: within) {
+                        stopped.formUnion(stops)
+                    } else {
+                        toFollow.append(package)
+                    }
+                }
+                guard !toFollow.isEmpty else { continue }
+                let used = await packagesUsed(by: manifest)
+                for package in toFollow where used?.contains(package.url.path.canonicalPath) ?? true {
+                    list(package)
+                    let stops = await follow(package.manifests, within: within.union([package.identity]))
+                        .subtracting([package.identity])
+                    followed.follow(package.url.path, stoppingAt: stops)
+                    stopped.formUnion(stops)
+                }
+            }
+            return stopped
+        }
+
+        private mutating func packages(namedIn manifest: URL) -> [NamedPackage] {
+            if let read = named[manifest] {
+                return read
+            }
+            let packages = packageFolders(namedIn: manifest)
+                .compactMap { bounds.package(at: $0.url) }
+                .filter { !$0.manifests.isEmpty }
+            named[manifest] = packages
+            return packages
+        }
+
+        private mutating func list(_ package: NamedPackage) {
+            guard let place = package.listedAs else { return }
+            // The same one whatever order they are read in.
+            let target = package.target.path
+            found[target] = found[target].map { $0.path < place.path ? $0 : place } ?? place
+        }
+
+        /// What `inUse` says of the package whose manifest is at `manifest`; nil when every package it names counts, as
+        /// for an Xcode project, which has no branches.
+        private mutating func packagesUsed(by manifest: URL) async -> Set<FilePath>? {
+            guard manifest.lastPathComponent != "project.pbxproj" else { return nil }
+            let package = manifest.deletingLastPathComponent().standardizedFileURL
+            if let answer = answers[package] {
+                return answer
+            }
+            let canBeTold = !isReachedThroughALink(package, from: builtRoot) && !looksBeyondItsText(package)
+            let used = canBeTold ? await inUse(package) : nil
+            answers[package] = .some(used)
+            return used
+        }
     }
 
     private struct NamedPackage {
@@ -99,9 +138,16 @@ enum LocalPackageDependencies {
         /// The folder to list it by; nil when the project's own listing has it.
         let listedAs: URL?
 
-        /// Its folder, and the name it is reached by, which is how SwiftPM tells local packages apart, in any case.
-        var identity: String {
-            "\(target.path)/\(url.lastPathComponent.lowercased())"
+        /// How SwiftPM tells it apart.
+        let identity: String
+        let manifests: [URL]
+
+        init(url: URL, target: URL, listedAs: URL?) {
+            self.url = url
+            self.target = target
+            self.listedAs = listedAs
+            identity = FollowedPackages.identity(of: url.path)
+            manifests = packageManifests(in: url)
         }
     }
 
