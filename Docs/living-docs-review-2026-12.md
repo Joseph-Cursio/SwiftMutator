@@ -88,6 +88,10 @@ Confirmed by running on 2026-12-23, for RemoveSideEffects, and now pinned in Spe
 - What the last-line rules are for was checked with the compiler: a `guard` body that falls through, a constant or a stored property left unset, an empty case, `break` in a result builder, and an `if` in a scene, widget bundle, app shortcuts or regex builder all fail to build. `do {}` in a SwiftUI builder builds. **(run)**
 - A report's `before` keeps the `;` that ends a removed line. **(run)**
 
+Confirmed by running on 2026-12-23, for `muter:` comments, and now pinned in Specs/Features/exclusions/muter_directives.feature:
+
+- The plan's behaviours all hold, and Docs/what-gets-mutated.md describes them rightly, but for one word: a `muter:disable` at the end of a `switch` case covered only the case's last statement, not the case. That is corrected there. That code left out this way isn't counted as dropped needs a step for dropped mutants, and is left to exclusions/compiler_directives.feature; what a removed line's report says is in operators/remove_side_effects.feature. **(run)**
+
 ## Where the docs and the code disagree
 
 **Operators**
