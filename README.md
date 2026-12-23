@@ -365,6 +365,8 @@ So far:
   make because they would give the same value or not compile.
 - [ChangeLogicalConnector](Specs/Features/operators/change_logical_connector.feature): where it swaps
   `&&` and `||`, how a swap can change which operands go together, and where a report places it.
+- [FlipBooleanLiteral](Specs/Features/operators/flip_boolean_literal.feature): where it turns `true`
+  into `false` and back, and why it leaves a whole condition and a pattern alone.
 
 The other operators, the ways code is left out, and how a run counts its results are to come.
 [Specs/README.md](Specs/README.md) says how to read a feature and run the specs, and

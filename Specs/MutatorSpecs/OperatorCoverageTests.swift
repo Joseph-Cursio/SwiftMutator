@@ -10,7 +10,6 @@ struct OperatorCoverageTests {
     static let operatorsWithoutAFeature: Set<MutationOperator.Id> = [
         .removeSideEffects,
         .swapTernary,
-        .flipBooleanLiteral,
         .replaceReturnValue,
         .replaceNilCoalescing,
     ]

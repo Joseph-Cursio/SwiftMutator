@@ -22,6 +22,7 @@ Specs/
     operators/       one feature per mutation operator, so far:
       change_arithmetic_operator.feature       swaps + and -, and * and /, and turns % into *
       change_logical_connector.feature         swaps && and ||
+      flip_boolean_literal.feature             turns true into false, and false into true
       negate_conditional.feature               sends the code down the other branch
       relational_boundary.feature              moves an ordering comparison's boundary by one value
       relational_operator_replacement.feature  asks for a test on each side of a comparison

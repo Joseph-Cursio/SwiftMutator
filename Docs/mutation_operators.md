@@ -362,11 +362,13 @@ The purpose of this operator is to highlight whether your tests check the values
 Some literals are left alone:
 
 * **A literal that is a whole condition, or a whole clause of one,** as in `while true`, `if true`, `repeat { ... } while true`, `guard true else { return }`, `_ = if true { 1 } else { 2 }` or `if a, true`, with or without parentheses. To the compiler `while true` never ends and `if true` is always taken, so the code after them can go without a `return` or a value it needs. Flipped, it no longer compiles. Nor does such a literal test anything: `if a, true` runs as `if a` does.
-* **A literal in a pattern,** as in `case true:`, `case (true, _):`, `case .on(false):`, `if case true = value` or `for case true in values`. Flipping one in a `switch` usually leaves it not exhaustive. What a `case` runs, its `where` clause and a closure in its pattern are mutated.
+* **A literal in a pattern,** as in `case true:`, `case (true, _):`, `case .on(false):`, `if case true = value` or `for case true in values`. Flipping one in a `switch` with no `default` usually leaves it not exhaustive. The others are left alone too, though most would compile. What a `case` runs, its `where` clause, what a pattern is matched against, as in `if case true = check(false)`, and a closure in a pattern are mutated.
 
 A few flipped literals don't compile, and are [left out as build errors](what-gets-mutated.md#mutants-that-dont-compile), at the cost of a rebuild and sometimes of the function's other mutants: one the compiler sees through to treat a loop as endless or a branch as always taken, as in `while !false`, `if !false` or `let running = true; while running {}`.
 
 `x == true` gets a mutant here, `x == false`, and two from `RelationalOperatorReplacement`, `true` and `false`; no two of them give the same results.
+
+A report places the mutant at the literal, on its own line, and leaves a comment beside it out of the change.
 
 ### Mutating a literal
 ```swift
