@@ -243,7 +243,8 @@ class MuterVisitor: SyntaxAnyVisitor {
 
         let lines = lines(of: span ?? changed ?? syntax)
         guard let place = syntax.mutationSwitchPlace else {
-            drop(reason: .noPlaceForASwitch, at: position, snapshot: snapshot, lines: lines)
+            let reason: DroppedMutant.Reason = syntax.isInAMisreadClosure ? .inAMisreadClosure : .noPlaceForASwitch
+            drop(reason: reason, at: position, snapshot: snapshot, lines: lines)
             return
         }
 
