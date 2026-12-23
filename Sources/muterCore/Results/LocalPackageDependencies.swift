@@ -274,6 +274,11 @@ enum LocalPackageDependencies {
     /// The folders the manifest at `manifest` names, standardized, and whether it names each by an absolute path: a
     /// package manifest's other paths are relative to its folder, and an Xcode project's to the folder that holds it.
     private static func packageFolders(namedIn manifest: URL) -> [(url: URL, isAbsolute: Bool)] {
+        packagePaths(namedIn: manifest).map { (folder(at: $0.path), $0.isAbsolute) }
+    }
+
+    /// The paths of the folders `packageFolders` gives, with their `..` taken off by name.
+    private static func packagePaths(namedIn manifest: URL) -> [(path: FilePath, isAbsolute: Bool)] {
         guard let text = try? String(contentsOf: manifest, encoding: .utf8) else { return [] }
         let isXcodeProject = manifest.lastPathComponent == "project.pbxproj"
         let base = isXcodeProject
@@ -285,7 +290,8 @@ enum LocalPackageDependencies {
         return paths.map { path in
             let expanded = path.expandingTildeInPath
             let isAbsolute = expanded.hasPrefix("/")
-            return (folder(at: isAbsolute ? expanded : base.path + "/" + expanded), isAbsolute)
+            let named = isAbsolute ? expanded : base.path + "/" + expanded
+            return (XcodeBuildConditions.lexicallyNormalized(named), isAbsolute)
         }
     }
 
@@ -299,6 +305,12 @@ enum LocalPackageDependencies {
     /// standardized.
     static func localPackageFolders(namedBy folder: URL) -> [URL] {
         packageManifests(in: folder).flatMap(packageFolders(namedIn:)).map(\.url)
+    }
+
+    /// The paths of the local packages the package manifests at the top of the folder at `path` name with
+    /// `.package(path:)`, in the manifests' order, with their `..` taken off by name.
+    static func localPackagePaths(namedBy path: FilePath) -> [FilePath] {
+        packageManifests(in: URL(fileURLWithPath: path)).flatMap(packagePaths(namedIn:)).map(\.path)
     }
 
     /// A package manifest at the top of `folder` that depends on a local package by a path that isn't a literal one,
