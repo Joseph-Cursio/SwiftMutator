@@ -98,6 +98,56 @@ extension GeneratedCodeShapesTests {
         try assertLongerTernariesRun(compiled)
     }
 
+    /// An operator the project declares can bind more loosely than `?:` and take the whole ternary, or more tightly and
+    /// be part of a branch. A mutant has to compile and choose the other branch in both.
+    func test_theGeneratedCodeBuildsForTernariesBesideADeclaredOperator() throws {
+        leftOutOperators = [.replaceReturnValue]
+        let code = """
+        precedencegroup Piping { lowerThan: TernaryPrecedence higherThan: AssignmentPrecedence }
+        infix operator |> : Piping
+        func |> <In, Out>(value: In, function: (In) -> Out) -> Out { function(value) }
+        precedencegroup Power { higherThan: MultiplicationPrecedence }
+        infix operator ** : Power
+        func ** (base: Int, factor: Int) -> Int { base * 10 * factor }
+
+        func shown(_ value: Int) -> String { "<\\(value)>" }
+
+        func loose(_ flag: Bool) -> String { return flag ? 1 : 2 |> shown }
+        func tight(_ flag: Bool) -> Int { return flag ? 1 : 2 ** 3 }
+        func first(_ flag: Bool) -> Int { return flag ? 4 ** 5 : 6 }
+        func same(_ flag: Bool) -> Int { return flag ? 7 : 7 ** 2 }
+        func touching(_ flag: Bool) -> Int { let value=flag ? 8 : 8 ** 2; return value }
+        func throwing(_ flag: () throws -> Bool) rethrows -> Int { return try flag() ? 9 : 9 ** 2 }
+        func directive(_ flag: Bool) -> Int {
+            return flag
+                ? 1 ** 1
+                    #if !SWIFTMUTATOR_NEVER_DEFINED
+                    .advanced(by: 1)
+                    #endif
+                : 5
+        }
+        """
+        let calls = "loose(true), tight(true), first(true), same(true), touching(true), throwing { true }, "
+        let main = driver("print(\(calls)directive(true))")
+        let compiled = try compileMutated(["Declared.swift": code], plain: ["main.swift": main])
+
+        XCTAssertEqual(try run(compiled.program).output, "<1> 1 200 7 8 9 20\n", "no mutant named")
+        for (text, output) in [
+            ("flag ? 1 : 2 |> shown", "<2> 1 200 7 8 9 20\n"),
+            ("flag ? 1 : 2 ** 3", "<1> 60 200 7 8 9 20\n"),
+            ("flag ? 4 ** 5 : 6", "<1> 1 6 7 8 9 20\n"),
+            ("flag ? 7 : 7 ** 2", "<1> 1 200 140 8 9 20\n"),
+            ("flag ? 8 : 8 ** 2", "<1> 1 200 7 160 9 20\n"),
+            ("try flag() ? 9 : 9 ** 2", "<1> 1 200 7 8 180 20\n"),
+            ("flag ? 1 ** 1 #if !SWIFTMUTATOR_NEVER_DEFINED .advanced(by: 1) #endif : 5", "<1> 1 200 7 8 9 5\n"),
+        ] {
+            let swap = try compiled.identifier(in: "Declared.swift") {
+                $0.mutationOperatorId == .swapTernary && $0.snapshot.before == text
+            }
+            XCTAssertEqual(try run(compiled.program, switchingOn: swap).output, output, text)
+        }
+    }
+
     /// Runs the ternaries program with no mutant, then with two of its swaps switched on.
     private func assertLongerTernariesRun(_ compiled: Compiled) throws {
         let original = "a|some|c|a|item: plain|1|1|2|0|0|yes|true\n1\n"
