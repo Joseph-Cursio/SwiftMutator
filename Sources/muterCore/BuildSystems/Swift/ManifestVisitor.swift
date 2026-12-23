@@ -31,7 +31,7 @@ final class ManifestVisitor: SyntaxVisitor {
     ]
 
     private(set) var targets: [Target] = []
-    /// Whether a target's name or path isn't a literal, or is set after the target is made.
+    /// Whether a target's name or path isn't a literal, or may be set after the target is made.
     private(set) var computesATarget = false
     /// The names of its products, and of its executable targets, which are products without being declared.
     private(set) var products: Set<String> = []
@@ -54,13 +54,11 @@ final class ManifestVisitor: SyntaxVisitor {
         return .visitChildren
     }
 
-    /// `target.path = "Code/\(target.name)"`, with its operators not yet folded.
-    override func visit(_ node: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
-        let elements = Array(node.elements)
-        for (assigned, sign) in zip(elements, elements.dropFirst()) where sign.is(AssignmentExprSyntax.self) {
-            if assigned.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "path" {
-                computesATarget = true
-            }
+    /// `target.path = "Code/\(target.name)"`, or `package.targets[0].path! += "/Kit"`: any use of something's path is
+    /// taken to change a target's. An argument label isn't one.
+    override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
+        if node.base != nil, node.declName.baseName.text == "path" {
+            computesATarget = true
         }
         return .visitChildren
     }

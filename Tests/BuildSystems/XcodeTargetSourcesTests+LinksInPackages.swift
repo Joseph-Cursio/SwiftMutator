@@ -52,6 +52,8 @@ extension XcodeTargetSourcesTests {
             #"] + ["Core"].map { .target(name: $0) } + ["#,
             #".target(name: "Core", path: "Code/\(folder)")"#,
             #".target(name: "Core")]); package.targets[0].path = folder; print(["#,
+            #".target(name: "Core", path: "Code")]); package.targets[0].path! += "s/Core"; print(["#,
+            #".target(name: "Core", path: "Code")]); package.targets[0].path!.append("s/Core"); print(["#,
         ].enumerated() {
             try writeCore(targets: targets)
             try linkFromAnywhere("Core/Computed\(number)", to: "Computed\(number)")
