@@ -2,7 +2,7 @@
 
 The phrases the feature files in `Features/` may use, what each one means to a reader, and what its step definition does. Keep the list small: a new phrase belongs here only when no existing one can say it. Steps describe what a user sees (the code, the mutants, the report's text), never how the tool is built, so no step names `schemataMappings` or a visitor.
 
-The step definitions are in `MutatorSpecs/MutatorSteps.swift`, exactly the phrases below, and the state a scenario builds up is in `MutatorSpecs/MutatorWorld.swift`. `MutatorSpecs/MutatorStepsTests.swift` runs each Then against a scenario that says something false, so a check that stopped checking would fail there. They need `@testable import muterCore`, as the operators and discovery are internal. Each scenario gets a world of its own and uses the real dependencies, never changing `current`, so scenarios run in parallel.
+The step definitions are in `MutatorSpecs/MutatorSteps.swift`, exactly the phrases below, and the state a scenario builds up is in `MutatorSpecs/MutatorWorld.swift`. `MutatorSpecs/MutatorStepsTests.swift`, with `ExactCodeStepTests.swift` for the exact layout, runs each Then against a scenario that says something false, so a check that stopped checking would fail there. They need `@testable import muterCore`, as the operators and discovery are internal. Each scenario gets a world of its own and uses the real dependencies, never changing `current`, so scenarios run in parallel.
 
 A phrase is literal text with four parameters: `{int}`, `{float}`, `{word}` (anything up to whitespace) and `{string}` (in double or single quotes, which the value leaves out). That is a subset of Cucumber Expressions: `(s)` and `/` are literal, not optional text or alternatives, and `\{` stands for a brace. A phrase matches a step's whole text, whatever its keyword. A step two phrases match fails as ambiguous.
 
@@ -29,6 +29,7 @@ The tables list every mutant, in the order of the file (by line, then column), u
 |---|---|---|
 | `Then the changes are:` and a table with `line`, `before`, `after` and `description` columns, any of which may be left out | Each mutant as a report names it: its line and the change's text. Any other column fails. | `position.line`, `snapshot.before`, `snapshot.after` and `snapshot.description`. |
 | `Then the mutated code is:` and a one-column table | Each mutant's code, as the build sees it with its switch on, with runs of whitespace (newlines included) collapsed to one space. It is the statement list that holds the mutant, so a mutant inside a closure shows the closure's statements, not the whole function. | `syntaxMutation.description`, whitespace collapsed (as ROROperatorTests.swift:32-35 does). |
+| `Then the mutated code is exactly:` and a `"""swift` doc string | The one mutant's code, line by line, for layout that collapsing whitespace would hide, such as a line break that ends a `//` comment. Spaces at the end of a line and blank lines at either end don't count. More than one mutant, or none, fails. | `syntaxMutation.description`, split into lines. |
 | `Then there are no mutants` | The operator finds nothing to mutate. | `mutationSchemata.isEmpty`. |
 | `Then the mutants come from these operators, in any order:` and a one-column table | Which operators gave the run's mutants, one row per mutant. | `mutationOperatorId` of each discovered mutant, compared as a multiset. |
 
@@ -50,7 +51,6 @@ From the mapping of every operator, the outcomes and the score. Each is listed w
 |---|---|
 | `Given the operators {list}` / `Given every operator except {list}`, with `When mutants are discovered` | `shared/operator_interplay.feature` |
 | `Then {Operator}'s mutated code is:` (the mutants of one operator, from discovery) | `shared/operator_interplay.feature` |
-| `Then the mutated code is exactly:` and a doc string, for layout that collapsing whitespace would hide | `operators/swap_ternary.feature`, `operators/remove_side_effects.feature` |
 | `Then the mutants are reported at:` and a `line` / `column` table | `shared/where_mutants_are_reported.feature` |
 | `Then the mutants have distinct switch ids` | `shared/operator_interplay.feature` |
 | `Given the tests never ran {line}:{column} to {line}:{column}` | `exclusions/coverage.feature` |

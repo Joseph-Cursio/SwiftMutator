@@ -36,6 +36,9 @@ enum MutatorSteps {
         try registry.define("the mutated code is:") { world, context in
             try checkMutatedCode(of: world.requireMutants(), against: context.dataTable())
         }
+        try registry.define("the mutated code is exactly:") { world, context in
+            try checkExactCode(of: world.requireMutants(), against: context.docString().content)
+        }
         try registry.define("there are no mutants") { world, _ in
             try checkNoMutants(in: world.requireMutants())
         }
@@ -67,6 +70,13 @@ enum MutatorSteps {
         try expectEqual(rows: actual, expected, what: "The mutated code")
     }
 
+    /// The one mutant's statement list, line by line.
+    private static func checkExactCode(of mutants: [MutationSchema], against text: String) throws {
+        try expect(mutants.count == 1, "This step needs exactly one mutant, and there are \(mutants.count).")
+        let actual = mutants.flatMap { codeLines($0.syntaxMutation.description) }
+        try expectEqual(rows: actual.map { [$0] }, codeLines(text).map { [$0] }, what: "The mutated code's lines")
+    }
+
     private static func checkNoMutants(in mutants: [MutationSchema]) throws {
         let found = mutants.map { "line \($0.position.line): \($0.snapshot.description)" }
         try expect(
@@ -80,6 +90,15 @@ enum MutatorSteps {
         let expected = try table.singleColumn().sorted().map { [$0] }
         let actual = mutants.map(\.mutationOperatorId.rawValue).sorted().map { [$0] }
         try expectEqual(rows: actual, expected, what: "The mutants' operators, sorted by name")
+    }
+
+    /// The lines of `text`, without the spaces at the end of each, which a reader can't see, or the blank lines at
+    /// either end.
+    static func codeLines(_ text: String) -> [String] {
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map { line in
+            String(line.reversed().drop(while: \.isWhitespace).reversed())
+        }
+        return Array(lines.drop(while: \.isEmpty).reversed().drop(while: \.isEmpty).reversed())
     }
 
     /// `text` with every run of whitespace, newlines too, made one space, and none at either end.

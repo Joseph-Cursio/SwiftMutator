@@ -215,12 +215,12 @@ struct MutatorStepsTests {
     }
 
     /// `Given the Swift file:` with `code`, indented as under `Scenario:`.
-    private static func given(_ code: String) -> String {
+    static func given(_ code: String) -> String {
         let lines = code.split(separator: "\n", omittingEmptySubsequences: false).map { "      " + $0 }
         return (["    Given the Swift file:", "      \"\"\""] + lines + ["      \"\"\"", ""]).joined(separator: "\n")
     }
 
-    private static func run(_ steps: String) async throws -> ScenarioResult {
+    static func run(_ steps: String) async throws -> ScenarioResult {
         let source = "Feature: F\n  Scenario: S\n" + steps
         let pickle = try #require(PickleCompiler.compile(GherkinParser.parse(source, uri: "glue.feature")).first)
         return await ScenarioRunner(registry: try MutatorSteps.registry()) { MutatorWorld() }.run(pickle)
