@@ -6,6 +6,9 @@ struct DroppedMutant: Equatable, Sendable {
         /// At a file's or a type's top level, in code that can hold no switch: a macro alone, an attribute's arguments,
         /// a `guard let` or `guard case`, a value that starts with `#line`, or a non-escaping function's default.
         case noPlaceForASwitch
+        /// In a closure whose capture list holds an `#if`, which swift-syntax misreads as the closure's first
+        /// statement.
+        case inAMisreadClosure
         /// In a block nested in a `some` body with mutants of its own, or in a builder closure in a value with mutants
         /// of its own, where a nested switch could change the type of one branch of the `if` expression around it.
         case nestedInAnOpaqueBody
@@ -27,6 +30,7 @@ struct DroppedMutant: Equatable, Sendable {
         let change = snapshot.description.isEmpty ? "" : " (\(snapshot.description))"
         let why = switch reason {
         case .noPlaceForASwitch: "in code at a file's or a type's top level that can hold no switch"
+        case .inAMisreadClosure: "in a closure whose capture list holds an `#if`, which SwiftMutator can't read"
         case .nestedInAnOpaqueBody: "nested in a `some` body or a value that has mutants of its own"
         case .inInactiveIfConfig: "in an `#if` branch this build doesn't compile"
         }

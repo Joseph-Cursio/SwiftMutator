@@ -240,11 +240,14 @@ The purpose of this operator is to highlight how your tests respond to changes i
 
 Each link of a chain gets a mutant of its own: `a ? b : c ? d : e` gets `a ? c ? d : e : b` and `a ? b : c ? e : d`. The first link's mutant is reported where the expression ends, as a lone ternary's is, and a later link's at its `?`.
 
-The swap puts the first branch at the end, in parentheses where it might not be read as a branch there: `a ? x = 1 : run()` gets `a ? run() : (x = 1)`, as the assignment would otherwise assign to the whole ternary. A branch that ends in a `}`, as a trailing closure does, gets them too, as before a `guard`'s `else` that closure would be read as the guard's body.
+The swap puts the first branch at the end, in parentheses where it might not be read as a branch there: `a ? x = 1 : run()` gets `a ? run() : (x = 1)`, as the assignment would otherwise assign to the whole ternary. A branch that ends in a `}`, as a trailing closure does, gets them too, as before a `guard`'s `else` that closure would be read as the guard's body. So does one with an operator your project declares, as in `a ? 1 |> f : x`.
+
+Where such an operator follows the ternary, the mutant negates the condition instead, which chooses the other branch as a swap does: `a ? 1 : 2 |> f` gets `!(a) ? 1 : 2 |> f`. The operator may take the whole ternary or only the `2`, depending on its precedence, which isn't in the expression, and moving the wrong one doesn't compile.
 
 Some ternaries are left alone:
 
-* **One whose two branches are the same code,** as in `c ? x : x`, whatever their spacing or comments. No test could tell the mutant from the original.
+* **One whose two branches are the same code,** as in `c ? x : x`, whatever their spacing or comments. No test could tell the mutant from the original. `c ? x : x ** 2`, with an operator your project declares, gets one, as that operator may be part of the second branch.
+* **One followed by an operator your project declares, whose condition can't be negated on its own:** it holds such an operator too, as in `x |> a ? 1 : 2 |> f`, or it ends in an `#endif`.
 * **One with an `as` cast among the terms of its expression,** as in `a ? 1 : 2 as Int`, or in its condition, as in `a as! Bool ? 1 : 2`. A cast in parentheses or in the first branch doesn't count, nor does an `is`.
 * **One followed by an assignment in the same expression,** as an assignment binds more loosely than `?:`.
 
@@ -319,7 +322,7 @@ Some other operators are left alone:
 
 * **One that changes nothing:** `x + 0`, `x - 0`, `x * 1`, `x / 1`, `x * -1`, `x / -1`, and their assignment forms, whose mutants give the same value. `0 + x` and `1 * x` are mutated, as `0 - x` and `1 / x` differ. So is an operator that takes more than the literal: an assignment, as in `x *= 1 + y`, and a `*` or `/` before a shift, which binds tighter, as `x * 1 << n` is `x * (1 << n)`.
 * **`x * 0` with an integer literal,** as dividing an integer by a literal zero doesn't compile. That is so for a `Double` too, as the code doesn't show its type. `x * 0.0` is mutated.
-* **One in a run with a string or array literal,** as in `"Total: " + count` or `dir / name + ".swift"`, as those aren't numbers. It counts in parentheses too, if all they hold is arithmetic, as in `dir / (name + ".swift")`. A literal inside a call doesn't count, so the `+` of `g("a") + 1` is mutated.
+* **One in a run with a string or array literal,** as in `"Total: " + count` or `dir / name + ".swift"`, as those aren't numbers. It counts in parentheses too, where it is part of the value they give: in arithmetic, as in `dir / (name + ".swift")`, on either side of a `??`, as in `dir / (name ?? "x")`, or in a ternary's branch, as in `dir / (isMain ? "main" : name)`. So does a cast to `String` or an array, as in `dir / (value as! String)`. None of these count in parentheses that also hold an operator your project declares, as what it gives isn't known. A literal inside a call or a ternary's condition doesn't count, so the `+` of `g("a") + 1` is mutated.
 * **A `*` with a comment right after it,** as in `a */* why */ b`, which as `/` would start a line comment.
 
 A few of these mutants don't compile, and are [left out as build errors](what-gets-mutated.md#mutants-that-dont-compile), at the cost of a rebuild:

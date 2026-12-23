@@ -71,14 +71,19 @@ enum SwapTernaryOperator {
             // An assignment binds more loosely than `?:`, so a tail containing one is not the
             // else-expression alone; that rare shape is left unmutated.
             let elseTerms = Array(terms[(index + 1)...])
-            guard !elseTerms.isEmpty, !elseTerms.contains(where: isAssignment) else {
+            guard !elseTerms.isEmpty, !elseTerms.contains(where: \.isAssignment) else {
                 return nil
             }
 
-            // `c ? x : x` is the same code swapped, so no test could tell the mutant apart. Compared by token, as the
-            // spacing of the two branches is no difference.
-            guard codeTokens(of: [ternary.thenExpression]) != codeTokens(of: elseTerms) else {
+            // `c ? x : x` is the same code swapped, so no test could tell the mutant apart. The spacing of the two
+            // branches is no difference.
+            let thenTerms = ternary.thenExpression.as(SequenceExprSyntax.self).map { Array($0.elements) }
+                ?? [ternary.thenExpression]
+            guard !isTheSameCode(thenTerms, elseTerms) else {
                 return nil
+            }
+            if elseTerms.contains(where: \.isDeclaredOperator) {
+                return negatingTheCondition(ofTheTernaryAt: index, in: terms)
             }
 
             let elseExpression = elseTerms.count == 1
@@ -94,9 +99,10 @@ enum SwapTernaryOperator {
             // (`delse`), so it gets a space. After a `#endif` the kept trivia, only spaces and
             // comments, is followed by a line break.
             let lastTermTrivia = elseTerms[elseTerms.count - 1].trailingTrivia
-            let firstChoice = parenthesizedIfItCantEndTheList(ternary.thenExpression)
+            let endOfList = parenthesizedIfItCantEndTheList(ternary.thenExpression)
+            let firstChoice = endOfList
                 .withTrailingTrivia(
-                    lineBreakAfterEndif(of: ternary.thenExpression).map { lastTermTrivia + $0 }
+                    lineBreakAfterEndif(of: endOfList).map { lastTermTrivia + $0 }
                         ?? (lastTermTrivia.isEmpty ? .spaces(1) : lastTermTrivia)
                 )
                 // The `:` before it brings the space between them.
@@ -114,9 +120,74 @@ enum SwapTernaryOperator {
             return children
         }
 
-        /// By their bytes, as to `String`'s `==` the two spellings of `é` are one, and to the compiler they aren't.
-        private func codeTokens(of expressions: [ExprSyntax]) -> [[UInt8]] {
-            expressions.flatMap { $0.tokens(viewMode: .sourceAccurate).map { Array($0.text.utf8) } }
+        /// `terms` with the condition of the ternary at `index` negated, which chooses the other branch as a swap does.
+        ///
+        /// In `a ? b : c |> f`, an operator the project declares may bind more loosely than `?:`, and take the whole
+        /// ternary, or more tightly, and be part of its second branch, as in `a ? 1 : x ** 2`. The tree doesn't say
+        /// which, and moving the wrong terms doesn't compile. `!(a) ? b : c |> f` is right for both.
+        ///
+        /// `nil` when the condition can't be told either, as in `x |> a ? b : c |> f`, or when it ends in a `#endif`,
+        /// which the `)` can't follow on its line.
+        private func negatingTheCondition(ofTheTernaryAt index: Int, in terms: [ExprSyntax]) -> [ExprSyntax]? {
+            let start = terms[..<index].lastIndex(where: endsAnEarlierLink).map { $0 + 1 } ?? 0
+            let condition = Array(terms[start ..< index])
+            guard let first = condition.first,
+                  !condition.contains(where: \.isDeclaredOperator),
+                  condition.last?.lastToken(viewMode: .sourceAccurate)?.tokenKind != .poundEndif
+            else {
+                return nil
+            }
+            return terms[..<start] + [negated(first, followedBy: Array(condition.dropFirst()))] + terms[index...]
+        }
+
+        /// The condition that starts with `first`, negated. A `try`, `await` or `unsafe` stays in front of the `!`, as
+        /// it covers the branches too. In an unfolded expression it holds only the first term it covers.
+        private func negated(_ first: ExprSyntax, followedBy rest: [ExprSyntax]) -> ExprSyntax {
+            if let attempt = first.as(TryExprSyntax.self) {
+                return ExprSyntax(attempt.with(\.expression, negated(attempt.expression, followedBy: rest)))
+            }
+            if let wait = first.as(AwaitExprSyntax.self) {
+                return ExprSyntax(wait.with(\.expression, negated(wait.expression, followedBy: rest)))
+            }
+            if let unsafe = first.as(UnsafeExprSyntax.self) {
+                return ExprSyntax(unsafe.with(\.expression, negated(unsafe.expression, followedBy: rest)))
+            }
+            let condition = rest.isEmpty
+                ? first
+                : ExprSyntax(SequenceExprSyntax(elements: ExprListSyntax([first] + rest)))
+            let previous = first.previousToken(viewMode: .sourceAccurate)
+            guard let previous, first.leadingTrivia.isEmpty, previous.trailingTrivia.isEmpty,
+                  previous.isAnEqualsSignOrOperator
+            else {
+                return condition.negated(after: previous)
+            }
+            // After `x=`, a `!` would join the `=` as one operator, and a space would leave the `=` with one on only
+            // one side, which doesn't parse. A `(` does neither.
+            let negation = condition.withTrailingTrivia([]).negated(after: nil)
+            return ExprSyntax(TupleExprSyntax(elements: [LabeledExprSyntax(expression: negation)]))
+                .withTrailingTrivia(condition.trailingTrivia)
+        }
+
+        /// Whether two branches, each as its terms, hold the same tokens in the same tree. The tokens alone can match
+        /// where the code doesn't: a line break before the `-` of `{ a - b }` makes it two statements, `a` and `-b`.
+        private func isTheSameCode(_ first: [ExprSyntax], _ second: [ExprSyntax]) -> Bool {
+            guard first.count == second.count else { return false }
+            // Not recursive, as a deep expression could run out of a discovery thread's stack.
+            var pairs = zip(first, second).map { (Syntax($0), Syntax($1)) }
+            while let (one, other) = pairs.popLast() {
+                guard one.kind == other.kind else { return false }
+                if let token = one.as(TokenSyntax.self), let otherToken = other.as(TokenSyntax.self) {
+                    // By their bytes, as to `String`'s `==` the two spellings of `é` are one, and to the compiler
+                    // they aren't.
+                    guard token.text.utf8.elementsEqual(otherToken.text.utf8) else { return false }
+                    continue
+                }
+                let children = Array(one.children(viewMode: .sourceAccurate))
+                let otherChildren = Array(other.children(viewMode: .sourceAccurate))
+                guard children.count == otherChildren.count else { return false }
+                pairs += zip(children, otherChildren)
+            }
+            return true
         }
 
         /// On one line, without the comments above the terms, which aren't code the swap changes. One beside or among
@@ -126,19 +197,23 @@ enum SwapTernaryOperator {
         }
 
         private func endsAnEarlierLink(_ term: ExprSyntax) -> Bool {
-            term.is(UnresolvedTernaryExprSyntax.self) || isAssignment(term)
+            term.is(UnresolvedTernaryExprSyntax.self) || term.isAssignment
         }
 
         /// The then-expression in parentheses if it can't end the list, which the swap makes it do. At the end of a
         /// `guard` condition a `{` followed by `else` opens the guard's body. And an assignment binds more loosely than
-        /// `?:`, so it would assign to the whole ternary.
+        /// `?:`, so it would assign to the whole ternary, as an operator the project declares may take all of it.
         private func parenthesizedIfItCantEndTheList(_ expression: ExprSyntax) -> ExprSyntax {
             let endsInAClosure = expression.lastToken(viewMode: .sourceAccurate)?.tokenKind == .rightBrace
-            let isAnAssignment = expression.as(SequenceExprSyntax.self)?.elements.contains(where: isAssignment) == true
-            guard endsInAClosure || isAnAssignment else {
+            let mayBindLoosely = expression.as(SequenceExprSyntax.self)?.elements
+                .contains { $0.isAssignment || $0.isDeclaredOperator } == true
+            guard endsInAClosure || mayBindLoosely else {
                 return expression
             }
-            return ExprSyntax(TupleExprSyntax(elements: [LabeledExprSyntax(expression: expression.withoutTrivia())]))
+            return ExprSyntax(TupleExprSyntax(
+                elements: [LabeledExprSyntax(expression: expression.withoutTrivia())],
+                rightParen: .rightParenToken(leadingTrivia: lineBreakAfterEndif(of: expression) ?? [])
+            ))
         }
 
         /// A line break indented like the `#endif` that ends `expression`, if one does. Only a comment may
@@ -156,19 +231,6 @@ enum SwapTernaryOperator {
             return Trivia(pieces: [.newlines(1)] + indentation.reversed())
         }
 
-        /// `=` and the compound assignments (`+=`, `??=`, …), but not the comparisons that also end in `=`.
-        private func isAssignment(_ expression: ExprSyntax) -> Bool {
-            if expression.is(AssignmentExprSyntax.self) {
-                return true
-            }
-            guard let binary = expression.as(BinaryOperatorExprSyntax.self) else {
-                return false
-            }
-            let text = binary.operator.text
-            let comparisons = ["==", "!=", "<=", ">=", "===", "!==", "~=", ".==", ".!=", ".<=", ".>="]
-            return text.hasSuffix("=") && !comparisons.contains(text)
-        }
-
         private func cast(_ node: ExprListSyntax) -> [ExprSyntax] {
             node.allChildren.compactMap {
                 $0.as(ExprSyntax.self)
@@ -178,6 +240,15 @@ enum SwapTernaryOperator {
         private func containsComplexExpressions(_ nodes: [ExprSyntax]) -> Bool {
             nodes.contains { $0.is(AsExprSyntax.self) }
                 || nodes.contains { $0.is(UnresolvedAsExprSyntax.self) }
+        }
+    }
+}
+
+private extension TokenSyntax {
+    var isAnEqualsSignOrOperator: Bool {
+        switch tokenKind {
+        case .equal, .binaryOperator: true
+        default: false
         }
     }
 }

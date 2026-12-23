@@ -34,7 +34,7 @@ enum NegateConditionalOperator {
                 return next
             }
 
-            let mutation = negated(condition)
+            let mutation = condition.negated(after: condition.previousToken(viewMode: .sourceAccurate))
             add(
                 mutation: mutation,
                 with: condition,
@@ -65,26 +65,24 @@ enum NegateConditionalOperator {
             // The `)` would follow `#endif` on its line, and nothing can.
             return condition.lastToken(viewMode: .sourceAccurate)?.tokenKind != .poundEndif
         }
+    }
+}
 
-        /// The condition in `!( )`, with the trivia on either side of it left outside: a `//` comment after the
-        /// condition would otherwise swallow the `)`.
-        private func negated(_ condition: ExprSyntax) -> ExprSyntax {
-            // `if(a)` has nothing between the keyword and the condition, and `if!(a)` doesn't parse: touching the
-            // keyword, the `!` reads as a force unwrap.
-            let isTouchingThePreviousToken = condition.leadingTrivia.isEmpty
-                && condition.previousToken(viewMode: .sourceAccurate)?.trailingTrivia.isEmpty == true
-            let negation = PrefixOperatorExprSyntax(
-                operator: .prefixOperator(
-                    "!",
-                    leadingTrivia: isTouchingThePreviousToken ? .space : condition.leadingTrivia
-                ),
-                expression: TupleExprSyntax(
-                    elements: LabeledExprListSyntax([LabeledExprSyntax(expression: condition.trimmed)]),
-                    rightParen: .rightParenToken(trailingTrivia: condition.trailingTrivia)
-                )
+extension ExprSyntax {
+    /// This condition in `!( )`, with the trivia on either side of it left outside: a `//` comment after the condition
+    /// would otherwise swallow the `)`. `previous` is the token before it in the file.
+    func negated(after previous: TokenSyntax?) -> ExprSyntax {
+        // `if(a)` has nothing between the keyword and the condition, and `if!(a)` doesn't parse: touching the keyword,
+        // the `!` reads as a force unwrap.
+        let isTouchingThePreviousToken = leadingTrivia.isEmpty && previous?.trailingTrivia.isEmpty == true
+        let negation = PrefixOperatorExprSyntax(
+            operator: .prefixOperator("!", leadingTrivia: isTouchingThePreviousToken ? .space : leadingTrivia),
+            expression: TupleExprSyntax(
+                elements: LabeledExprListSyntax([LabeledExprSyntax(expression: trimmed)]),
+                rightParen: .rightParenToken(trailingTrivia: trailingTrivia)
             )
-            return ExprSyntax(negation)
-        }
+        )
+        return ExprSyntax(negation)
     }
 }
 

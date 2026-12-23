@@ -64,8 +64,10 @@ extension SyntaxProtocol {
     /// and so does a statement in a `main.swift` with an `import`. The switch then goes around the value, or the
     /// statement, alone. What is left has no such place: a macro alone at a file's or a type's top level, an
     /// attribute's arguments, a `guard let` or `guard case` at the top level, and the two values
-    /// `InitializerClauseSyntax.canHoldASwitch` refuses.
+    /// `InitializerClauseSyntax.canHoldASwitch` refuses. Nor has the code of a closure whose start was misread
+    /// (`isInAMisreadClosure`).
     var mutationSwitchPlace: MutationSwitchPlace? {
+        guard !isInAMisreadClosure else { return nil }
         let list = codeBlockItemListSyntax
         guard list.isFileScope, list.containsDeclaration else {
             return .statements(list)
@@ -93,9 +95,37 @@ extension SyntaxProtocol {
         }
         return nil
     }
+
+    /// Whether this code is in a closure whose start was misread, at any depth. A block nested in such a closure isn't
+    /// mutated either. An `if` that is all the closure does gives its value, but looks like the last of several
+    /// statements, so removing a call from a branch would leave the closure without one.
+    var isInAMisreadClosure: Bool {
+        var ancestor: Syntax? = Syntax(self)
+        while let current = ancestor {
+            if current.as(CodeBlockItemListSyntax.self)?.isAMisreadClosuresBody == true {
+                return true
+            }
+            ancestor = current.parent
+        }
+        return false
+    }
 }
 
 private extension CodeBlockItemListSyntax {
+    /// Whether this is a closure's statements with its capture list among them. swift-syntax misreads a capture list
+    /// that holds a postfix `#if`, as in `{ [box = base⏎#if DEBUG⏎.logged⏎#endif⏎] in … }`, up to 604 at least: it
+    /// takes the list for an array, and the `in` for code it didn't expect. A switch around the statements would take
+    /// in the start of the closure, which doesn't compile.
+    var isAMisreadClosuresBody: Bool {
+        guard hasError, let closure = parent?.as(ClosureExprSyntax.self), closure.signature == nil else {
+            return false
+        }
+        return contains { statement in
+            guard let unexpected = statement.item.as(UnexpectedCodeDeclSyntax.self) else { return false }
+            return unexpected.tokens(viewMode: .sourceAccurate).contains { $0.tokenKind == .keyword(.in) }
+        }
+    }
+
     /// The statement list around the outermost freestanding macro this list is in, or `nil` when it is in none.
     var enclosingListOutsideMacros: CodeBlockItemListSyntax? {
         var outermostMacro: Syntax?

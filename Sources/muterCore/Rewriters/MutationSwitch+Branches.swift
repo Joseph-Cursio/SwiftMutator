@@ -13,9 +13,9 @@ extension MutationSwitch {
     /// location in effect where the switch starts, so `#fileID` or `#line` there can differ from the original's.
     ///
     /// A mutant that removes a statement removes the directives in it, so `original` tells which there are.
-    /// swift-syntax parses a directive in an `#if` clause of a type's members as unexpected text, which a copy
-    /// can't drop. Dropping the others could leave it closing a location none opens, so then every copy keeps
-    /// its directives, as before.
+    /// swift-syntax reads a directive that starts a statement or a member as one. One it reads as anything else, as
+    /// inside a call in an `#if compiler` clause the compiler skips, can't be dropped, and dropping the others could
+    /// leave it closing a location none opens, so then every copy keeps its directives.
     static func branches(
         switchingOn schemata: MutationSchemata,
         of original: CodeBlockItemListSyntax

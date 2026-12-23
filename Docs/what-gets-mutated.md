@@ -36,6 +36,8 @@ Some code still has nowhere to put a switch, and its mutants are dropped:
 - a `guard let` or `guard case` at a file's top level, which may bind a name the code after it uses;
 - a value that starts with `#line`, which a branch would read as a directive;
 - the default of a parameter of a non-escaping function type, which a closure's result can't convert to;
+- the code of a closure with a postfix `#if` in its capture list, after a value it captures, as swift-syntax misreads
+  where such a closure starts;
 - a block nested in a `some` body that has mutants of its own, and a closure passed to what looks like a type's
   initializer, `VStack { … }`, in a value that has mutants of its own and no type of its own named. In each, a nested
   switch could give one branch of the `if` expression around it another type.

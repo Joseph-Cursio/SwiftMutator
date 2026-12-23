@@ -55,4 +55,27 @@ extension SwapTernaryOperatorTests {
 
         XCTAssertEqual(mutations, ["return c ? x + 1 : x"])
     }
+
+    // A line break before the `-` ends a statement, so `a` and `-b` are two and `a - b` is one, of the same tokens.
+    func test_branchesOfTheSameTokensThatParseDifferently_getAMutant() throws {
+        let mutations = try swappedMutations(of: """
+        func pick(_ c: Bool, _ a: Int, _ b: Int) {
+            let made = c ? { a - b } : { a
+                -b }
+        }
+        """)
+
+        XCTAssertEqual(mutations, ["let made = c ? { a -b } : ({ a - b })"])
+    }
+
+    func test_branchesWithALineBreakThatParseTheSame_getNoMutant() throws {
+        let mutations = try swappedMutations(of: """
+        func pick(_ c: Bool, _ b: Int) {
+            let made = c ? { return -b } : { return
+                -b }
+        }
+        """)
+
+        XCTAssertEqual(mutations, [])
+    }
 }
