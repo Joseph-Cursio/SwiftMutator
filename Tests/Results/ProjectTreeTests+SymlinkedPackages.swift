@@ -40,7 +40,9 @@ extension ProjectTreeTests {
         let root = project
         project = "\(root)/work/App"
         try write([
-            "Package.swift": #".package(path: "../Around"), .package(path: "../../Above"), .package(path: "../Core")"#,
+            "Package.swift": """
+            [.package(path: "../Around"), .package(path: "../../Above"), .package(path: "../Core")]
+            """,
             "Example/Package.swift": #".package(path: "../../Itself")"#,
         ])
         try write([
@@ -72,12 +74,12 @@ extension ProjectTreeTests {
         let root = project
         project = "\(root)/App"
         try write([
-            "Package.swift": #".package(path: "Packages/Core"), .package(path: "Packages/Kit")"#,
-            "Packages/Kit/Package.swift": #".package(path: "../Linked"), .package(path: "../Inner")"#,
+            "Package.swift": #"[.package(path: "Packages/Core"), .package(path: "Packages/Kit")]"#,
+            "Packages/Kit/Package.swift": #"[.package(path: "../Linked"), .package(path: "../Inner")]"#,
             "Vendor/deep/Inner/Package.swift": #".package(path: "../../../Beside")"#,
         ])
         try write([
-            "shared/Core/Package.swift": #".package(path: "../Linked"), .package(path: "../../../Base")"#,
+            "shared/Core/Package.swift": #"[.package(path: "../Linked"), .package(path: "../../../Base")]"#,
             "shared/Linked/Package.swift": "linked",
             "Base/Package.swift": "base",
             "Beside/Package.swift": "beside",
@@ -107,11 +109,70 @@ extension ProjectTreeTests {
         XCTAssertEqual(found, ["../Base", "../Link"])
     }
 
+    // The project's files are the same when such a link is pointed at another package there, but the build isn't.
+    func test_aLinkOutsideTheProject_pointedAtAnotherPackageInIt_isAChange() async throws {
+        let root = project
+        project = "\(root)/App"
+        try write([
+            "Package.swift": #".package(path: "../Core")"#,
+            "Packages/v1/Core/Package.swift": "core",
+            "Packages/v2/Core/Package.swift": "core",
+        ])
+        try link("\(root)/Core", to: "App/Packages/v1/Core")
+        let earlier = await fingerprint { _ in nil }
+
+        try FileManager.default.removeItem(atPath: "\(root)/Core")
+        try link("\(root)/Core", to: "App/Packages/v2/Core")
+        let changes = await fingerprint { _ in nil }.changes(since: earlier)
+
+        XCTAssertEqual(changes, [.init(path: "../Core", kind: .changed)])
+    }
+
+    // The files of such a package are the project's own, so they count once, by their paths in the project, and one
+    // left out there, as the run's own report, is left out. A test plan's copy isn't the project, though: the build
+    // takes the package from the project, so what is there counts too, by the link.
+    func test_theFilesOfAPackageInTheProject_reachedByALinkOutside_countOnce_butForAKeptCopy() async throws {
+        let root = project
+        project = "\(root)/App"
+        let files = [
+            "Package.swift": #".package(path: "../Link")"#,
+            "Packages/Core/Package.swift": "core",
+            "Packages/Core/Core.swift": "let sum = a + b",
+            "Packages/Core/report.txt": "written by the run",
+        ]
+        try write(files)
+        try link("\(root)/Link", to: "App/Packages/Core")
+        let copy = "\(root)/App_mutated"
+        try write(files, in: copy)
+        let inTheProject = ["../Link", "Package.swift", "Packages/Core/Core.swift", "Packages/Core/Package.swift"]
+        let report = ["Packages/Core/report.txt"]
+
+        for folder in [project, copy] {
+            let tree = await fingerprint(hashingIn: folder, excluding: report) { _ in nil }
+
+            XCTAssertEqual(tree.files.keys.sorted(), inTheProject, folder)
+        }
+
+        try write(["Packages/Core/Core.swift": "let sum = a - b"], in: copy)
+        let kept = await ProjectTree.fingerprint(
+            listingIn: projectURL,
+            hashingIn: URL(fileURLWithPath: copy),
+            excluding: report,
+            packagesInUse: { _ in nil },
+            list: { _ in nil },
+            comparingAKeptCopy: true
+        )
+
+        XCTAssertEqual(Set(kept.files.keys), Set(["../Link/Core.swift", "../Link/Package.swift"] + inTheProject))
+        XCTAssertEqual(kept.files["../Link/Core.swift"], sha256("let sum = a + b"))
+        XCTAssertEqual(kept.files["Packages/Core/Core.swift"], sha256("let sum = a - b"))
+    }
+
     // Each link has neighbours of its own, so both are followed, though the package is listed once.
     func test_aPackageReachedByTwoLinks_isFollowedFromEach() async throws {
         let root = project
         project = "\(root)/App"
-        try write(["Package.swift": #".package(path: "../one/Core"), .package(path: "../Kit")"#])
+        try write(["Package.swift": #"[.package(path: "../one/Core"), .package(path: "../Kit")]"#])
         try write([
             "Kit/Package.swift": #".package(path: "../two/Core")"#,
             "shared/Core/Package.swift": #".package(path: "../Base")"#,
@@ -133,7 +194,7 @@ extension ProjectTreeTests {
         project = "\(root)/App"
         try write(["Package.swift": #".package(path: "../One")"#])
         try write([
-            "shared/Template/Package.swift": #".package(path: "../Middle"), .package(path: "../Leaf")"#,
+            "shared/Template/Package.swift": #"[.package(path: "../Middle"), .package(path: "../Leaf")]"#,
             "Middle/Package.swift": #".package(path: "../other/Two")"#,
             "other/Leaf/Package.swift": "leaf",
         ], in: root)
@@ -153,8 +214,8 @@ extension ProjectTreeTests {
         project = "\(root)/App"
         try write(["Package.swift": #".package(path: "../Core")"#])
         try write([
-            "Core/Package.swift": #".package(path: "../One/Base"), .package(path: "../Two/Base")"#,
-            "Base/Package.swift": #".package(path: "../One/Core"), .package(path: "../Two/Core")"#,
+            "Core/Package.swift": #"[.package(path: "../One/Base"), .package(path: "../Two/Base")]"#,
+            "Base/Package.swift": #"[.package(path: "../One/Core"), .package(path: "../Two/Core")]"#,
         ], in: root)
         try link("\(root)/One", to: ".")
         try link("\(root)/Two", to: ".")
@@ -162,6 +223,47 @@ extension ProjectTreeTests {
         let found = await localPackages()
 
         XCTAssertEqual(found, ["../Core", "../One/Base"])
+    }
+
+    // On the way through Core, the search stops at the Core that Kit names by another link, as it came through it. On
+    // the way through Middle it didn't, so it goes on there, to the Base beside that link, whichever way comes first.
+    func test_aPackageACircleStoppedTheSearchAt_isFollowedOnAWayWithoutIt() async throws {
+        let root = project
+        project = "\(root)/App"
+        try write([
+            "Middle/Package.swift": #".package(path: "../Kit")"#,
+            "Kit/Package.swift": #".package(path: "../two/Core")"#,
+            "shared/Core/Package.swift": #"[.package(path: "../Base"), .package(path: "../../Kit")]"#,
+            "one/Base/Package.swift": "one",
+            "two/Base/Package.swift": "two",
+        ], in: root)
+        try link("\(root)/one/Core", to: "../shared/Core")
+        try link("\(root)/two/Core", to: "../shared/Core")
+
+        for names in [["../one/Core", "../Middle"], ["../Middle", "../one/Core"]] {
+            try write(["Package.swift": "[\(names.map { ".package(path: \"\($0)\")" }.joined(separator: ", "))]"])
+
+            let found = await localPackages()
+
+            XCTAssertEqual(found, ["../Kit", "../Middle", "../one/Base", "../one/Core", "../two/Base"], "\(names)")
+        }
+    }
+
+    // Packages that all name each other have more ways through them than could be followed: the search gives up on
+    // following each way, not on the packages.
+    func test_manyPackagesThatAllNameEachOther_areAllListed() async throws {
+        let root = project
+        project = "\(root)/App"
+        let names = (1...14).map { "Package\($0)" }
+        try write(["Package.swift": #".package(path: "../Package1")"#])
+        for name in names {
+            let others = names.filter { $0 != name }.map { ".package(path: \"../\($0)\")" }
+            try write(["\(name)/Package.swift": "[\(others.joined(separator: ", "))]"], in: root)
+        }
+
+        let found = await localPackages()
+
+        XCTAssertEqual(found, names.map { "../\($0)" }.sorted())
     }
 
     /// The local packages found outside the project, by their paths from it.

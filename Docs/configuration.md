@@ -234,14 +234,19 @@ coverage, those the tests never ran.
   project's Swift files, less those in hidden folders or hidden themselves and, in a git
   repository, those git ignores, that a target the scheme's test action builds compiles, as its
   project files say: a target's Sources phase, the folders synced with its groups less the files
-  their exceptions take out, and a local package's folder whole, its tests included, with the
-  local packages it depends on, which are looked for from the path it is reached by, through a
-  link too, as Xcode does. Not a package a workspace entry or a folder reference names by a path
+  their exceptions take out, and a local package's folder whole, its tests included, with what
+  the links in its targets' folders lead to, and with the local packages it depends on, which are
+  looked for from the path it is reached by, through a link too, as Xcode does. A project opens
+  the packages below a folder synced with a group too, at any depth. Not a package a workspace entry or a folder reference names by a path
   that is itself a link, which Xcode doesn't open, unless a manifest or a project's package
   reference names it too. The targets it builds are those the scheme `-scheme` names builds
   for testing, tests, or tests in its test plans, and those they depend on, link, embed or are
   hosted by, at any depth, and the local packages those use; when the scheme can't say, as with
-  no shared or user scheme file, or a test plan Xcode makes itself, every target counts. Not a
+  no shared or user scheme file, or a test plan Xcode makes itself, every target counts, and
+  every local package. A package that the workspace or a project only opens doesn't count, unless
+  something the scheme builds uses a remote package: that one's manifest, which SwiftMutator
+  doesn't read, may name any opened package. Nor does one that only a project's package reference
+  names and only the scheme or a test plan tests, as xcodebuild leaves such tests out. Not a
   file only a test target compiles, which is a test file, unless a target under test compiles it
   too, nor one no such target compiles, as an example's, an unused tool's or a script's. That reads the workspace or project
   the test command opens, and the projects it references; when it can't tell, as for a target an

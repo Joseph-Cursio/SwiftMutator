@@ -5,9 +5,9 @@ import Foundation
 /// The targets the scheme's test action builds count (`XcodeTestReach`), or every target when SwiftMutator can't tell
 /// which those are, but a test target and an aggregate one: a file only a test target compiles is a test file, as
 /// coverage takes it (`ProjectSourceFiles`). A file of a non-test target that a test target the scheme builds compiles
-/// itself counts too. A local Swift package's folder counts whole: its own manifest says what
-/// it compiles. It reads the workspace or project the test command opens, with `-workspace` or `-project` or else as
-/// xcodebuild finds one, and the projects those reference.
+/// itself counts too. A local Swift package that something built uses counts whole, its folder's every file: its own
+/// manifest says what it compiles. It reads the workspace or project the test command opens, with `-workspace` or
+/// `-project` or else as xcodebuild finds one, and the projects those reference.
 ///
 /// Links are followed as Xcode follows them. A package's manifest is read by the path the package was reached by, so
 /// that what one reached through a link names is looked for from the link, and a project's paths go from where
@@ -72,15 +72,13 @@ enum XcodeTargetSources {
         fileManager: FileSystemManager
     ) -> Result<Listing, Failure> {
         let arguments = configuration.testCommandArguments
-        let opened: Opened
+        var opened: Opened
         switch openedProjects(inProjectAt: root, arguments: arguments, fileManager: fileManager) {
         case let .success(found): opened = found
         case let .failure(failure): return .failure(failure)
         }
         var read = Read()
-        for package in opened.packages {
-            read.packages.addPackage(at: package)
-        }
+        read.openedPackages = Set(opened.packages)
         var toRead = opened.projects
         while let project = toRead.popLast() {
             let resolved = project.canonicalPath
@@ -101,42 +99,27 @@ enum XcodeTargetSources {
             }
         }
 
+        opened.packages = read.openedPackages.sorted()
         let reached = XcodeTestReach.reached(
             in: read.projects,
             readFrom: read.places,
-            container: opened.container,
+            opened: opened,
             arguments: arguments,
             fileManager: fileManager
         )
         var listing = read.listing(of: reached)
-        if let failure = addLocalPackagesTheyDependOn(
-            to: &listing,
-            roots: read.packages.packagePaths,
-            fileManager: fileManager,
-            root: root
-        ) {
-            return .failure(failure)
-        }
+        repeat {
+            if let failure = addLocalPackagesTheyDependOn(
+                to: &listing,
+                roots: read.openedPackages,
+                fileManager: fileManager,
+                root: root
+            ) {
+                return .failure(failure)
+            }
+        } while reached.map { read.addOpenedPackages(usedBy: &listing, of: $0) } ?? false
         addWhatLinksInTheFoldersLeadTo(to: &listing, fileManager: fileManager)
         return .success(listing)
-    }
-
-    /// Adds to `listing` what the links in its folders lead to outside them: SwiftPM compiles the file a link in a
-    /// target's folder leads to, and every file in a folder it leads to, wherever they are, and the walk of the
-    /// project lists them by their own paths too.
-    private static func addWhatLinksInTheFoldersLeadTo(to listing: inout Listing, fileManager: FileSystemManager) {
-        for (folder, excluded) in listing.folders {
-            for path in fileManager.subpaths(atPath: folder) ?? [] where !excluded.contains(path) {
-                let link = folder + "/" + path
-                guard (try? FileManager.default.destinationOfSymbolicLink(atPath: link)) != nil else { continue }
-                let target = link.canonicalPath
-                if fileManager.isDirectory(atPath: target) {
-                    listing.folders[target] = listing.folders[target] ?? []
-                } else {
-                    listing.files.insert(target)
-                }
-            }
-        }
     }
 
     /// Adds what `file`'s targets compile, the project file of the project at `project`, to `read`, and gives the
@@ -180,8 +163,7 @@ enum XcodeTargetSources {
     /// Adds what the target or synced folder `id` of `file`, the project file of the project at `project`, gives
     /// `read`: a target's own files (`add(target:of:named:to:)`), or a test target's Sources phases' files, which
     /// SwiftMutator needn't place, and the files a folder's exceptions add to targets that don't own it, with those
-    /// targets
-    /// (`exceptionsAdding(from:of:named:)`).
+    /// targets (`exceptionsAdding(from:of:named:)`), and the packages below the folder, which it opens.
     private static func add(
         _ id: String,
         of file: ProjectFile,
@@ -191,11 +173,12 @@ enum XcodeTargetSources {
     ) -> Failure? {
         let object = file.objects[id] ?? [:]
         guard object["isa"] as? String == "PBXNativeTarget" else {
+            read.openedPackages.formUnion(file.location(of: id).map(packages(below:)) ?? [])
             switch exceptionsAdding(from: id, of: file, named: named) {
             case let .success(added):
                 for (target, listing) in added {
                     guard let target else {
-                        read.packages.merge(listing)
+                        read.ofNoTarget.merge(listing)
                         continue
                     }
                     let key = XcodeTargetKey(project: project, id: target)

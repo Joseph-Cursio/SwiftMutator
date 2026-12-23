@@ -127,34 +127,40 @@ enum SwiftPackageSources {
         let options = forwardedOptions(in: configuration.testCommandArguments)
 
         var packages: [Package] = []
-        var described: Set<FilePath> = []
-        var toDescribe: [FilePath] = [testedPackage]
-        while let package = toDescribe.popLast() {
-            guard described.insert(package).inserted else {
+        // Each package's dependencies, by its folder in the project: one that a link gives two paths is described once.
+        var dependencies: [FilePath: [FilePath]] = [:]
+        // The paths followed, and, with each to follow, the packages that led to it: through links, each time round a
+        // circle is a new path.
+        var followed: Set<FilePath> = []
+        var toFollow = [(path: testedPackage.isEmpty ? root : root + "/" + testedPackage, within: Set<String>())]
+        while let (reached, within) = toFollow.popLast() {
+            // The package at `root`, too, when the tested one is in a folder of the project and depends on it.
+            let identity = FollowedPackages.identity(of: reached)
+            guard let folder = projectPath(of: reached, in: root, canonicalRoot: canonicalRoot),
+                  !within.contains(identity), followed.insert(reached).inserted
+            else {
                 continue
             }
-            let description: Description
-            let path = package.isEmpty ? root : root + "/" + package
-            switch await describe(path, with: swift, options: options, process: process) {
-            case let .success(packageDescription):
-                description = packageDescription
+            if dependencies[folder] == nil {
+                let path = folder.isEmpty ? root : root + "/" + folder
+                switch await describe(path, with: swift, options: options, process: process) {
+                case let .success(description):
+                    dependencies[folder] = description.dependencies.compactMap(\.path)
+                    packages.append(package(
+                        at: path,
+                        inFolder: folder,
+                        describedAs: description,
+                        in: root,
+                        canonicalRoot: canonicalRoot
+                    ))
 
-            case let .failure(failure):
-                return .failure(failure)
+                case let .failure(failure):
+                    return .failure(failure)
+                }
             }
-
-            packages.append(Self.package(
-                at: path,
-                inFolder: package,
-                describedAs: description,
-                in: root,
-                canonicalRoot: canonicalRoot
-            ))
             guard followingDependencies else { break }
-            // The package at `root`, too, when the tested one is in a folder of the project and depends on it.
-            toDescribe += description.dependencies
-                .compactMap(\.path)
-                .compactMap { projectPath(of: $0, in: root, canonicalRoot: canonicalRoot) }
+            toFollow += builtPaths(of: dependencies[folder] ?? [], reachedFrom: reached)
+                .map { ($0, within.union([identity])) }
         }
 
         return .success(packages)

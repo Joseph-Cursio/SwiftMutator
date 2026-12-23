@@ -21,7 +21,8 @@ struct ProjectTree: Codable, Equatable {
     }
 
     let listedBy: Listing
-    /// A symbolic link's entry is `linkPrefix` + the SHA-256 of the path it points to; it is never followed. The files
+    /// A symbolic link's entry is `linkPrefix` + the SHA-256 of the path it points to; it is never followed. A link
+    /// outside the project to a package in it has one too, by its path from the project (`fingerprint`). The files
     /// of a local package outside the project are under its path from the project, which starts with `../`.
     let files: [String: String]
     /// Paths inside the project that are left out: the `-o` report, each other report the run saves, and their
@@ -59,16 +60,23 @@ struct ProjectTree: Codable, Equatable {
     /// The listing comes from the project, not its copy: a repository that ignores SwiftMutator's copies, or that
     /// holds the project in a folder of its own, lists nothing, or the wrong files, in the copy.
     ///
+    /// A link outside the project can lead to a package inside it, whose files are then the project's own. They are
+    /// listed by their paths in the project alone, so that one `--resume-ignoring` glob covers a file, and a report
+    /// left out by its path there is left out. The link has an entry of its own, by where it leads in the project, as
+    /// it can be pointed at another package there. With `comparingAKeptCopy`, `hashingRoot` is a test plan's copy,
+    /// which isn't the project: the build uses the package from the project, so its files are listed by the link too.
+    ///
     /// Nothing in `prunedFolders`, folders by their paths relative to `hashingRoot`, is listed or hashed, whatever it
     /// holds.
     static func fingerprint(
         listingIn listingRoot: URL,
         hashingIn hashingRoot: URL,
         excluding excluded: [String],
-        packagesInUse: LocalPackagesInUse,
+        packagesInUse: @escaping LocalPackagesInUse,
         list: ProjectFileListing,
         pruning prunedFolders: Set<String> = [],
-        builtIn builtRoot: URL? = nil
+        builtIn builtRoot: URL? = nil,
+        comparingAKeptCopy: Bool = false
     ) async -> Self {
         await fingerprinting(
             listingIn: listingRoot,
@@ -77,7 +85,8 @@ struct ProjectTree: Codable, Equatable {
             packagesInUse: packagesInUse,
             list: list,
             pruning: prunedFolders,
-            builtIn: builtRoot
+            builtIn: builtRoot,
+            comparingAKeptCopy: comparingAKeptCopy
         ).tree
     }
 
@@ -96,10 +105,11 @@ struct ProjectTree: Codable, Equatable {
         listingIn listingRoot: URL,
         hashingIn hashingRoot: URL,
         excluding excluded: [String],
-        packagesInUse: LocalPackagesInUse,
+        packagesInUse: @escaping LocalPackagesInUse,
         list: ProjectFileListing,
         pruning prunedFolders: Set<String> = [],
-        builtIn builtRoot: URL? = nil
+        builtIn builtRoot: URL? = nil,
+        comparingAKeptCopy: Bool = false
     ) async -> Fingerprinting {
         let listed = await list(listingRoot)
         let paths = self.paths(listed: listed, under: hashingRoot, pruning: prunedFolders).subtracting(excluded)
@@ -113,9 +123,19 @@ struct ProjectTree: Codable, Equatable {
             readIn: builtRoot ?? hashingRoot,
             inUse: packagesInUse
         )
+        let leftOut = Set(excluded)
         for dependency in localPackages {
+            let folderInProject = relativePaths([dependency.url.path], under: listingRoot).first
+            if let folderInProject {
+                hashes[dependency.relativePath] = linkPrefix + FileDigest.sha256(of: Data(folderInProject.utf8))
+            }
             for path in self.paths(listed: await list(dependency.url), under: dependency.url) {
-                hashes[dependency.relativePath + "/" + path] = digest(of: dependency.url.appendingPathComponent(path))
+                let hash = digest(of: dependency.url.appendingPathComponent(path))
+                if let pathInProject = folderInProject.map({ $0 + "/" + path }),
+                   leftOut.contains(pathInProject) || !comparingAKeptCopy && hashes[pathInProject] == hash {
+                    continue
+                }
+                hashes[dependency.relativePath + "/" + path] = hash
             }
         }
         let tree = Self(

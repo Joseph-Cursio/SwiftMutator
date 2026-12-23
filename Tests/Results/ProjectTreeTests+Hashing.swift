@@ -128,7 +128,7 @@ extension ProjectTreeTests {
                 .package(path: ".."),
             ])
             """,
-            "Packages/Util/Package.swift": #"dependencies: [.package(path:"../../../Shared")]"#,
+            "Packages/Util/Package.swift": #"let dependencies = [.package(path:"../../../Shared")]"#,
             "Sources/App/App.swift": "app",
             "App.xcodeproj/project.pbxproj": """
             isa = XCLocalSwiftPackageReference;

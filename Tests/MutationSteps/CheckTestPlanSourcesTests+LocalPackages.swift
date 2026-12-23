@@ -24,7 +24,7 @@ extension CheckTestPlanSourcesTests {
     // the plan was made with: a change to the package is said, and nothing is said to be removed.
     func test_aLocalPackageOnlyTheCopyUses_isCompared() async throws {
         var files = recorded
-        files["Package.swift"] = #"dependencies: [.package(path: "../Core")]"#
+        files["Package.swift"] = #"let dependencies = [.package(path: "../Core")]"#
         try write(files, in: copyPath)
         try write(recorded, in: project)
         let core = ["Package.swift": "core", "Core.swift": "changed"]

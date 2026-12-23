@@ -4,21 +4,32 @@ import XCTest
 
 /// The less usual ways a scheme's test action builds a target or package.
 extension XcodeTargetSourcesTests {
-    // A package the scheme tests is built whole, though no target the scheme builds uses it.
-    func test_aLocalPackageTheSchemeTests_counts() throws {
-        try FileManager.default.createDirectory(atPath: root + "/Parsing", withIntermediateDirectories: true)
-        FileManager.default.createFile(atPath: root + "/Parsing/Package.swift", contents: Data())
-        try writeProject(objects: [
-            "MAIN": group(children: ["APPFILE"]),
-            "APPFILE": fileReference("App.swift"),
-            "PARSING": ["isa": "XCLocalSwiftPackageReference", "relativePath": "Parsing"],
-            "APP": target("App", sources: ["APPFILE"]),
-        ])
-        try writeScheme(references: [("APP", "App.xcodeproj"), ("ParsingTests", "Parsing")])
+    // Of a package a project references, xcodebuild builds a product the scheme names, though no target it builds uses
+    // it, but no target that isn't one, as a test target: it leaves the package's tests out without a word. It builds
+    // both of a package that a folder reference opens.
+    func test_aLocalPackageTheSchemeNames_countsByAProduct_orWhenAFolderReferenceOpensIt() throws {
+        try writePackage("Parsing")
+        let reference = ["isa": "XCLocalSwiftPackageReference", "relativePath": "Parsing"]
+        let folder = [
+            "isa": "PBXFileReference", "lastKnownFileType": "wrapper", "path": "Parsing", "sourceTree": "<group>",
+        ]
+        for (opening, name, counts) in [
+            (reference, "Parsing", true), (reference, "ParsingTests", false),
+            (folder, "Parsing", true), (folder, "ParsingTests", true),
+        ] {
+            try writeProject(objects: [
+                "MAIN": group(children: ["APPFILE", "PARSING"]),
+                "APPFILE": fileReference("App.swift"),
+                "PARSING": opening,
+                "APP": target("App", sources: ["APPFILE"]),
+            ])
+            try writeScheme(references: [("APP", "App.xcodeproj"), (name, "Parsing")])
 
-        let listing = try listing(arguments: ["-project", "App.xcodeproj", "-scheme", "App", "test"])
+            let listing = try listing(arguments: ["-project", "App.xcodeproj", "-scheme", "App", "test"])
 
-        XCTAssertTrue(listing.contains(root + "/Parsing/Sources/Parsing/Parser.swift"))
+            let parser = root + "/Parsing/Sources/Parsing/Parser.swift"
+            XCTAssertEqual(listing.contains(parser), counts, "\(name), \(opening)")
+        }
     }
 
     // A test target compiles a file of a folder synced for a tool the scheme doesn't build, by an exception, or the
@@ -46,9 +57,9 @@ extension XcodeTargetSourcesTests {
         XCTAssertFalse(listing.contains(root + "/Tool/main.swift"))
     }
 
-    // Xcode builds a local package no product dependency names, as a root package, and one with a remote package's
-    // name, which it stands in for, whatever target uses them.
-    func test_aLocalPackageNoTargetNames_orStandingInForARemoteOne_counts() throws {
+    // Xcode builds a local package with a remote package's name, which it stands in for, whatever target names it. It
+    // doesn't build one that no target uses.
+    func test_aLocalPackageStandingInForARemoteOne_counts_butNotOneNoTargetUses() throws {
         try writeProject(objects: [
             "MAIN": group(children: ["APPFILE"]),
             "APPFILE": fileReference("App.swift"),
@@ -68,7 +79,7 @@ extension XcodeTargetSourcesTests {
 
         let listing = try listing(arguments: ["-project", "App.xcodeproj", "-scheme", "App", "test"])
 
-        XCTAssertTrue(listing.contains(root + "/Packages/Root/Sources/Root/Root.swift"))
+        XCTAssertFalse(listing.contains(root + "/Packages/Root/Sources/Root/Root.swift"))
         XCTAssertTrue(listing.contains(root + "/Vendor/Yams/Sources/Yams/Yams.swift"))
         XCTAssertFalse(listing.contains(root + "/Packages/Unused/Sources/Unused/Unused.swift"))
     }

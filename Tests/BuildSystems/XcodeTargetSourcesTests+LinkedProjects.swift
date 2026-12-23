@@ -118,7 +118,7 @@ extension XcodeTargetSourcesTests {
         try #"<?xml version="1.0"?><Workspace version="1.0"><FileRef location="group:../Kit"></FileRef></Workspace>"#
             .write(toFile: root + "/far/away/W.xcworkspace/contents.xcworkspacedata", atomically: true, encoding: .utf8)
 
-        try writeWorkspaceScheme(targets: [("APP", "App.xcodeproj")])
+        try writeWorkspaceScheme(containers: ["Kit"], targets: [("APP", "App.xcodeproj")])
 
         let named = try listing(arguments: ["-workspace", "App.xcworkspace", "-scheme", "App", "test"])
 

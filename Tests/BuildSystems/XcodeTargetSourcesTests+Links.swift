@@ -235,8 +235,29 @@ extension XcodeTargetSourcesTests {
         XCTAssertFalse(listing.contains(root + "/Base/Sources/Base/Base.swift"))
     }
 
+    // Xcode opens the packages below a synced folder, at any depth, as it does one a folder reference names, whether a
+    // target owns the folder or not. Not one inside another package.
+    func test_thePackagesBelowASyncedFolder_count() throws {
+        try writePackage("Packages/Core")
+        try writePackage("Packages/More/Deeper/Kit", naming: ["../../../../Base"])
+        try writePackage("Packages/Core/Examples/Demo", naming: ["../../../../Unused"])
+        try writePackage("Base")
+        try writePackage("Unused")
+        try writeProject(objects: [
+            "MAIN": group(children: ["PACKAGES"]),
+            "PACKAGES": ["isa": "PBXFileSystemSynchronizedRootGroup", "path": "Packages", "sourceTree": "<group>"],
+        ])
+
+        let listing = try listing()
+
+        XCTAssertTrue(listing.contains(root + "/Packages/Core/Sources/Core/Core.swift"))
+        XCTAssertTrue(listing.contains(root + "/Packages/More/Deeper/Kit/Sources/Kit/Kit.swift"))
+        XCTAssertTrue(listing.contains(root + "/Base/Sources/Base/Base.swift"))
+        XCTAssertFalse(listing.contains(root + "/Unused/Sources/Unused/Unused.swift"))
+    }
+
     // Through a link back to a folder above, each time round a circle is a new path, so the search stops at a package
-    // it has already come through. xcodebuild refuses such a circle unless it is in a branch that isn't taken.
+    // it has already come through. A build can have such a circle, as in a branch that isn't taken.
     func test_aCircleThroughALink_ends() throws {
         try writePackage("Base", naming: ["next/Core"])
         try link("Base/next", to: "..")
@@ -248,6 +269,32 @@ extension XcodeTargetSourcesTests {
 
         // Base, and Core by `next/Core`; without the check, as many as the paths are long enough for.
         XCTAssertEqual(try listing().packagePaths.count, 2)
+    }
+
+    // On the way through Core, the search stops at the Core that Kit names by another link, as it came through it. On
+    // the way through Middle it goes on there, to the Base beside that link, whichever way comes first.
+    func test_aPackageACircleStoppedTheSearchAt_isFollowedOnAWayWithoutIt() throws {
+        try writePackage("shared/Core", naming: ["../Base", "../../Kit"])
+        try link("one/Core", to: "../shared/Core")
+        try link("two/Core", to: "../shared/Core")
+        try writePackage("one/Base")
+        try writePackage("two/Base")
+        try writePackage("Kit", naming: ["../two/Core"])
+
+        // The packages a project references are followed in the order of their paths.
+        for middle in ["first/Middle", "way/Middle"] {
+            try writePackage(middle, naming: ["../../Kit"])
+            try writeProject(objects: [
+                "MAIN": group(children: []),
+                "CORE": ["isa": "XCLocalSwiftPackageReference", "relativePath": "one/Core"],
+                "MIDDLE": ["isa": "XCLocalSwiftPackageReference", "relativePath": middle],
+            ])
+
+            let listing = try listing()
+
+            XCTAssertTrue(listing.contains(root + "/one/Base/Sources/Base/Base.swift"), middle)
+            XCTAssertTrue(listing.contains(root + "/two/Base/Sources/Base/Base.swift"), middle)
+        }
     }
 
     // Xcode takes a local package for a remote one of the same name by the name of the link it is reached by, not the
@@ -274,12 +321,15 @@ extension XcodeTargetSourcesTests {
         XCTAssertTrue(listing.contains(root + "/Forks/yams-fork/Sources/Yams/Yams.swift"))
     }
 
-    /// Writes a package manifest in `folder`, relative to the root, that depends on the local packages at `paths`.
-    func writePackage(_ folder: String, naming paths: [String] = []) throws {
+    /// Writes a package manifest in `folder`, relative to the root, that depends on the local packages at `paths` and
+    /// declares one product, `product` as Swift code, or else a library named after the folder.
+    func writePackage(_ folder: String, naming paths: [String] = [], product: String? = nil) throws {
         let path = root + (folder.hasPrefix("/") ? "" : "/") + folder
         try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
         let dependencies = paths.map { #".package(path: "\#($0)")"# }.joined(separator: ", ")
-        try #"let package = Package(name: "\#(path.lastPathComponent)", dependencies: [\#(dependencies)])"#
+        let name = path.lastPathComponent
+        let declared = product ?? #".library(name: "\#(name)", targets: ["\#(name)"])"#
+        try #"let package = Package(name: "\#(name)", products: [\#(declared)], dependencies: [\#(dependencies)])"#
             .write(toFile: path + "/Package.swift", atomically: true, encoding: .utf8)
     }
 
@@ -291,14 +341,14 @@ extension XcodeTargetSourcesTests {
     }
 
     /// Writes the shared scheme App of `container`, App.xcworkspace by default, whose build action builds for testing
-    /// the packages in `containers`, relative to the folder that holds it, and the targets `targets`, by ID and
-    /// container.
+    /// the packages in `containers`, relative to the folder that holds it, by the products of their folders' names, and
+    /// the targets `targets`, by ID and container.
     func writeWorkspaceScheme(
         containers: [String] = [],
         targets: [(id: String, container: String)] = [],
         in container: String? = nil
     ) throws {
-        let entries = containers.map { ("Tests", $0) } + targets
+        let entries = containers.map { ($0.lastPathComponent, $0) } + targets
         let references = entries.map { entry in
             #"<BuildActionEntry buildForTesting = "YES"><BuildableReference BlueprintIdentifier = "\#(entry.0)" "#
                 + #"ReferencedContainer = "container:\#(entry.1)"/></BuildActionEntry>"#

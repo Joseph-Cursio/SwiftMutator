@@ -368,7 +368,10 @@ they are a usage error, with status 64.
   path from the project, such as `../Core/Sources/Core/Core.swift`. Only literal paths are followed.
   When `../Core` is a symbolic link, the paths in its own `Package.swift` start from the link, as they
   do for SwiftPM and Xcode, not from the folder it points to. A link inside your project to a package
-  outside it counts too, under the path of the folder it points to.
+  outside it counts too, under the path of the folder it points to. When a link outside your project
+  leads to a package inside it, the package's files count once, under their paths in the project, so
+  a `--resume-ignoring` glob needs only those. The link itself counts under its own path, `../Core`:
+  pointing it at another package is a change.
   With `swift test`, a package that a `Package.swift` names counts only if it is in use, as
   `swift package describe` lists it: one named in an `if` that isn't taken, or only in a
   `Package@swift-5.9.swift` that this Swift doesn't read, doesn't. Every package named counts when
@@ -439,7 +442,9 @@ changes that can reach its mutant's target (see **The package's targets** below)
   - a change to any other file: `Package.swift`, `Package.resolved`, a resource or fixture, a macro's
     or a plugin's file, a file two targets compile, or a removed file, which no target lists any more;
   - any change, for a mutant in a file no such target compiles alone;
-  - any change, in an Xcode project, or when describe fails.
+  - any change, in an Xcode project, or when describe fails;
+  - any change, when a local package outside the project leads back into it: by a link to a package
+    there, or by naming one there or one by a path it computes.
 
   An executable that no test target depends on is taken to be run by every test, as a process. One
   that a test target depends on is taken to be reached only through that target, so a test in

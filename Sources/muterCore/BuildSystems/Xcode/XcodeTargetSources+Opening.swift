@@ -36,8 +36,11 @@ extension XcodeTargetSources {
             return .success(Opened(container: (false, parent), projects: [parent]))
         }
         if container.path.hasSuffix("/.swiftpm/xcode/package.xcworkspace") {
+            // Without the `.` of `./.swiftpm`, as every other package's path is.
             let package = parent.deletingLastPathComponent.deletingLastPathComponent
-            return .success(Opened(container: container, packages: [package]))
+            return .success(
+                Opened(container: container, packages: [XcodeBuildConditions.lexicallyNormalized(package)])
+            )
         }
 
         // xcodebuild resolves the links in the workspace's own path first, so a location's `..` goes from there.
@@ -59,6 +62,22 @@ extension XcodeTargetSources {
             return .failure(Failure(reason: "\(relative(container.path, to: root)) names no project or package"))
         }
         return .success(Opened(container: container, projects: projects, packages: packages))
+    }
+
+    /// The local packages at any depth below `folder`, one synced with a project's group, which Xcode opens as it does
+    /// a package a folder reference names. Not one that is the folder itself, or is inside another package, as Xcode
+    /// 27.3 was seen to do.
+    static func packages(below folder: FilePath) -> [FilePath] {
+        guard let paths = FileManager.default.enumerator(atPath: folder) else { return [] }
+        var packages: [FilePath] = []
+        while let path = paths.nextObject() as? FilePath {
+            let isAFolder = paths.fileAttributes?[.type] as? FileAttributeType == .typeDirectory
+            if isAFolder, FileManager.default.fileExists(atPath: "\(folder)/\(path)/Package.swift") {
+                packages.append(folder + "/" + path)
+                paths.skipDescendants()
+            }
+        }
+        return packages
     }
 
     /// Whether the last part of `path` is a symbolic link. Xcode doesn't open a package by a workspace entry, or a

@@ -37,6 +37,25 @@ extension FingerprintProjectTreeTests {
         XCTAssertEqual(said.value, [], "the copy holds what the plan left there")
     }
 
+    // A link outside the project leads to a package in it, which the plan's copy builds from the project, not from the
+    // copy: what the project holds is recorded too, by the link.
+    func test_inATestPlansRun_aPackageInTheProjectThatALinkOutsideLeadsTo_isRecordedAsTheProjectHasIt() async throws {
+        let files = ["Package.swift": #".package(path: "../Link")"#, "Core/Package.swift": "core"]
+        try write(files, in: project)
+        try write(files, in: copyPath)
+        let root = project.deletingLastPathComponent
+        try FileManager.default.createSymbolicLink(atPath: "\(root)/Link", withDestinationPath: "project/Core")
+        current.listProjectFiles = { _ in nil }
+        testPlan(at: "\(project)/muter-mappings.json", mutatedFiles: nil, sources: try projectTree(of: files))
+
+        state.apply(try await sut.run(with: state))
+
+        XCTAssertEqual(
+            state.projectTree?.files.keys.sorted(),
+            ["../Link", "../Link/Package.swift", "Core/Package.swift", "Package.swift"]
+        )
+    }
+
     // A fix by hand is never refused: the run says which files with mutants differ from what the plan left in the
     // copy, and tests them as they are. A file outside the copy isn't compared.
     func test_inATestPlansRun_aFileFixedByHand_isSaid_andTestedAsItIs() async throws {

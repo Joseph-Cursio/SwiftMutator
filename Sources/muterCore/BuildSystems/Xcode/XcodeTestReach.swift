@@ -12,7 +12,7 @@ struct XcodeTargetKey: Hashable {
 /// targets each depends on, explicitly or by linking or embedding another target's product, its host app, and the
 /// target it tests, across the projects read. Nil when SwiftMutator can't tell: no `-scheme`, no scheme file, a scheme
 /// that names no test target and lets Xcode make its test plan, or a reference, dependency or host it can't follow.
-/// The packages a scheme names are left alone: a local package counts whole (`XcodeTargetSources`).
+/// It doesn't follow the targets in a package: a local package counts whole (`XcodeTargetSources`).
 enum XcodeTestReach {
     /// A project read, by its path with its links resolved.
     typealias Projects = [FilePath: ProjectFile]
@@ -20,29 +20,31 @@ enum XcodeTestReach {
     /// The kinds of bundle a test host or bundle loader setting names, by the extension of its product.
     static let bundleExtensions: Set = ["app", "appex", "framework", "bundle", "xctest", "xpc"]
 
-    /// The targets the scheme's test action builds, and the local packages it names, which it builds whole, by their
-    /// paths from the folder that holds the scheme's workspace or project where xcodebuild reads it.
+    /// The targets the scheme's test action builds, and the local packages it names targets or products of, with
+    /// their names, by the packages' paths from the folder that holds the scheme's workspace, project or package where
+    /// xcodebuild reads it.
     struct Reach: Equatable {
         let targets: Set<XcodeTargetKey>
-        let packages: Set<FilePath>
+        let packages: [FilePath: Set<String>]
     }
 
-    /// `places` says where xcodebuild reads each project of `projects`, which a scheme's paths go from.
+    /// `places` says where xcodebuild reads each project of `projects`, which a scheme's paths go from, and `opened`
+    /// what the test command opens, with the local packages a project opens too: any can hold the scheme.
     static func reached(
         in projects: Projects,
         readFrom places: [FilePath: FilePath],
-        container: (isWorkspace: Bool, path: FilePath),
+        opened: XcodeTargetSources.Opened,
         arguments: [String],
         fileManager: FileSystemManager
     ) -> Reach? {
         let given = XcodebuildArguments(arguments).arguments.last { argument in
             argument.kind == .option && argument.name == "-scheme" && argument.written.count > 1
         }
-        guard let schemeName = given?.written[1],
-              let (scheme, base) = scheme(named: schemeName, in: container, projects: projects, places: places)
-        else {
-            return nil
-        }
+        guard let schemeName = given?.written[1] else { return nil }
+        let held = schemes(named: schemeName, in: opened.container, projects: projects, places: places)
+            + schemes(named: schemeName, heldBy: opened.packages)
+        guard held.count == 1, let only = held.first, let scheme = XcodeScheme(only.text) else { return nil }
+        let base = only.base
         var references = scheme.targets
         for plan in scheme.testPlans {
             let path = XcodeBuildConditions.lexicallyNormalized(base + "/" + plan)
@@ -53,7 +55,7 @@ enum XcodeTestReach {
             }
             references += targets
         }
-        let namesNoTest = scheme.testPlans.isEmpty && !scheme.targets.contains { reference in
+        let namesNoTest = scheme.testPlans.isEmpty && !scheme.hasATestable && !scheme.targets.contains { reference in
             key(of: reference, base: base, projects: projects).map { key in
                 isATestTarget(projects[key.project]?.objects[key.id] ?? [:])
             } ?? false
@@ -63,13 +65,13 @@ enum XcodeTestReach {
         }
 
         var seeds: [XcodeTargetKey] = []
-        var packages: Set<FilePath> = []
+        var packages: [FilePath: Set<String>] = [:]
         for reference in references {
             let path = XcodeBuildConditions.lexicallyNormalized(
                 reference.container.isEmpty ? base : base + "/" + reference.container
             )
             if !path.hasSuffix(".xcodeproj"), fileManager.fileExists(atPath: path + "/Package.swift") {
-                packages.insert(path)
+                packages[path, default: []].insert(reference.identifier)
                 continue
             }
             guard let key = key(of: reference, base: base, projects: projects) else {
@@ -85,32 +87,43 @@ enum XcodeTestReach {
         XcodeTargetSources.testProductTypes.contains(target["productType"] as? String ?? "")
     }
 
-    /// The scheme named `name`, shared or a user's, of the workspace or project `container`, or of a project a
-    /// workspace opens, with the folder its references are relative to: the one that holds its workspace or project
-    /// where xcodebuild reads it, `container` with its links resolved, and a project as `places` says.
-    /// As xcodebuild reads them: shared ones, and the user's own. Nil when it finds none, or one in more than one
-    /// container, as it can't tell which xcodebuild opens, or none but another user's of that name, which xcodebuild
-    /// doesn't read, so that it may make a scheme of its own.
-    private static func scheme(
+    /// The scheme files named `name`, shared or a user's, of the workspace or project `container`, and of the projects
+    /// a workspace opens, each with the folder its references are relative to: the one that holds its workspace or
+    /// project where xcodebuild reads it, `container` with its links resolved, and a project as `places` says.
+    /// As xcodebuild reads them: shared ones, and the user's own. With more than one, it can't be told which xcodebuild
+    /// opens; with none, or none but another user's of that name, which xcodebuild doesn't read, it may make a scheme
+    /// of its own.
+    private static func schemes(
         named name: String,
         in container: (isWorkspace: Bool, path: FilePath),
         projects: Projects,
         places: [FilePath: FilePath]
-    ) -> (XcodeScheme, base: FilePath)? {
+    ) -> [(text: String, base: FilePath)] {
         let opened = (path: container.path, place: container.path.canonicalPath)
         let named = container.isWorkspace ? projects.keys.sorted().map { ($0, places[$0] ?? $0) } : []
-        var found: [(text: String, base: FilePath)] = []
-        for (folder, place) in [opened] + named {
-            for schemes in ["xcshareddata", "xcuserdata/\(NSUserName()).xcuserdatad"] {
-                let path = "\(folder)/\(schemes)/xcschemes/\(name).xcscheme"
-                if let text = try? String(contentsOfFile: path, encoding: .utf8) {
-                    found.append((text, place.deletingLastPathComponent))
-                    break
-                }
-            }
+        return ([opened] + named).compactMap { folder, place in
+            schemeFile(named: name, in: folder).map { ($0, place.deletingLastPathComponent) }
         }
-        guard found.count == 1, let only = found.first else { return nil }
-        return XcodeScheme(only.text).map { ($0, only.base) }
+    }
+
+    /// The scheme file named `name` in `folder`, a workspace, a project or a package's `.swiftpm/xcode`: the shared
+    /// one, or else the user's own.
+    private static func schemeFile(named name: String, in folder: FilePath) -> String? {
+        ["xcshareddata", "xcuserdata/\(NSUserName()).xcuserdatad"].lazy
+            .map { "\(folder)/\($0)/xcschemes/\(name).xcscheme" }
+            .compactMap { try? String(contentsOfFile: $0, encoding: .utf8) }
+            .first
+    }
+
+    /// The scheme files named `name`, shared or the user's, that `packages` hold, each with its package's folder, which
+    /// its references are relative to.
+    private static func schemes(
+        named name: String,
+        heldBy packages: [FilePath]
+    ) -> [(text: String, base: FilePath)] {
+        packages.compactMap { package in
+            schemeFile(named: name, in: package + "/.swiftpm/xcode").map { ($0, package) }
+        }
     }
 
     /// The target `reference` names, of a project read, its container relative to `base`; nil if it names none.
@@ -172,29 +185,6 @@ enum XcodeTestReach {
             next.append(XcodeTargetKey(project: key.project, id: tested))
         }
         return next
-    }
-
-    /// The local package references, by their objects' IDs, whose products the targets in `reached` use; nil when one
-    /// uses a product of a package it doesn't name, which could be any of them.
-    static func localPackagesUsed(by reached: Set<XcodeTargetKey>, in projects: Projects) -> Set<XcodeTargetKey>? {
-        var used: Set<XcodeTargetKey> = []
-        for key in reached {
-            guard let file = projects[key.project], let target = file.objects[key.id] else { continue }
-            var products = target["packageProductDependencies"] as? [String] ?? []
-            for id in (target["dependencies"] as? [String] ?? []) + (target["buildPhases"] as? [String] ?? []) {
-                let object = file.objects[id] ?? [:]
-                products += (object["productRef"] as? String).map { [$0] } ?? []
-                products += (object["files"] as? [String] ?? []).compactMap { buildFile in
-                    file.objects[buildFile]?["productRef"] as? String
-                }
-            }
-            for product in products {
-                guard let dependency = file.objects[product] else { continue }
-                guard let package = dependency["package"] as? String else { return nil }
-                used.insert(XcodeTargetKey(project: key.project, id: package))
-            }
-        }
-        return used
     }
 
     /// The object a container item proxy in the project at `project` names: in that project, or in another one
