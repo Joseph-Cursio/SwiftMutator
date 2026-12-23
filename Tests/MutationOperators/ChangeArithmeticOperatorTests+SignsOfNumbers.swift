@@ -147,6 +147,44 @@ extension ChangeArithmeticOperatorTests {
         XCTAssertEqual(try mutants(of: "func f() { _ = a / (\"b\" + c).count }"), ["_ = a * (\"b\" + c).count"])
     }
 
+    // A `??` gives either side and a ternary either branch, so a literal there shows what the parentheses give.
+    func test_aStringOrArrayLiteralThatACoalescingOrATernaryGives_counts() throws {
+        for code in [
+            "_ = folder / (name ?? \"x\")",
+            "_ = folder / (name ?? other ?? \"x\")",
+            "_ = folder / (isMain ? \"main\" : name)",
+            "_ = folder / (isMain ? name : \"other\")",
+            "_ = folder / (isMain ? name : isTest ? name : \"other\")",
+            "_ = folder / (isMain ? name ?? \"x\" : name)",
+            "_ = folder / (isMain ? name : name + \"x\")",
+            "_ = itemCount + (more ?? [])",
+            "_ = folder / (names[0] as? String ?? \"x\")",
+            "_ = folder / (other ?? names[0] as! String)",
+            "_ = folder / (isMain ? name : \"b\" as String)",
+            "_ = itemCount + (more as! [Int])",
+        ] {
+            XCTAssertEqual(try mutants(of: "func f() { \(code) }"), [], code)
+        }
+        // A cast gives the type it names, not what it casts.
+        XCTAssertEqual(
+            try mutants(of: "func f() { _ = a / ([\"b\"] as? Int ?? 1) }"),
+            ["_ = a * ([\"b\"] as? Int ?? 1)"]
+        )
+        // In a condition, a literal is only compared, and what a project's own operator gives isn't what it takes.
+        XCTAssertEqual(
+            try mutants(of: "func f() { _ = a / (b == \"c\" ? 1 : 2) }"),
+            ["_ = a * (b == \"c\" ? 1 : 2)"]
+        )
+        XCTAssertEqual(
+            try mutants(of: "func f() { _ = a / (b ? c : d == \"e\" ? 1 : 2) }"),
+            ["_ = a * (b ? c : d == \"e\" ? 1 : 2)"]
+        )
+        XCTAssertEqual(
+            try mutants(of: "func f() { _ = a / (b ? \"c\" : d |> e) }"),
+            ["_ = a * (b ? \"c\" : d |> e)"]
+        )
+    }
+
     // A literal inside a call, or the string a member is read from, or past the end of the run, doesn't count.
     func test_aStringOrArrayLiteralOutsideTheRun_doesNotCount() throws {
         XCTAssertEqual(try mutants(of: "func f() { _ = g(\"a\") + 1 }"), ["_ = g(\"a\") - 1"])

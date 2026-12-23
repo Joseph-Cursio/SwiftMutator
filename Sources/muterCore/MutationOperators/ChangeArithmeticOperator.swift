@@ -172,16 +172,45 @@ private extension ExprSyntax {
         return isACount
     }
 
-    /// Whether this is a string or array literal, or a calculation that holds one, as in `dir / (name + ".swift")`.
+    /// Whether this is a string or array literal, or a calculation, a `??` or a ternary that gives one, as in
+    /// `dir / (name + ".swift")`, `dir / (name ?? "x")`, `dir / (any as! String)` or `dir / (isMain ? "main" : name)`.
     var showsAStringOrArray: Bool {
         if let wrapped {
             return wrapped.showsAStringOrArray
         }
         if let sequence = self.as(SequenceExprSyntax.self) {
-            return sequence.elements.allSatisfy(\.isInAnArithmeticRun)
-                && sequence.elements.contains(where: \.showsAStringOrArray)
+            // What an operator of the project's gives can't be told from what it takes.
+            return !sequence.elements.contains(where: \.isDeclaredOperator)
+                && Self.givesAStringOrArray(sequence.elements[...])
         }
         return self.is(StringLiteralExprSyntax.self) || self.is(ArrayExprSyntax.self)
+    }
+
+    /// Whether `terms`, a sequence or the end of one, gives a string or an array. A ternary gives one of its branches,
+    /// so a string in its condition says nothing: `n / (name == "x" ? 1 : 2)`.
+    private static func givesAStringOrArray(_ terms: Slice<ExprListSyntax>) -> Bool {
+        guard let index = terms.firstIndex(where: { $0.is(UnresolvedTernaryExprSyntax.self) }) else {
+            return terms.allSatisfy {
+                $0.isInAnArithmeticRun || $0.isNilCoalescing || $0.is(UnresolvedAsExprSyntax.self)
+            }
+                && terms.split(whereSeparator: \.isNilCoalescing).contains(where: isAStringOrArray)
+        }
+        return terms[index].as(UnresolvedTernaryExprSyntax.self)?.thenExpression.showsAStringOrArray == true
+            || givesAStringOrArray(terms[terms.index(after: index)...])
+    }
+
+    /// Whether `operand`, one side of a `??`, is a string or an array. A cast gives the type it names, whatever it
+    /// casts, as in `names["a"] as? String`.
+    private static func isAStringOrArray(_ operand: Slice<ExprListSyntax>) -> Bool {
+        guard let cast = operand.lastIndex(where: { $0.is(UnresolvedAsExprSyntax.self) }) else {
+            return operand.contains(where: \.showsAStringOrArray)
+        }
+        let type = operand[operand.index(after: cast)...].first?.as(TypeExprSyntax.self)?.type
+        return type?.is(ArrayTypeSyntax.self) == true || type?.as(IdentifierTypeSyntax.self)?.name.text == "String"
+    }
+
+    private var isNilCoalescing: Bool {
+        self.as(BinaryOperatorExprSyntax.self)?.operator.text == "??"
     }
 
     /// What is in the parentheses, or after the `try`, `await` or `unsafe`, if this is one of those.
