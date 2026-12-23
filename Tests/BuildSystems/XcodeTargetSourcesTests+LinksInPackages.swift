@@ -54,6 +54,11 @@ extension XcodeTargetSourcesTests {
             #".target(name: "Core")]); package.targets[0].path = folder; print(["#,
             #".target(name: "Core", path: "Code")]); package.targets[0].path! += "s/Core"; print(["#,
             #".target(name: "Core", path: "Code")]); package.targets[0].path!.append("s/Core"); print(["#,
+            // In an extension of `Target`, which can name its own members alone.
+            #".core]); extension Target { static var core: Target { target(name: name) } }; print(["#,
+            #".target(name: "Core")]); extension Target { func move() { path = folder } }; print(["#,
+            #".target(name: "Core", path: "Code")]); extension Target { func move() { path! += folder } }; print(["#,
+            #".target(name: "Core", path: "Code")]); extension Target { func move() { path?.append("s") } }; print(["#,
         ].enumerated() {
             try writeCore(targets: targets)
             try linkFromAnywhere("Core/Computed\(number)", to: "Computed\(number)")

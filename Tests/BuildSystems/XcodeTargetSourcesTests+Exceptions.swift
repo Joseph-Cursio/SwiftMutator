@@ -143,6 +143,40 @@ extension XcodeTargetSourcesTests {
         }
     }
 
+    // An extension can make a dependency by a bare `package(path:)`, or pass the function on, and any name can be in
+    // backticks. What the function is given can't be read.
+    func test_aLocalDependencyMadeInAnotherWay_isFollowed_orFailsTheListing() throws {
+        try writePackage("Rules")
+        try writeProject(objects: [
+            "MAIN": group(children: []),
+            "CORE": ["isa": "XCLocalSwiftPackageReference", "relativePath": "Core"],
+        ])
+        let helper = { (body: String) in
+            """
+            let package = Package(name: "Core", dependencies: [.local("Rules")])
+            extension Package.Dependency {
+                static func local(_ name: String) -> Package.Dependency { \(body) }
+            }
+            """
+        }
+        for (manifest, isRead) in [
+            (helper(#"package(path: "../Rules")"#), true),
+            (helper(#"package(path: "../\(name)")"#), false),
+            (#"let package = Package(name: "Core", dependencies: [.`package`(path: "../Rules")])"#, true),
+            (#"let local = ["../Rules"].map(Package.Dependency.package(path:))"#, false),
+            (#"let local = ["../Rules"].map(Package.Dependency.package)"#, false),
+        ] {
+            try FileManager.default.createDirectory(atPath: root + "/Core", withIntermediateDirectories: true)
+            try manifest.write(toFile: root + "/Core/Package.swift", atomically: true, encoding: .utf8)
+
+            if isRead {
+                XCTAssertEqual(try listing().packagePaths, [root + "/Core", root + "/Rules"], manifest)
+            } else {
+                XCTAssertNotNil(try listingFailure(), manifest)
+            }
+        }
+    }
+
     // A comment in the call, with parentheses of its own, doesn't hide the path, and a call in one names none.
     func test_aLocalDependencyWithACommentInItsCall_isFollowed() throws {
         try writePackage("Rules")

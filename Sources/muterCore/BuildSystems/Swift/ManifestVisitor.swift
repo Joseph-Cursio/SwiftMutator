@@ -44,7 +44,7 @@ final class ManifestVisitor: SyntaxVisitor {
     private(set) var dependsOnARemotePackage = false
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        if let called = node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text {
+        if let called = Self.name(of: node.calledExpression) {
             addTarget(calling: called, with: node.arguments)
             addProduct(calling: called, with: node.arguments)
             if called == "package" {
@@ -54,13 +54,50 @@ final class ManifestVisitor: SyntaxVisitor {
         return .visitChildren
     }
 
+    /// The name of what `called` calls, without its backticks: of a member, as `.target` or `Target.target`, or a bare
+    /// `target`, as an extension of `Target` can call it.
+    private static func name(of called: ExprSyntax) -> String? {
+        let named = called.as(MemberAccessExprSyntax.self)?.declName ?? called.as(DeclReferenceExprSyntax.self)
+        return named?.baseName.identifier?.name
+    }
+
+    /// `path = folder`, `path += "/Kit"` or `path?.append("/Kit")` in an extension of `Target`, with the operators not
+    /// yet folded.
+    override func visit(_ node: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
+        let elements = Array(node.elements)
+        for (assigned, sign) in zip(elements, elements.dropFirst())
+            where sign.is(AssignmentExprSyntax.self) || sign.is(BinaryOperatorExprSyntax.self) {
+            computesATarget = computesATarget || Self.isABarePath(assigned)
+        }
+        return .visitChildren
+    }
+
+    /// Whether `expression` is `path`, `path!` or `path?`, of nothing.
+    private static func isABarePath(_ expression: ExprSyntax) -> Bool {
+        let unwrapped = expression.as(ForceUnwrapExprSyntax.self)?.expression
+            ?? expression.as(OptionalChainingExprSyntax.self)?.expression
+            ?? expression
+        return unwrapped.as(DeclReferenceExprSyntax.self)?.baseName.text == "path"
+    }
+
     /// `target.path = "Code/\(target.name)"`, or `package.targets[0].path! += "/Kit"`: any use of something's path is
     /// taken to change a target's. An argument label isn't one.
     override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-        if node.base != nil, node.declName.baseName.text == "path" {
+        if node.base != nil, node.declName.baseName.text == "path" || node.base.map(Self.isABarePath) ?? false {
             computesATarget = true
         }
+        addPackage(madeBy: node)
         return .visitChildren
+    }
+
+    /// `.map(Package.Dependency.package(path:))`, which names the function rather than call it, so that what it is
+    /// given can't be read.
+    private func addPackage(madeBy function: MemberAccessExprSyntax) {
+        let isCalled = function.parent?.as(FunctionCallExprSyntax.self)?.calledExpression.id == function.id
+        guard !isCalled, Self.name(of: ExprSyntax(function)) == "package" else { return }
+        let labels = function.declName.argumentNames?.arguments.map(\.name.text)
+        computesAPackagePath = computesAPackagePath || labels?.contains("path") ?? true
+        dependsOnARemotePackage = dependsOnARemotePackage || labels.map { !$0.contains("path") } ?? true
     }
 
     private func addPackage(with arguments: LabeledExprListSyntax) {
