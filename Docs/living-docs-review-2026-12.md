@@ -57,7 +57,7 @@ Confirmed by running on 2026-12-23, for FlipBooleanLiteral, and now pinned in Sp
 - The plan's behaviours all hold: every literal is flipped but a whole condition, a whole clause of one, a pattern and what is in a `#if` condition; the mutant is placed at the literal; a `muter:` comment beside the literal is read. Its coverage is left to exclusions/coverage.feature, and the values that aren't dropped to exclusions/no_place_for_a_switch.feature. **(run)**
 - What a pattern is matched against is flipped, as in `if case true = check(false)`. Docs/mutation_operators.md didn't say so, or where a report places the mutant, and now says both. **(run)**
 - Flipped, `while !false` and `let on = true; while on {}` leave a function without the `return` it needs, and `case true:` leaves a `switch` that isn't exhaustive, as the docs say. Checked with the compiler. **(run)**
-- `while unsafe true`, and the same with `try` or `await`, is flipped, and the mutant doesn't compile where the code relies on the loop: #457. The feature states what should happen, tagged `@wip`. **(run)**
+- `while unsafe true`, and the same with `try` or `await`, was flipped, and the mutant didn't compile where the code relies on the loop. Fixed for #457. **(run)**
 - Patterns are all left alone, but most would compile flipped: only a `switch` with no `default` needs the rule. The docs and the feature now say so. Checked with the compiler. **(run)**
 
 ## Where the docs and the code disagree
