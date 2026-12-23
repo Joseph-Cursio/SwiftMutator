@@ -320,8 +320,7 @@ Feature: ReplaceReturnValue replaces what a body returns with an empty value: ni
         | String  | " "       | ""    |
         | Mode?   | Mode.none | nil   |
 
-    # #471: each is the empty value written another way, and still gets a mutant, which no test can kill.
-    @wip
+    # The standard library's types all start empty, or at zero.
     Scenario Outline: <value>, returned as <type>, is left alone, though it isn't a literal
       Given the Swift file:
         """swift
@@ -333,6 +332,7 @@ Feature: ReplaceReturnValue replaces what a body returns with an empty value: ni
       Examples:
         | type          | value           |
         | [Int]         | [Int]()         |
+        | [Int]         | Array<Int>()    |
         | [Int]         | .init()         |
         | Set<Int>      | Set()           |
         | [String: Int] | [String: Int]() |
@@ -340,6 +340,37 @@ Feature: ReplaceReturnValue replaces what a body returns with an empty value: ni
         | Int           | Int()           |
         | Double        | .zero           |
         | Double        | Double.zero     |
+
+    # For an optional, .zero and .init() are the wrapped type's, which isn't nil.
+    Scenario Outline: <value>, returned as <type>, isn't known to be empty, so it is replaced with <empty>
+      Given the Swift file:
+        """swift
+        func f() -> <type> { return <value> }
+        """
+      When ReplaceReturnValue looks for mutants
+      Then the changes are:
+        | before  | after   |
+        | <value> | <empty> |
+
+      Examples:
+        | type   | value        | empty |
+        | [Int]  | Array(items) | []    |
+        | Int    | Row.zero     | 0     |
+        | Int?   | .zero        | nil   |
+        | Int?   | .init()      | nil   |
+        | [Int]? | [Int]()      | nil   |
+
+    Scenario: A file's own Int may have any zero, so it is replaced
+      Given the Swift file:
+        """swift
+        enum Int { static let zero: Swift.Int = 7 }
+        func f() -> Swift.Int { return Int.zero }
+        func g() -> Swift.Int { return Swift.Int.zero }
+        """
+      When ReplaceReturnValue looks for mutants
+      Then the changes are:
+        | line | before   | after |
+        | 2    | Int.zero | 0     |
 
   Rule: An if or switch that gives a value, and a value under try?, are left alone
 
@@ -597,6 +628,7 @@ Feature: ReplaceReturnValue replaces what a body returns with an empty value: ni
         | Int    | (n() ?? (0))      |
         | Int?   | n() ?? nil        |
         | [Int]  | n() ?? []         |
+        | [Int]  | n() ?? [Int]()    |
         | String | n() ?? ""         |
         | Int    | n() ?? (unsafe 0) |
 

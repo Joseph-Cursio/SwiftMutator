@@ -78,7 +78,7 @@ Confirmed by running on 2026-12-23, for SwapTernary, and now pinned in Specs/Fea
 Confirmed by running on 2026-12-23, for ReplaceReturnValue, and now pinned in Specs/Features/operators/replace_return_value.feature:
 
 - The plan's behaviours all hold. Docs/mutation_operators.md now also says that any attribute in a `#if`, a project's own global actor, and an attribute in a closure's signature count as a possible builder, though Swift takes no builder in a closure's signature, and Docs/why-a-fork.md names subscripts (item 14 below, #386). Whether the two operators should agree on what is a builder is still open there. **(run)**
-- An empty value that isn't a literal, as `[Int]()`, `String()` or `.zero`, gets a mutant that changes nothing. Not fixed: #471, `@wip` in the feature. Measured with a run. **(run)**
+- An empty value that isn't a literal, as `[Int]()`, `String()` or `.zero`, got a mutant that changes nothing, which a run counted as survived. Fixed since (#471): such a value is left alone. **(run)**
 - The one expression of a `#if` clause, which the function returns, gets no mutant from this operator or ReplaceBooleanValue. The docs now say so. **(run)**
 
 ## Where the docs and the code disagree

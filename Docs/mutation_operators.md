@@ -462,7 +462,7 @@ An optional gets `nil` alone, whatever it wraps, so `-> [Int]?` and `-> Int?` ge
 
 Some values are left alone:
 
-* **A value that already is the empty one,** whose mutant would change nothing: `nil`, `.none` or `Optional.none` for an optional, `[]`, `[:]`, an empty string literal of any kind, and a number literal whose value is zero, as `0`, `0.0` or `0x0`, inside any parentheses, `try`, `await` and `unsafe`. An empty value written another way, as `[Int]()` or `.zero`, isn't recognised yet, so its mutant always survives (#471).
+* **A value that already is the empty one,** whose mutant would change nothing: `nil`, `.none` or `Optional.none` for an optional, `[]`, `[:]`, an empty string literal of any kind, and a number literal whose value is zero, as `0`, `0.0` or `0x0`, inside any parentheses, `try`, `await` and `unsafe`. `.zero`, or a number type's own, as `Double.zero`, is left alone too, and so is a call with no arguments of the initializer of one of the types above, as `[Int]()`, `Set()`, `String()` or `.init()`. For an optional, `.zero` and `.init()` are replaced, as they are the wrapped type's and not `nil`. Another type's zero, as `Row.zero`, is replaced as well, as it may be anything.
 * **An `if` or `switch` expression, and its branches:** neither the whole expression nor a branch's value is replaced, though a `return` inside an `if` or `switch` statement still is.
 * **An expression that a `#if` clause returns without a `return`,** though what a `return` in a clause gives is replaced.
 * **What a closure that doesn't write its return type returns,** as in `items.map { $0.name }`. A `return` in one is the closure's, even inside a function whose return type has an empty value.

@@ -9,7 +9,7 @@ enum EmptyValue: Equatable {
     case zero
 
     /// The standard library's numeric types, whose empty value is `0`, and CoreGraphics' `CGFloat`.
-    private static let numbers: Set<String> = [
+    static let numbers: Set<String> = [
         "Int", "Int8", "Int16", "Int32", "Int64", "UInt", "UInt8", "UInt16", "UInt32", "UInt64",
         "Double", "Float", "CGFloat",
     ]
@@ -119,33 +119,71 @@ enum EmptyValue: Equatable {
     }
 
     /// Whether `value`, inside any parentheses, `try`, `await` and `unsafe`, is already this, so that its mutant would
-    /// change nothing: `nil`, `.none` or `Optional.none`, `[]`, `[:]`, an empty string literal of any kind, or a number
-    /// literal whose value is zero, as `0.0`, `0x0` or `-0`.
-    func isWritten(as value: ExprSyntax) -> Bool {
+    /// change nothing: `nil`, `.none` or `Optional.none`; `[]`, `[:]`, an empty string literal of any kind, or a number
+    /// literal whose value is zero, as `0.0`, `0x0` or `-0`; `.zero` or a number type's, as `Double.zero`; or a call
+    /// with no arguments that makes one, as `[Int]()`, `String()` or `.init()` (`makesAnEmptyValue`). Not `.init()` or
+    /// `.zero` for an optional, where it is the wrapped type's. A name in `declaredNames` is the file's own type.
+    func isWritten(as value: ExprSyntax, unless declaredNames: Set<String>) -> Bool {
         let core = value.withoutParenthesesOrMarkers
         switch self {
         case .nilLiteral:
             return core.is(NilLiteralExprSyntax.self) || core.isOptionalNone
 
         case .emptyArray:
-            return core.as(ArrayExprSyntax.self)?.elements.isEmpty == true
+            return core.as(ArrayExprSyntax.self)?.elements.isEmpty == true || core.makesAnEmptyValue
 
         case .emptyDictionary:
-            guard case .colon = core.as(DictionaryExprSyntax.self)?.content else { return false }
-            return true
+            if case .colon = core.as(DictionaryExprSyntax.self)?.content {
+                return true
+            }
+            return core.makesAnEmptyValue
 
         case .emptyString:
             return core.as(StringLiteralExprSyntax.self)?.segments.allSatisfy {
                 $0.as(StringSegmentSyntax.self)?.content.text.isEmpty == true
-            } == true
+            } == true || core.makesAnEmptyValue
 
         case .zero:
-            return core.isZero
+            if let prefix = core.as(PrefixOperatorExprSyntax.self), ["-", "+"].contains(prefix.operator.text) {
+                return isWritten(as: prefix.expression, unless: declaredNames)
+            }
+            return core.isZeroLiteral || isZeroMember(core, unless: declaredNames)
+                || core.makesAnEmptyValue
         }
+    }
+
+    /// Whether `value` is `.zero`, or a number type's, as `Double.zero`. Another type's may be anything.
+    private func isZeroMember(_ value: ExprSyntax, unless declaredNames: Set<String>) -> Bool {
+        guard let member = value.as(MemberAccessExprSyntax.self), member.declName.trimmedDescription == "zero" else {
+            return false
+        }
+        guard let base = member.base else { return true }
+        return base.standardTypeName(unless: declaredNames).map(Self.numbers.contains) == true
     }
 }
 
 private extension ExprSyntax {
+    /// The types whose initializer with no arguments makes an empty collection or string, or a zero.
+    private static let typesThatStartEmpty = EmptyValue.numbers
+        .union(["Array", "Set", "Dictionary", "String", "Substring"])
+
+    /// Whether this calls, with no arguments, the initializer of a standard type that starts empty, or at zero:
+    /// `[Int]()`, `[String: Int]()`, `Array<Int>()`, `Swift.String()`, `[Int].init()` or `.init()`. Which type isn't
+    /// checked against the one that is returned, nor against the file's own: Swift takes no other there.
+    var makesAnEmptyValue: Bool {
+        guard let call = self.as(FunctionCallExprSyntax.self), call.arguments.isEmpty, call.trailingClosure == nil
+        else { return false }
+        var type = call.calledExpression
+        if let member = type.as(MemberAccessExprSyntax.self), member.declName.baseName.tokenKind == .keyword(.`init`) {
+            guard let base = member.base else { return true }
+            type = base
+        }
+        // `[Int]` and `[String: Int]` parse as literals of one element. A real one, as `[rule]`, is called only where a
+        // project gives Array or Dictionary a `callAsFunction`.
+        return type.is(ArrayExprSyntax.self) || type.is(DictionaryExprSyntax.self)
+            || type.standardTypeName(unless: []).map(Self.typesThatStartEmpty.contains) == true
+    }
+
     /// Whether this is `.none` or `Optional.none`, which Swift reads as `nil` where an optional is returned, even when
     /// the wrapped type has a `none` of its own. Not `Optional<T>.none`, which is `.some(nil)` in a `T??`.
     var isOptionalNone: Bool {
@@ -156,12 +194,8 @@ private extension ExprSyntax {
         return ["Optional", "Swift.Optional"].contains(base.trimmedDescription)
     }
 
-    /// Whether this is a number literal whose value is zero, with a `-` or `+` in front or not: `0`, `0_0`, `0.0`,
-    /// `0e5`, `0x0`, `0b0`, `0o0` or `0x0p1`.
-    var isZero: Bool {
-        if let prefix = self.as(PrefixOperatorExprSyntax.self), ["-", "+"].contains(prefix.operator.text) {
-            return prefix.expression.withoutParenthesesOrMarkers.isZero
-        }
+    /// Whether this is a number literal whose value is zero: `0`, `0_0`, `0.0`, `0e5`, `0x0`, `0b0`, `0o0` or `0x0p1`.
+    var isZeroLiteral: Bool {
         let literal = self.as(IntegerLiteralExprSyntax.self)?.literal ?? self.as(FloatLiteralExprSyntax.self)?.literal
         guard var text = literal?.text.lowercased().filter({ $0 != "_" }) else { return false }
         let isHexadecimal = text.hasPrefix("0x")
@@ -170,5 +204,18 @@ private extension ExprSyntax {
         }
         let digits = text.prefix { isHexadecimal ? $0 != "p" : $0 != "e" }
         return digits.contains("0") && digits.allSatisfy { $0 == "0" || $0 == "." }
+    }
+
+    /// The name this gives a type by, when it is written as `Int`, `Array<Int>` or in `Swift.`, and isn't one of
+    /// `declaredNames` unless the module is named.
+    func standardTypeName(unless declaredNames: Set<String>) -> String? {
+        let named = self.as(GenericSpecializationExprSyntax.self)?.expression ?? self
+        if let name = named.as(DeclReferenceExprSyntax.self)?.baseName.plainName {
+            return declaredNames.contains(name) ? nil : name
+        }
+        guard let member = named.as(MemberAccessExprSyntax.self), member.base?.trimmedDescription == "Swift" else {
+            return nil
+        }
+        return member.declName.baseName.plainName
     }
 }
