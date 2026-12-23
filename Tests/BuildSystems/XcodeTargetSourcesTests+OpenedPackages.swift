@@ -16,6 +16,19 @@ extension XcodeTargetSourcesTests {
         XCTAssertEqual(try packagesListed(), ["Core"])
     }
 
+    // On a disk that ignores case, as macOS's does, a scheme can spell a package's folder in another case than the
+    // workspace, as after only the case of its name was changed. Xcode builds it all the same.
+    func test_aPackageTheSchemeNamesInAnotherCase_counts() throws {
+        try writePackages("Core", "Unused")
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: root + "/core"), "This disk tells cases apart.")
+        for (opened, named) in [("Core", "core"), ("core", "Core")] {
+            try writeWorkspace(["group:" + opened, "group:Unused"])
+            try writeWorkspaceScheme(containers: [named])
+
+            XCTAssertEqual(try packagesListed(), [opened])
+        }
+    }
+
     // Xcode writes that a scheme lets it make a test plan in every new one, but makes none when the scheme names a
     // target to test, though that is a package's.
     func test_aSchemeThatTestsAPackage_saysWhatItBuilds_thoughItLetsXcodeMakeATestPlan() throws {

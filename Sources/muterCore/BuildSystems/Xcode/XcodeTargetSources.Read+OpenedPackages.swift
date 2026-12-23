@@ -6,14 +6,16 @@ import Foundation
 extension XcodeTargetSources.Read {
     /// The packages a scheme or test plan names, by the paths the workspace or a project opens them by: Xcode builds
     /// one only if something opens it. It takes the two for one when their paths match with the links in their folders
-    /// resolved, so not when one is itself a link to the other. Of a package that only a project's package reference
-    /// opens, it builds the products the scheme names, and no other target, a test target among them.
+    /// resolved, so not when one is itself a link to the other, and in any case that the disk takes for the same. Of a
+    /// package that only a project's package reference opens, it builds the products the scheme names, and no other
+    /// target, a test target among them.
     func packages(namedBy reach: XcodeTestReach.Reach) -> Set<FilePath> {
         var named: [FilePath: Set<String>] = [:]
+        let place = { (path: FilePath) in XcodeTargetSources.withItsFolderResolved(path).inTheCaseOnDisk }
         for (path, names) in reach.packages {
-            named[XcodeTargetSources.withItsFolderResolved(path), default: []].formUnion(names)
+            named[place(path), default: []].formUnion(names)
         }
-        let namesOf = { (path: FilePath) in named[XcodeTargetSources.withItsFolderResolved(path)] }
+        let namesOf = { (path: FilePath) in named[place(path)] }
         let referenced = everyPackage.subtracting(openedPackages).filter { path in
             guard let names = namesOf(path) else { return false }
             guard let declared = PackageDeclarations(ofPackageIn: path) else { return true }
