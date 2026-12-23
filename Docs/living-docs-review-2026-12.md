@@ -98,6 +98,13 @@ Confirmed by running on 2026-12-23, for `#if`, and now pinned in Specs/Features/
 - The feature says what the build is and what follows from it. How a run works out what the build is, from `swift` or `xcodebuild`, is left to the unit tests in Tests/BuildConditions. **(run)**
 - Open question: a condition with a part a run can't tell is undecided even where its other part settles it, as `os(iOS) && WIDGET` for macOS, but for a `canImport` on the right. The compiler leaves one branch out, so its mutants can only survive, unless coverage leaves them out. That is `@undecided` in the feature, and the docs now say it. **(run)**
 
+Confirmed by running on 2026-12-23, for code with no place for a switch, and now pinned in Specs/Features/exclusions/no_place_for_a_switch.feature:
+
+- The plan's behaviours all hold, and so do the lists in Docs/what-gets-mutated.md, but for the bugs below. The docs said a `main.swift`'s top level is switched statement by statement when it has an `import`; every file has one by the time a run looks for mutants, and the docs now say so. **(run)**
+- Bugs found, and `@wip` in the feature: a default of a non-escaping function type isn't dropped when the type is in parentheses or behind a typealias (#480); in a `#if` clause a `defer` runs too early, and a `guard let` doesn't compile (#481); some bodies of a `some` type, as one with a `return`, get nested switches that don't compile (#482). Two rarer ones that no step can show: a throwing value (#483) and a macro in parentheses (#484). **(run)**
+- Open question: in a `some` body every nested mutant is dropped, though many can't change its type, and a `ViewModifier`'s body isn't known to be a builder's. Those are `@undecided` in the feature. **(run)**
+- How a dropped mutant's count is printed is left to the unit tests, and how many are dropped in code no test ran (item 21 below, #390) to exclusions/coverage.feature. **(run)**
+
 ## Where the docs and the code disagree
 
 **Operators**

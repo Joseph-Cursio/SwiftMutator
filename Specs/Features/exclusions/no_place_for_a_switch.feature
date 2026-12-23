@@ -1,0 +1,534 @@
+# Living documentation of what SwiftMutator does, run as tests by muterSpecs: see Specs/README.md.
+# Every Then below was checked against the code on 2026-12-23 by running it, including the scenarios no XCTest pins.
+
+Feature: Some code has no place for a mutant's switch
+
+  All mutants are in one build, each in a branch of a switch around a copy of the code it changes. Some code can't hold
+  a switch and still compile. A mutant there is dropped, and the run says how many were. Most scenarios here look for a
+  comparison, which RelationalBoundary changes from > to >=, as it is easy to see.
+
+  Rule: At a file's top level, the switch goes around one value or statement
+
+    In a body, it goes around the whole list of statements. An if around an import or a type doesn't compile, so there
+    it goes around less. The mutated code below is what the mutant's branch holds.
+
+    Scenario Outline: In <code>, the switch goes around <what>
+      Given the Swift file:
+        """swift
+        import Foundation
+        <text>
+        """
+      When RelationalBoundary looks for mutants
+      Then the mutated code is:
+        | <mutated> |
+      And no mutants are dropped
+
+      Examples:
+        | code                         | what          | text                                      | mutated                           |
+        | a global                     | its value     | let isBig = count > 1                     | count >= 1                        |
+        | a stored property            | its value     | struct S { var isBig = count > 1 }        | count >= 1                        |
+        | a static property            | its value     | enum E { static let isBig = count > 1 }   | count >= 1                        |
+        | a property with an attribute | its value     | struct S { @State var isBig = count > 1 } | count >= 1                        |
+        | a default argument           | the default   | func load(retry: Bool = count > 1) {}     | count >= 1                        |
+        | an assignment                | the statement | isBig = count > 1                         | isBig = count >= 1                |
+        | a call                       | the statement | print(count > 1)                          | print(count >= 1)                 |
+        | an if's condition            | the if        | if count > 1 { run() }                    | if count >= 1 { run() }           |
+        | a guard with no let or case  | the guard     | guard count > 1 else { exit(1) }          | guard count >= 1 else { exit(1) } |
+        | a macro in a value           | the value     | let isBig = #Predicate { $0 > 1 }         | #Predicate { $0 >= 1 }            |
+        | a closure before a ??        | the value     | let big = sizes.first { $0 > 1 } ?? 0     | sizes.first { $0 >= 1 } ?? 0      |
+
+    Scenario Outline: In <code>, the switch goes around the statements of the body
+      Given the Swift file:
+        """swift
+        import Foundation
+        <text>
+        """
+      When RelationalBoundary looks for mutants
+      Then the mutated code is:
+        | <mutated> |
+      And no mutants are dropped
+
+      Examples:
+        | code                                 | text                                         | mutated                  |
+        | a function                           | func f() -> Bool { log(); return count > 1 } | log(); return count >= 1 |
+        | an if's body                         | if ready { log(); check(count > 1) }         | log(); check(count >= 1) |
+        | a closure in a global's value        | let big = sizes.filter { $0 > 1 }            | $0 >= 1                  |
+        | a closure that is a default argument | func f(isBig: () -> Bool = { count > 1 }) {} | count >= 1               |
+
+  Rule: A mutant in code at the top level that can hold no switch is dropped
+
+    # The reason is what --verbose prints.
+    Scenario Outline: <code> has no place for a switch
+      Given the Swift file:
+        """swift
+        import Foundation
+        <text>
+        """
+      When RelationalBoundary looks for mutants
+      Then there are no mutants
+      And the dropped mutants are:
+        | line | before | after | reason                                                            |
+        | 2    | >      | >=    | in code at a file's or a type's top level that can hold no switch |
+
+      Examples:
+        | code                              | text                                                  |
+        | A macro on its own in a file      | #Preview { Row(isBig: count > 1) }                    |
+        | A macro on its own in a type      | struct S { #Stub(count > 1) }                         |
+        | An attribute's argument           | @Wrapper(count > 1) var size = 1                      |
+        | A guard let                       | guard let name = find(count > 1) else { exit(1) }     |
+        | A guard case                      | guard case .ready = state(count > 1) else { exit(1) } |
+        | A condition beside a guard's let  | guard count > 1, let name else { exit(1) }            |
+        | A value that starts with #line    | let isLate = #line > 1                                |
+        | A non-escaping function's default | func f(act: () -> Void = count > 1 ? run : stop) {}   |
+
+    # The switch goes around all the function's statements.
+    Scenario Outline: In a function, <code> has a place
+      Given the Swift file:
+        """swift
+        import Foundation
+        func f() {
+            <text>
+        }
+        """
+      When RelationalBoundary looks for mutants
+      Then the changes are:
+        | line |
+        | 3    |
+      And no mutants are dropped
+
+      Examples:
+        | code                              | text                                                 |
+        | a macro on its own                | #expect(count > 1)                                   |
+        | an attribute's argument           | @Wrapper(count > 1) var size = 1                     |
+        | a guard let                       | guard let name = find(count > 1) else { return }     |
+        | a guard case                      | guard case .ready = state(count > 1) else { return } |
+        | a value that starts with #line    | let isLate = #line > 1                               |
+        | a non-escaping function's default | func g(act: () -> Void = count > 1 ? run : stop) {}  |
+
+    # A run adds one of Foundation, which a switch needs, before it looks for mutants.
+    Scenario: A file with no import is no different
+      Given the Swift file:
+        """swift
+        guard let name = find(count > 1) else { exit(1) }
+        print(name, count > 1)
+        """
+      When RelationalBoundary looks for mutants
+      Then the mutated code is:
+        | print(name, count >= 1) |
+      And the dropped mutants are:
+        | line |
+        | 1    |
+
+    Scenario Outline: The default of <parameter> has a place
+      Given the Swift file:
+        """swift
+        import Foundation
+        func f(act: <type> = <value>) {}
+        """
+      When RelationalBoundary looks for mutants
+      Then the mutated code is:
+        | <mutated> |
+      And no mutants are dropped
+
+      Examples:
+        | parameter            | type                    | value                  | mutated                 |
+        | an escaping function | @escaping () -> Void    | count > 1 ? run : stop | count >= 1 ? run : stop |
+        | an optional function | (() -> Void)?           | count > 1 ? run : nil  | count >= 1 ? run : nil  |
+        | an autoclosure       | @autoclosure () -> Bool | count > 1              | count >= 1              |
+
+    # The type isn't seen to be one, so the mutant goes in, and is a build error. See #480.
+    @wip
+    Scenario Outline: The default of a non-escaping function type <how> has no place for a switch
+      Given the Swift file:
+        """swift
+        <first>
+        func f(act: <type> = count > 1 ? run : stop) {}
+        """
+      When RelationalBoundary looks for mutants
+      Then there are no mutants
+      And the dropped mutants are:
+        | line |
+        | 2    |
+
+      Examples:
+        | how                | first                      | type         |
+        | in parentheses     | import Foundation          | (() -> Void) |
+        | behind a typealias | typealias Act = () -> Void | Act          |
+
+  Rule: In a #if clause, the switch goes around the #if when the code after it depends on the clause
+
+    A #if isn't a scope: what a clause declares is there after the #endif. Inside a switch's if, it wouldn't be.
+
+    Scenario: A clause that declares nothing holds the switch itself
+      Given the Swift file:
+        """swift
+        func f() {
+            #if DEBUG
+            log(count > 1)
+            #endif
+            print(size)
+        }
+        """
+      When RelationalBoundary looks for mutants
+      Then the mutated code is:
+        | log(count >= 1) |
+      And no mutants are dropped
+
+    Scenario: With a declaration in the clause, the switch goes around the #if
+      Given the Swift file:
+        """swift
+        func f() {
+            #if DEBUG
+            let size = count > 1 ? 2 : 1
+            #endif
+            print(size)
+        }
+        """
+      When RelationalBoundary looks for mutants
+      Then the mutated code is:
+        | #if DEBUG let size = count >= 1 ? 2 : 1 #endif print(size) |
+      And no mutants are dropped
+
+    # It goes inside, where the name is out of reach after the #endif, and the defer runs too early: #481.
+    @wip
+    Scenario Outline: With <code> in the clause, the switch goes around the #if
+      Given the Swift file:
+        """swift
+        func f() {
+            #if DEBUG
+            <text>
+            #endif
+            print(size)
+        }
+        """
+      When RelationalBoundary looks for mutants
+      Then the mutated code is:
+        | #if DEBUG <mutated> #endif print(size) |
+      And no mutants are dropped
+
+      Examples:
+        | code        | text                                             | mutated                                           |
+        | a guard let | guard let size = find(count > 1) else { return } | guard let size = find(count >= 1) else { return } |
+        | a defer     | defer { log(count) }; log(count > 1)             | defer { log(count) }; log(count >= 1)             |
+
+  Rule: A mutant in a closure whose capture list holds a #if is dropped
+
+    # The parser misreads where such a closure starts, so a switch would take in part of its first line.
+    Scenario: The code of a closure with a #if in its capture list has no place for a switch
+      Given the Swift file:
+        """swift
+        func f() {
+            let act = { [box = base
+                #if DEBUG
+                .logged
+                #endif
+            ] in
+                run(count > 1)
+            }
+            log(count > 1)
+        }
+        """
+      When RelationalBoundary looks for mutants
+      Then the changes are:
+        | line |
+        | 9    |
+      And the dropped mutants are:
+        | line | reason                                                                        |
+        | 7    | in a closure whose capture list holds an `#if`, which SwiftMutator can't read |
+
+    Scenario: With no #if in the list, it has a place
+      Given the Swift file:
+        """swift
+        func f() {
+            let act = { [box = base.logged] in
+                run(count > 1)
+            }
+        }
+        """
+      When RelationalBoundary looks for mutants
+      Then the mutated code is:
+        | run(count >= 1) |
+      And no mutants are dropped
+
+  Rule: In a body of a some type, or a value, a nested mutant is dropped when the code around it has one too
+
+    The outer switch is an if expression, whose branches must all have one type, and a nested switch could give one
+    of them another. Only the compiler knows which would, so SwiftMutator goes by the shape of the code.
+
+    Scenario Outline: In <code>, only the outer mutant is kept
+      Given the Swift file:
+        """swift
+        <opening>
+            Button { act() } label: {
+                Image(count > 1)
+            }
+            .label(count > 1)
+        <end>
+        """
+      When RelationalBoundary looks for mutants
+      Then the changes are:
+        | line |
+        | 5    |
+      And the dropped mutants are:
+        | line | reason                                                         |
+        | 3    | nested in a `some` body or a value that has mutants of its own |
+
+      Examples:
+        | code                      | opening                       | end |
+        | a getter of a some type   | var toggle: some View {       | }   |
+        | a get of a some type      | var toggle: some View { get { | } } |
+        | a function of a some type | func toggle() -> some View {  | }   |
+
+    # ViewBuilder takes a nested switch's if. A type named without some is taken to be the same in every branch.
+    Scenario Outline: In <code>, both mutants are kept
+      Given the Swift file:
+        """swift
+        <opening>
+            Button { act() } label: {
+                Image(count > 1)
+            }
+            .label(count > 1)
+        <end>
+        """
+      When RelationalBoundary looks for mutants
+      Then the changes are:
+        | line |
+        | 3    |
+        | 5    |
+      And no mutants are dropped
+
+      Examples:
+        | code                       | opening                                   | end |
+        | a body                     | var body: some View {                     | }   |
+        | a getter with a builder    | @ViewBuilder var toggle: some View {      | }   |
+        | a function with a builder  | @ViewBuilder func toggle() -> some View { | }   |
+        | a function of a named type | func toggle() -> Toggle {                 | }   |
+        | a function of an any type  | func toggle() -> any View {               | }   |
+
+    # Both would compile. Only a property named body is known to be one: #482. Should these be too?
+    @undecided
+    Scenario Outline: In <code>, only the outer mutant is kept, though its protocol makes it a builder
+      Given the Swift file:
+        """swift
+        <opening>
+            Button { act() } label: {
+                Image(count > 1)
+            }
+            .label(count > 1)
+        <end>
+        """
+      When RelationalBoundary looks for mutants
+      Then the changes are:
+        | line |
+        | 5    |
+      And the dropped mutants are:
+        | line |
+        | 3    |
+
+      Examples:
+        | code                         | opening                                                    | end |
+        | a ViewModifier's body        | func body(content: Content) -> some View {                 | }   |
+        | a ButtonStyle's makeBody     | func makeBody(configuration: Configuration) -> some View { | }   |
+        | a PreviewProvider's previews | static var previews: some View {                           | }   |
+
+    # Every nested mutant is, whatever it is in: #482. Should these be kept?
+    @undecided
+    Scenario Outline: In a some body, a mutant in <code> is dropped too, though it can't change the type
+      Given the Swift file:
+        """swift
+        var toggle: some View {
+            <nested>
+            return Toggle(count > 1)
+        }
+        """
+      When RelationalBoundary looks for mutants
+      Then the changes are:
+        | line |
+        | 3    |
+      And the dropped mutants are:
+        | line |
+        | 2    |
+
+      Examples:
+        | code                 | nested                                   |
+        | an if's body         | if ready { log(count > 1) }              |
+        | a function's closure | let big = sizes.filter { $0 > 1 }        |
+        | a nested function    | func isBig() -> Bool { count > 1 }       |
+        | a button's action    | let button = Button { check(count > 1) } |
+
+    # Both are, and are build errors: #482.
+    @wip
+    Scenario Outline: In <code>, only the outer mutant should be kept
+      Given the Swift file:
+        """swift
+        <opening>
+            Button { act() } label: {
+                Image(count > 1)
+            }
+            .label(count > 1)
+        <end>
+        """
+      When RelationalBoundary looks for mutants
+      Then the changes are:
+        | line |
+        | 5    |
+      And the dropped mutants are:
+        | line |
+        | 3    |
+
+      Examples:
+        | code                                | opening                            | end |
+        | a subscript of a some type          | subscript(row: Int) -> some View { | }   |
+        | a function of an optional some type | func toggle() -> (some View)? {    | }   |
+
+    # A return turns the builder off, so it is as any other some body. Both are kept, and are build errors: #482.
+    @wip
+    Scenario: In a body with a return, only the outer mutant should be kept
+      Given the Swift file:
+        """swift
+        var body: some View {
+            let isOff = count > 1
+            return Button { act() } label: { Image(count > 1) }
+                .disabled(isOff)
+        }
+        """
+      When RelationalBoundary looks for mutants
+      Then the changes are:
+        | line |
+        | 2    |
+      And the dropped mutants are:
+        | line |
+        | 3    |
+
+    Scenario: A nested mutant is kept when there is none around it
+      Given the Swift file:
+        """swift
+        var toggle: some View {
+            Button { act() } label: {
+                Image(count > 1)
+            }
+        }
+        """
+      When RelationalBoundary looks for mutants
+      Then the changes are:
+        | line |
+        | 3    |
+      And no mutants are dropped
+
+    Scenario: A nested mutant is dropped for another operator's mutant around it
+      Given the Swift file:
+        """swift
+        var toggle: some View {
+            Button(action: act) {
+                Image(isOn ? 1 : 2)
+            }
+            .label(first ?? second)
+        }
+        """
+      When every operator looks for mutants
+      Then the mutants come from these operators, in any order:
+        | ReplaceNilCoalescing |
+      And the dropped mutants are:
+        | line | operator    |
+        | 3    | SwapTernary |
+
+    # Stack may be a generic type, whose type depends on what the closure gives.
+    Scenario Outline: In a value with <type>, a mutant in a type's closure is dropped
+      Given the Swift file:
+        """swift
+        let row<annotation> = Stack {
+            Text(count > 1)
+        }
+        .padding(count > 1)
+        """
+      When RelationalBoundary looks for mutants
+      Then the changes are:
+        | line |
+        | 4    |
+      And the dropped mutants are:
+        | line | reason                                                         |
+        | 2    | nested in a `some` body or a value that has mutants of its own |
+
+      Examples:
+        | type          | annotation  |
+        | no type named |             |
+        | a some type   | : some View |
+
+    Scenario: In a value with no other mutant, a mutant in a type's closure is kept
+      Given the Swift file:
+        """swift
+        let row = Stack {
+            Text(count > 1)
+        }
+        .padding(count)
+        """
+      When RelationalBoundary looks for mutants
+      Then the changes are:
+        | line |
+        | 2    |
+      And no mutants are dropped
+
+    # Both are guesses: with a generic type or function the build can fail, and both are build errors. See #482.
+    Scenario Outline: In a value with <what>, a mutant in a closure is kept
+      Given the Swift file:
+        """swift
+        let row<annotation> = <call> {
+            Text(count > 1)
+        }
+        .padding(count > 1)
+        """
+      When RelationalBoundary looks for mutants
+      Then the changes are:
+        | line |
+        | 2    |
+        | 4    |
+      And no mutants are dropped
+
+      Examples:
+        | what                 | annotation | call  |
+        | its type named       | : Row      | Stack |
+        | a function's closure |            | stack |
+
+  Rule: What is counted as dropped, and for which reason
+
+    Scenario: Code a muter: comment leaves out is not counted
+      Given the Swift file:
+        """swift
+        import Foundation
+        // muter:disable-next-line
+        #Preview { Row(isBig: count > 1) }
+        """
+      When RelationalBoundary looks for mutants
+      Then there are no mutants
+      And no mutants are dropped
+
+    Scenario: In a #if branch the build leaves out, the reason is the #if
+      Given the Swift file:
+        """swift
+        import Foundation
+        #if os(iOS)
+        #Preview { Row(isBig: count > 1) }
+        #endif
+        """
+      And the build is for macOS
+      When RelationalBoundary looks for mutants
+      Then there are no mutants
+      And the dropped mutants are:
+        | line | reason                                        |
+        | 3    | in an `#if` branch this build doesn't compile |
+
+    Scenario: Each operator's mutant is counted, though the code is the same
+      Given the Swift file:
+        """swift
+        import Foundation
+        #Preview { log(count > 1) }
+        let isBig = true
+        """
+      When every operator looks for mutants
+      Then the mutants come from these operators, in any order:
+        | FlipBooleanLiteral |
+      And the dropped mutants are:
+        | line | operator                      |
+        | 2    | RelationalOperatorReplacement |
+        | 2    | RelationalBoundary            |
+        | 2    | RelationalOperatorReplacement |

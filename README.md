@@ -385,6 +385,8 @@ That is every operator. Of the ways code is left out:
   the code each leaves out or brings back.
 - [`#if`](Specs/Features/exclusions/compiler_directives.feature): which branches a build leaves out,
   whose mutants are dropped, and which it can't tell about, whose mutants stay.
+- [No place for a switch](Specs/Features/exclusions/no_place_for_a_switch.feature): where a mutant goes
+  outside a function's body, and the code that can't hold one, whose mutants are dropped too.
 
 The other ways, the rules between operators, and how a run counts its results are to come.
 [Specs/README.md](Specs/README.md) says how to read a feature and run the specs, and
