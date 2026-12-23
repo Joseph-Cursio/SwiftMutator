@@ -9,7 +9,6 @@ struct OperatorCoverageTests {
     /// so the list can't go stale.
     static let operatorsWithoutAFeature: Set<MutationOperator.Id> = [
         .removeSideEffects,
-        .replaceReturnValue,
     ]
 
     static let tagPrefix = "@operator:"

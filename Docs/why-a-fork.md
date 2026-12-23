@@ -264,7 +264,7 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   run's operators (see [Failing on new survivors](ci-checks.md#failing-on-new-survivors)). See
   [mutation_operators.md](mutation_operators.md#replace-boolean-value).
 - **Return values** ([#256](https://github.com/Joseph-Cursio/SwiftMutator/issues/256)):
-  `ReplaceReturnValue` replaces what a function, a getter or a closure that writes its return type
+  `ReplaceReturnValue` replaces what a function, a getter, a subscript or a closure that writes its return type
   returns with an empty value of its written return type, as PIT's `EMPTY_RETURNS`,
   `NULL_RETURNS` and `PRIMITIVE_RETURNS` do: `nil` for an optional, `[]` for an array or a set,
   `[:]` for a dictionary, `""` for a string and `0` for a number. A test that calls a function but
