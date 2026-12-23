@@ -46,7 +46,8 @@ extension SwiftPackageSourcesTests {
         for folder in ["shared/Core", "one/Base", "two/Base"] {
             try makePackage(in: "\(root)/\(folder)", manifest: "", files: [])
         }
-        try #".package(path: "../Base")"#
+        // No package is at `../Unused` from either link, as a build can go without one that no target uses.
+        try #".package(path: "../Base"), .package(path: "../Unused")"#
             .write(toFile: root + "/shared/Core/Package.swift", atomically: true, encoding: .utf8)
         for folder in ["one", "two"] {
             try FileManager.default.createSymbolicLink(
@@ -63,7 +64,7 @@ extension SwiftPackageSourcesTests {
             ],
             dependencies: [
                 root: [root + "/one/Core", root + "/two/Core"],
-                root + "/shared/Core": [root + "/shared/Base"],
+                root + "/shared/Core": [root + "/shared/Base", root + "/shared/Unused"],
                 root + "/two/Base": [root + "/two/Base/up/two/Core"],
             ]
         )

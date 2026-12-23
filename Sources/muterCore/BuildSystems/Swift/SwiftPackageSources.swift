@@ -130,7 +130,7 @@ enum SwiftPackageSources {
         // Each package's dependencies, by its folder in the project: one that a link gives two paths is described once.
         var dependencies: [FilePath: [FilePath]] = [:]
         // The paths followed, and, with each to follow, the packages that led to it: through links, each time round a
-        // circle, which SwiftPM refuses, is a new path.
+        // circle is a new path.
         var followed: Set<FilePath> = []
         var toFollow = [(path: testedPackage.isEmpty ? root : root + "/" + testedPackage, within: Set<String>())]
         while let (reached, within) = toFollow.popLast() {

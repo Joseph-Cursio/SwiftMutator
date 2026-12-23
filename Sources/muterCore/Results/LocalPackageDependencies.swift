@@ -69,8 +69,8 @@ enum LocalPackageDependencies {
         }
 
         /// Follows the packages that `manifests`, a package's, name and use, but those that led to it, `within`, its
-        /// own among them, which it stops at and gives back (`FollowedPackages`). SwiftPM refuses such a circle, but
-        /// it can be named in a branch that isn't taken.
+        /// own among them, which it stops at and gives back (`FollowedPackages`). SwiftPM refuses most such circles,
+        /// but not one through a package no target uses, nor one in a branch that isn't taken.
         mutating func follow(_ manifests: [URL], within: Set<String>) async -> Set<String> {
             var stopped: Set<String> = []
             for manifest in manifests {

@@ -257,7 +257,7 @@ extension XcodeTargetSourcesTests {
     }
 
     // Through a link back to a folder above, each time round a circle is a new path, so the search stops at a package
-    // it has already come through. xcodebuild refuses such a circle unless it is in a branch that isn't taken.
+    // it has already come through. A build can have such a circle, as in a branch that isn't taken.
     func test_aCircleThroughALink_ends() throws {
         try writePackage("Base", naming: ["next/Core"])
         try link("Base/next", to: "..")

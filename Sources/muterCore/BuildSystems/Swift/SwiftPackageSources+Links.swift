@@ -7,7 +7,8 @@ extension SwiftPackageSources {
     /// that goes from a linked package is one from where the link points, which can be another folder, or none.
     ///
     /// Describe doesn't say which paths the manifest gives as relative, so its text does, and for one it computes, the
-    /// path from the link counts if a package is there.
+    /// path from the link counts if a package is there. One the text gives where there is no package is left out: a
+    /// build that works doesn't use it.
     static func builtPaths(of described: [FilePath], reachedFrom path: FilePath) -> [FilePath] {
         let resolved = path.canonicalPath
         guard path != resolved else { return described }
@@ -17,16 +18,17 @@ extension SwiftPackageSources {
                 LocalPackageDependencies.localPackagePaths(namedBy: path)
             )
         ) { first, _ in first }
-        return described.map { dependency in
+        let isAPackage = { (path: FilePath) in FileManager.default.fileExists(atPath: path + "/Package.swift") }
+        return described.compactMap { dependency in
             if let built = named[dependency] {
-                return built
+                return isAPackage(built) ? built : nil
             }
             let relativePath = LocalPackageDependencies.relativePath(
                 of: dependency.pathComponents,
                 from: resolved.pathComponents
             )
             let fromTheLink = XcodeBuildConditions.lexicallyNormalized(path + "/" + relativePath)
-            return FileManager.default.fileExists(atPath: fromTheLink + "/Package.swift") ? fromTheLink : dependency
+            return isAPackage(fromTheLink) ? fromTheLink : dependency
         }
     }
 }
