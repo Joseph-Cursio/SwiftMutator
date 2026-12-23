@@ -249,8 +249,9 @@ func a() { … }           // left out, as is everything up to the muter:enable
   A later link of a ternary chain goes by the line of its `?` alone. A blank line after the comment
   leaves out nothing.
 - `muter:disable` leaves out what follows, until a `muter:enable` or the end of the file. Beside code,
-  a `disable` also covers the statement, case, element or argument it ends, and an `enable` starts
-  after the code it's beside. Of several together, the last one decides.
+  a `disable` also covers the whole statement, case, element or argument it ends, whatever is turned
+  back on inside, and an `enable` starts after the code it's beside. Each value of
+  `let a = 1, b = 2` is an element of its own. Of several together, the last one decides.
 
 A directive is the comment's first word, so `// muter:disable because it's generated` counts, and
 `// see muter:disable` or `// muter:disabled` doesn't. Any kind of comment works: `//`, `///`,
