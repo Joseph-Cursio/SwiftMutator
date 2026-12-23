@@ -276,8 +276,8 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   [mutation_operators.md](mutation_operators.md#replace-return-value).
 - **Nil coalescing** ([#257](https://github.com/Joseph-Cursio/SwiftMutator/issues/257)):
   `ReplaceNilCoalescing` replaces a nil-coalescing expression, `a ?? b`, with its fallback, `b`, so
-  the code always takes the value on the right. A test that never sees the left side nil, or never
-  sees it not nil, lets the mutant survive. Each link of a chain gets its own mutant, and the
+  the code always takes the value on the right. The mutant survives unless some test gives the left
+  side a value that differs from the fallback. Each link of a chain gets its own mutant, and the
   expression comes from the standard operators' precedence. A fallback that takes its type from
   where it is, as a literal, `nil`, `.zero` or a closure, is left alone where the expression is the
   whole value of a place that gives it no type, as in `let y = x ?? 0`: a `let` or `var` with no

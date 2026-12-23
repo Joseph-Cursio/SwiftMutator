@@ -209,7 +209,7 @@ final class ReplaceNilCoalescingOperatorTests: MuterTestCase {
         XCTAssertEqual(try mutants(of: "func f() -> Int { return(x) ?? y }"), ["return y"])
         XCTAssertEqual(try mutants(of: "func f() { x=a ?? -1 }"), ["x=(-1)"])
         XCTAssertEqual(try mutants(of: "func f() -> Bool { x<a ?? -1 }"), ["x<(-1)"])
-        // `=.` and `==.` would be operators too.
+        // Swift reads the `=` of `x=.low` as lopsided, and the `==` of `x==.low` as a postfix operator.
         XCTAssertEqual(try mutants(of: "func f() { x=a ?? .low }"), ["x=(.low)"])
         XCTAssertEqual(try mutants(of: "func f() -> Bool { x==a ?? .low }"), ["x==(.low)"])
         // `return.low` is a `return` of `.low`.

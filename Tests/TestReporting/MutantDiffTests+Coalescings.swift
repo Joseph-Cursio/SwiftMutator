@@ -34,7 +34,7 @@ extension MutantDiffTests {
     }
 
     // The diff shows the code the mutant makes: a space keeps a fallback off a name it would touch, and parentheses
-    // keep it off an operator it would join, as `=-` or `=.` would be one.
+    // keep it off an operator it would join, as `=-` would be one, or that can't be straight before a dot.
     func test_aCoalescingWithoutSpaces_givesItsLine_asTheMutantMakesIt() throws {
         let table: [(code: String, expected: [String])] = [
             ("return(a) ?? b", ["-2:     return(a) ?? b", "+2:     return b"]),
