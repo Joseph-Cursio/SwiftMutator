@@ -12,6 +12,8 @@ extension DiscoverMutationPointsTests {
             ("func f(n: () -> Int?) -> Int? { return n() ?? .none }\n", "return .none"),
             ("func f(a: () -> [Int]?) -> [Int] { return a() ?? [Int]() }\n", "return [Int]()"),
             ("func f(d: () -> Double?) -> Double { return d() ?? .zero }\n", "return .zero"),
+            ("func f(b: () -> Bool?) -> Bool { return b() ?? Bool() }\n", "return Bool()"),
+            ("func f(b: () -> Bool?) -> Bool { return b() ?? .init() }\n", "return .init()"),
         ]
     }
 
@@ -51,7 +53,10 @@ extension DiscoverMutationPointsTests {
             [.replaceNilCoalescing],
             [.replaceNilCoalescing],
             [.replaceNilCoalescing],
+            [.replaceNilCoalescing, .replaceBooleanValue],
+            [.replaceNilCoalescing, .replaceBooleanValue],
         ]
+        XCTAssertEqual(coalescedValues.count, expected.count)
         for ((code, mutant), operators) in zip(coalescedValues, expected) {
             let schemata = try await schemata(discoveredIn: code, by: .allOperators)
             XCTAssertEqual(
@@ -125,7 +130,7 @@ extension DiscoverMutationPointsTests {
                 XCTAssertEqual(schemata.map(\.mutationOperatorId), [.replaceReturnValue], code)
                 XCTAssertEqual(schemata.map(\.snapshot.after), ["0"], code)
             }
-            for fallback in ["false", "(unsafe false)"] {
+            for fallback in ["false", "(unsafe false)", "Bool()"] {
                 let code = "func f() -> Bool {\n    return (\n        b()\n            \(before)\n            "
                     + "?? \(fallback)\n        \(after)\n    )\n}\n"
                 let schemata = try await schemata(discoveredIn: code, by: .allOperators)
@@ -144,7 +149,12 @@ extension DiscoverMutationPointsTests {
             [.replaceBooleanValue, .flipBooleanLiteral, .replaceBooleanValue],
             [.replaceReturnValue],
             [.replaceReturnValue],
+            [.replaceReturnValue],
+            [.replaceReturnValue],
+            [.replaceBooleanValue, .replaceBooleanValue],
+            [.replaceBooleanValue, .replaceBooleanValue],
         ]
+        XCTAssertEqual(coalescedValues.count, expected.count)
         for ((code, _), operators) in zip(coalescedValues, expected) {
             let schemata = try await schemata(discoveredIn: code, by: others)
             XCTAssertEqual(schemata.map(\.mutationOperatorId), operators, code)
