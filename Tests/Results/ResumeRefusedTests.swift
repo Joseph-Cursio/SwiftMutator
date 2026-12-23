@@ -228,4 +228,29 @@ final class ResumeRefusedTests: XCTestCase {
                 + "Save that report to another file."
         )
     }
+
+    // Each names what asked for the file, and what would be lost.
+    func test_anOutputTheSummaryWouldReplace_saysWhich() {
+        XCTAssertEqual(
+            "\(ResumeRefusal.summaryWouldReplace(.report("/logs/summary.json")))",
+            "-o '/logs/summary.json' is where the run writes its summary, which would replace the report. "
+                + "Write the report to another file."
+        )
+        XCTAssertEqual(
+            "\(ResumeRefusal.summaryWouldReplace(.baselineFile("/logs/summary.json")))",
+            "--write-baseline '/logs/summary.json' is where the run writes its summary, which would replace the "
+                + "baseline file. Save the baseline file to another file."
+        )
+        let request = ReportRequest(format: .markdown, path: "/logs/summary.json")
+        XCTAssertEqual(
+            "\(ResumeRefusal.summaryWouldReplace(.otherReport(request, isTheFlags: true)))",
+            "--report 'markdown:/logs/summary.json' is where the run writes its summary, which would replace the "
+                + "report. Save that report to another file."
+        )
+        XCTAssertEqual(
+            "\(ResumeRefusal.summaryWouldReplace(.otherReport(request, isTheFlags: false)))",
+            "reports: names 'markdown:/logs/summary.json', where the run writes its summary, which would replace the "
+                + "report. Save that report to another file."
+        )
+    }
 }

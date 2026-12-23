@@ -37,9 +37,22 @@ enum ResumeRefusal: Equatable, CustomStringConvertible {
     case otherReportWouldReplaceTheResultsFile(ReportRequest, isTheFlags: Bool)
     /// `--write-baseline` names the results file itself, which saving the baseline file at the end would replace.
     case baselineFileWouldReplaceTheResultsFile(String)
+    /// An output names the `summary.json` this run writes beside the results file at its end, once the output is
+    /// saved, which would replace it.
+    case summaryWouldReplace(Output)
     /// Only for `--reuse` given more than once: the files aren't shards of one split that a whole run's results could
     /// be, for the reason a merge of them would give (`MergedShards.shards(of:)`).
     indirect case notShardsOfOneSplit(MergeRefusal)
+
+    /// A file the run is asked to save, by what asks for it.
+    enum Output: Equatable {
+        /// `-o`'s report, at this path.
+        case report(String)
+        /// One of the other reports: `--report`'s if `isTheFlags`, and else the configuration's `reports:`.
+        case otherReport(ReportRequest, isTheFlags: Bool)
+        /// `--write-baseline`'s file, at this path.
+        case baselineFile(String)
+    }
 
     /// How many changed files are named, each with a `--resume-ignoring` flag; the rest are counted.
     static let changedFilesNamed = 10
@@ -61,7 +74,7 @@ enum ResumeRefusal: Equatable, CustomStringConvertible {
             projectDescription(reusing: reusing)
 
         case .reportWouldReplaceTheResultsFile, .otherReportWouldReplaceTheResultsFile,
-             .baselineFileWouldReplaceTheResultsFile:
+             .baselineFileWouldReplaceTheResultsFile, .summaryWouldReplace:
             replacementDescription
 
         case let .notShardsOfOneSplit(refusal):
@@ -200,7 +213,8 @@ enum ResumeRefusal: Equatable, CustomStringConvertible {
         }
     }
 
-    /// `describe(reusing:)` for a report or a baseline file that would replace the results file.
+    /// `describe(reusing:)` for a report or a baseline file that would replace the results file, or that the run's
+    /// summary would replace.
     private var replacementDescription: String {
         switch self {
         case let .reportWouldReplaceTheResultsFile(path):
@@ -217,8 +231,23 @@ enum ResumeRefusal: Equatable, CustomStringConvertible {
             return "--write-baseline \(Logger.shellQuoted(path)) is the results file itself, which the baseline file "
                 + "would replace. Save the baseline file to another file."
 
+        case let .summaryWouldReplace(.report(path)):
+            return "-o \(Logger.shellQuoted(path)) is where the run writes its summary, which would replace the "
+                + "report. Write the report to another file."
+
+        case let .summaryWouldReplace(.otherReport(request, isTheFlags)):
+            let named = isTheFlags
+                ? "--report \(Logger.shellQuoted(request.description)) is"
+                : "reports: names \(Logger.shellQuoted(request.description)),"
+            return "\(named) where the run writes its summary, which would replace the report. Save that report to "
+                + "another file."
+
+        case let .summaryWouldReplace(.baselineFile(path)):
+            return "--write-baseline \(Logger.shellQuoted(path)) is where the run writes its summary, which would "
+                + "replace the baseline file. Save the baseline file to another file."
+
         default:
-            preconditionFailure("\(self) would replace no results file")
+            preconditionFailure("\(self) would replace no file")
         }
     }
 

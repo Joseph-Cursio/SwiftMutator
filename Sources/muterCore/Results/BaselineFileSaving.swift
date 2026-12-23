@@ -41,6 +41,12 @@ enum BaselineFileSaving: Equatable {
         return file.save(using: fileManager) ? .saved(path: path) : .notSaved(path: path)
     }
 
+    /// Where it was saved, a leading `~` expanded; nil if it wasn't.
+    var savedPath: String? {
+        guard case let .saved(path) = self else { return nil }
+        return URL.expandingTilde(path)
+    }
+
     /// What a run says of it, with an emoji: "📌 Baseline file saved: muter.baseline.yml".
     var line: String {
         switch self {

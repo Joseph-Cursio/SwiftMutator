@@ -340,7 +340,8 @@ SwiftMutator copies the project is refused after the copy, so that message doesn
 A results file written before `--resume` existed can't be resumed, as it records no project files.
 Nor can a run of a test plan by `run`, or a run without one by `run-without-mutating` (see
 [Resuming a run of a test plan](test-plan.md#resuming-a-run-of-the-plan)). `-o`, `--report`
-and `--write-baseline` can't name the results file itself. `--force-resume` and `--resume-ignoring` work only with `--resume`; without it
+and `--write-baseline` can't name the results file itself, nor, for a resume, the `summary.json`
+the run writes beside it. `--force-resume` and `--resume-ignoring` work only with `--resume`; without it
 they are a usage error, with status 64.
 
 - **`--force-resume`** reuses the results although the SwiftMutator build (its executable's

@@ -3,17 +3,17 @@ import Foundation
 /// Opens and locks the results file of the stopped run that `--resume` continues, and checks that this run would
 /// reproduce its results. It runs before the last run's copy is removed and the project copied, so every refusal comes
 /// first, in one message: a run still writing the file, a changed configuration or selection of mutants, a changed
-/// SwiftMutator build or toolchain that `--force-resume` didn't let through, an `-o`, a `--report` or a `reports:`
-/// entry that would replace the file, and changed project files that no `--resume-ignoring` glob matches. The
-/// project's files are fingerprinted in the project itself, as there is no copy yet; `FingerprintProjectTree` checks
-/// the copy again.
+/// SwiftMutator build or toolchain that `--force-resume` didn't let through, an `-o`, a `--report`, a `reports:` entry
+/// or a `--write-baseline` that would replace the file, or that the summary the run writes beside it would replace, and
+/// changed project files that no `--resume-ignoring` glob matches. The project's files are fingerprinted in the project
+/// itself, as there is no copy yet; `FingerprintProjectTree` checks the copy again.
 ///
 /// For `--reuse` it reads the earlier run's results file once, without a lock on it: the new run writes a file of its
 /// own, and a run of the same project still writing it holds the project's copy, which `LockMutatedProject` refuses.
 /// It holds shared locks on the earlier run's log folders instead (`ReusedFolders`), so no run prunes them before
-/// their logs are copied. The
-/// same checks apply, with `--force-reuse` for `--force-resume`, except changed files: they don't refuse a reuse, but
-/// decide which results it keeps, once `FingerprintProjectTree` has listed them in the copy.
+/// their logs are copied. The same checks apply, with `--force-reuse` for `--force-resume`, except two. Changed files
+/// don't refuse a reuse, but decide which results it keeps, once `FingerprintProjectTree` has listed them in the copy.
+/// And a reuse writes its summary in its own log folder, where it replaces nothing the run is asked to save.
 ///
 /// A run that tests a test plan resumes with the same plan, which `ResumeCheck` compares by its SHA-256. Its project's
 /// files aren't fingerprinted here: its last session recorded the plan's copy as it was tested, which
@@ -262,7 +262,7 @@ struct LoadResumeState: MutationStep {
     }
 
     /// Why this run would replace the results file at `path` it continues: its `-o` report, a report it is asked for,
-    /// or the baseline file it writes.
+    /// or the baseline file it writes. For a resume, also why its summary would replace one of those.
     private static func filesReplacing(_ path: String, state: AnyMutationTestState) -> [ResumeRefusal] {
         let options = state.runOptions
         var reasons: [ResumeRefusal] = []
@@ -276,7 +276,35 @@ struct LoadResumeState: MutationStep {
         if let baselinePath = options.writeBaseline, ResultsFile.isSameFile(URL.expandingTilde(baselinePath), path) {
             reasons.append(.baselineFileWouldReplaceTheResultsFile(baselinePath))
         }
-        return reasons
+        // A reuse writes its summary in its own log folder, not beside the earlier run's results file.
+        return options.isReuse ? reasons : reasons + filesTheSummaryWouldReplace(besideResultsFile: path, state: state)
+    }
+
+    /// Why this run's summary, which it writes beside the results file at `path` it resumes once everything else is
+    /// saved, would replace what it is asked to save: its `-o` report, a report it is asked for, or the baseline file.
+    /// Each would be lost, though the run says it was saved.
+    ///
+    /// They are compared by where saving puts them (`SavedPlace`), not by what a link there leads to, as neither
+    /// saving a report nor writing the summary follows a link at its own path. A hard link to the last session's
+    /// summary is refused too, as `report` refuses two for its own files, though saving would part them.
+    private static func filesTheSummaryWouldReplace(
+        besideResultsFile path: String,
+        state: AnyMutationTestState
+    ) -> [ResumeRefusal] {
+        guard let summaryPath = RunSummary.path(besideResultsFile: path, loggingDirectory: state.loggingDirectory)
+        else { return [] }
+        let options = state.runOptions
+        var outputs: [(output: ResumeRefusal.Output, path: String)] = []
+        if let reportPath = options.reportOptions.path {
+            outputs.append((.report(reportPath), reportPath))
+        }
+        for request in state.muterConfiguration.reportRequests(in: state.projectDirectoryURL) {
+            outputs.append((.otherReport(request, isTheFlags: options.reports != nil), request.path))
+        }
+        if let baselinePath = options.writeBaseline {
+            outputs.append((.baselineFile(baselinePath), URL.expandingTilde(baselinePath)))
+        }
+        return outputs.filter { SavedPlace.isOne($0.path, summaryPath) }.map { .summaryWouldReplace($0.output) }
     }
 
     /// The longest time limit any of `recorded`'s results was tested under: the longest of its sessions that tested

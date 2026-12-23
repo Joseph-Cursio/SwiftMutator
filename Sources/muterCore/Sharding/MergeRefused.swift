@@ -117,8 +117,8 @@ enum MergeRefusal: Equatable, CustomStringConvertible {
         // A merge compares no configuration's source (`ResumeCheck.compare(for: .merge)`), so it has no
         // `configurationWorkedOut`; as a resume would say it, should one come.
         case .inUse, .filesChanged, .copyChanged, .reportWouldReplaceTheResultsFile,
-             .otherReportWouldReplaceTheResultsFile, .baselineFileWouldReplaceTheResultsFile, .stoppedBeforeFirstMutant,
-             .configurationWorkedOut, .notShardsOfOneSplit:
+             .otherReportWouldReplaceTheResultsFile, .baselineFileWouldReplaceTheResultsFile, .summaryWouldReplace,
+             .stoppedBeforeFirstMutant, .configurationWorkedOut, .notShardsOfOneSplit:
             return refusal.description
         }
     }
