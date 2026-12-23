@@ -351,10 +351,6 @@ Feature: ChangeLogicalConnector swaps && and ||
         | line | before |
         | 2    | &&     |
 
-    # The comment covers the statement it ends, so it should leave out the connector before it too. Today it leaves out
-    # only the b and what follows: https://github.com/Joseph-Cursio/SwiftMutator/issues/456. So do the operators that
-    # change arithmetic, a comparison, a ?? or a ternary.
-    @wip
     Scenario: A muter:disable at the end of a connector's line leaves the connector out
       Given the Swift file:
         """swift

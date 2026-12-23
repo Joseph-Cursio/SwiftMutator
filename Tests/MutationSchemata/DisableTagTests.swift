@@ -11,14 +11,14 @@ final class DisableTagTests: MuterTestCase {
         let expected: [String]
     }
 
-    private func mutants(in code: String, by id: MutationOperator.Id) throws -> [MutationSchema] {
+    func mutants(in code: String, by id: MutationOperator.Id) throws -> [MutationSchema] {
         let source = try sourceCode(code)
         let visitor = id.visitor(nil, .init(path: "/path/to/file", code: source), .empty)
         visitor.walk(source)
         return visitor.schemataMappings.mutationSchemata
     }
 
-    private func changes(in code: String, by id: MutationOperator.Id) throws -> [String] {
+    func changes(in code: String, by id: MutationOperator.Id) throws -> [String] {
         try mutants(in: code, by: id)
             .map { "\($0.position.line) \($0.snapshot.description)" }
             .sorted()

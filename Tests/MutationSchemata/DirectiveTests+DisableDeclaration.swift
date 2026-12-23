@@ -140,6 +140,32 @@ extension DirectiveTests {
         XCTAssertEqual(try lines(in: code), [6])
     }
 
+    // The first term of an expression used to be all it left out, as the terms are a list.
+    func test_disableDeclaration_onAStatementThatStartsWithAnOperand_leavesOutThatStatement() throws {
+        for line in ["x = a && b", "_ = a && b", "a && b"] {
+            let above = "func f() {\n    // muter:disable-declaration\n    \(line)\n    x = a && b\n}"
+            XCTAssertEqual(try lines(in: above, by: .logicalOperator), [4], line)
+
+            let beside = "func f() {\n    \(line) // muter:disable-declaration\n    x = a && b\n}"
+            XCTAssertEqual(try lines(in: beside, by: .logicalOperator), [3], line)
+        }
+    }
+
+    // The clause or closure starts there, and the ones after it don't.
+    func test_disableDeclaration_onOneOfAStatementsBlocks_leavesOutThatBlockAlone() throws {
+        for (first, second, third) in [
+            ("catch A { g(true) }", "catch B { g(true) }", "catch { g(true) }"),
+            ("one: { g(true) }", "two: { g(true) }", "three: { g(true) }"),
+        ] {
+            let opening = first.hasPrefix("catch") ? "do" : "h"
+            let above = "// muter:disable-declaration"
+            let start = "func f() {\n    \(opening) { g(true) }"
+            XCTAssertEqual(try lines(in: "\(start)\n\(above)\n\(first)\n\(second)\n\(third)\n}"), [2, 5, 6], first)
+            XCTAssertEqual(try lines(in: "\(start)\n\(first) \(above)\n\(second)\n\(third)\n}"), [2, 4, 5], first)
+            XCTAssertEqual(try lines(in: "\(start)\n\(first)\n\(above)\n\(second)\n\(third)\n}"), [2, 3, 6], first)
+        }
+    }
+
     func test_disableDeclaration_aboveAnIfConfig_leavesOutAllOfIt() throws {
         let code = """
         // muter:disable-declaration

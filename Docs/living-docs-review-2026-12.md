@@ -49,7 +49,7 @@ Confirmed by running on 2026-12-23, for ChangeLogicalConnector, and now pinned i
 - The plan's behaviours all hold: each connector is swapped where it is, one mutant for each of a chain; text of more than one byte a character doesn't move the swap; a comment beside the connector is part of the change; a `#if` condition is left alone, and a `muter:` comment in it is still read. CRLF line endings are left to the unit tests, as a feature file has one kind. **(run)**
 - No parentheses are added, so the second mutant of `a || b || c` means `a || (b && c)`. Docs/mutation_operators.md didn't say so, and now does, with what is left alone. **(run)**
 - A `muter:disable-next-line` above `&& b` also leaves out a `|| c` on the line after, which is reported on the line the comment leaves out. It is the documented rule, which gave only a ternary as an example, and Docs/what-gets-mutated.md now names these operators too. **(run)**
-- A `muter:disable` at the end of `return a && b` doesn't leave out the connector, though the docs say it covers the statement it ends. Every operator that changes a binary expression, a `??` or a ternary does the same: #456. The feature states what the docs say, tagged `@wip`. **(run)**
+- A `muter:disable` at the end of `return a && b` didn't leave out the connector, though the docs say it covers the statement it ends. Every operator that changes a binary expression, a `??` or a ternary did the same. Fixed for #456. **(run)**
 - A changed `&&` can make a loop endless, and its mutant then times out. Docs/mutation_operators.md didn't say so, and now does. **(run)**
 
 Confirmed by running on 2026-12-23, for FlipBooleanLiteral, and now pinned in Specs/Features/operators/flip_boolean_literal.feature:

@@ -42,13 +42,16 @@ struct MuterDirectives {
         let disables: Bool
     }
 
-    /// Each `disable` and `enable`'s effect, by where it starts, in order.
+    /// Each `disable` and `enable`'s effect on what follows, in order. One beside code starts after that code.
     private let effects: [Effect]
+    /// The code a `disable` beside it leaves out.
+    private let disabledCode: [Range<AbsolutePosition>]
     /// The code `disable-next-line` and `disable-declaration` leave out.
     private let ranges: [Range<AbsolutePosition>]
 
     init(in root: Syntax, converter: SourceLocationConverter) {
         var foundEffects: [Effect] = []
+        var foundCode: [Range<AbsolutePosition>] = []
         var foundRanges: [Range<AbsolutePosition>] = []
         for token in root.tokens(viewMode: .sourceAccurate) {
             for (isLeading, trivia, start) in [
@@ -57,8 +60,11 @@ struct MuterDirectives {
             ] {
                 if let lastSwitch = Self.lastSwitch(in: trivia) {
                     let disables = lastSwitch == .disable
-                    let position = Self.switchPosition(disables, isLeading, token)
-                    foundEffects.append(Effect(position: position, disables: disables))
+                    foundEffects.append(Effect(position: start, disables: disables))
+                    if disables, !isLeading {
+                        let node = Self.outermostNode(endingWith: token)
+                        foundCode.append(node.positionAfterSkippingLeadingTrivia ..< start)
+                    }
                 }
                 var position = start
                 for piece in trivia {
@@ -81,13 +87,15 @@ struct MuterDirectives {
                 }
             }
         }
-        self.effects = foundEffects.sorted { $0.position < $1.position }
+        self.effects = foundEffects
+        self.disabledCode = foundCode
         self.ranges = foundRanges
     }
 
-    /// Whether what starts at `position` is left out by a `disable` that is still on there.
+    /// Whether what starts at `position` is left out by a `disable`: one that is still on there, or one beside the code
+    /// that holds it, whatever that code turns back on inside.
     func isSwitchedOff(at position: AbsolutePosition) -> Bool {
-        effects.last { $0.position <= position }?.disables ?? false
+        effects.last { $0.position <= position }?.disables == true || disabledCode.contains { $0.contains(position) }
     }
 
     /// Whether `position` is in a line or declaration a directive leaves out.
@@ -107,23 +115,11 @@ struct MuterDirectives {
         return nil
     }
 
-    /// A comment on a line of its own takes effect from there. One beside code leaves that code off: a `disable`
-    /// covers the statement or element it ends, and an `enable` starts after it.
-    private static func switchPosition(_ disables: Bool, _ isLeading: Bool, _ token: TokenSyntax) -> AbsolutePosition {
-        if isLeading {
-            return token.position
-        }
-        return disables
-            ? outermostNode(endingWith: token).positionAfterSkippingLeadingTrivia
-            : token.endPositionBeforeTrailingTrivia
-    }
-
-    /// Stops short of a list, of statements, members, cases, elements or arguments, whose last one `token` may end,
-    /// but which holds others too.
+    /// The statement, member, case, element or argument that ends with `token`.
     private static func outermostNode(endingWith token: TokenSyntax) -> Syntax {
         var node = Syntax(token)
         while let parent = node.parent,
-              !parent.kind.isSyntaxCollection,
+              !parent.isAListOfOthers || parent.endsItsStatement,
               parent.lastToken(viewMode: .sourceAccurate)?.id == token.id {
             node = parent
         }
@@ -174,7 +170,7 @@ struct MuterDirectives {
         }
         var node = Syntax(token)
         while let parent = node.parent,
-              !parent.kind.isSyntaxCollection,
+              !parent.isAListOfOthers,
               parent.firstToken(viewMode: .sourceAccurate)?.id == token.id {
             node = parent
         }
@@ -200,5 +196,29 @@ struct MuterDirectives {
             return attributes.endPosition
         }
         return declaration.position
+    }
+}
+
+private extension Syntax {
+    /// Whether this is a list, of statements, members, cases, elements or arguments, that holds others beside the one a
+    /// comment is meant for. The terms of `a && b` are a list too, but of the parts of one expression.
+    var isAListOfOthers: Bool {
+        kind.isSyntaxCollection && kind != .exprList
+    }
+
+    /// Whether this list ends the one statement or expression that all of it is part of, so a comment after the last
+    /// one covers the others with it: a `do`'s `catch` clauses, a call's further trailing closures, the parts of a key
+    /// path or of a type, and a declaration's one binding. Of several bindings, each is an element of its own.
+    var endsItsStatement: Bool {
+        switch kind {
+        case .catchClauseList, .multipleTrailingClosureElementList, .keyPathComponentList, .compositionTypeElementList:
+            true
+
+        case .patternBindingList:
+            children(viewMode: .sourceAccurate).count == 1
+
+        default:
+            false
+        }
     }
 }
