@@ -42,6 +42,16 @@ struct PackageDeclarations {
         manifests.contains { $0.products.contains(name) }
     }
 
+    /// Whether xcodebuild may build something of it for a scheme that names `names` in it, when only a project's
+    /// package reference or another package's manifest leads to it: a product of that name, or a target in a product.
+    /// It builds no test target there. A target in no product counts too, though Xcode doesn't build it.
+    func mayBuild(anyOf names: Set<String>) -> Bool {
+        manifests.contains { manifest in
+            manifest.computesAProduct || manifest.computesATarget || !manifest.products.isDisjoint(with: names)
+                || manifest.targets.contains { $0.kind != .test && names.contains($0.name) }
+        }
+    }
+
     /// Whether it computes a product's name, so that it may have any.
     var computesAProduct: Bool {
         manifests.contains(where: \.computesAProduct)

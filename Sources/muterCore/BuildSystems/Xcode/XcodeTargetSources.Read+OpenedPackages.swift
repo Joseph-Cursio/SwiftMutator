@@ -2,26 +2,56 @@ import Foundation
 
 /// Which of the local packages xcodebuild opens it builds: one is built when a target that is built uses a product of
 /// its, when the scheme or a test plan names it, when a package that is built depends on it, or when it stands in for a
-/// remote package something uses. Opening or referencing one builds nothing, as Xcode 27.3 was seen to do.
+/// remote package something uses. Opening one builds none of its targets but its plugins, as Xcode 27.3 was seen to do,
+/// and those are left out, as nothing under test runs them.
 extension XcodeTargetSources.Read {
-    /// The packages a scheme or test plan names, by the paths the workspace or a project opens them by: Xcode builds
-    /// one only if something opens it. It takes the two for one when their paths match with the links in their folders
-    /// resolved, so not when one is itself a link to the other, and in any case that the disk takes for the same. Of a
-    /// package that only a project's package reference opens, it builds the products the scheme names, and no other
-    /// target, a test target among them.
+    /// The packages a scheme or test plan names, by the paths they are reached by: Xcode builds one only if something
+    /// opens it, or if one that something opens depends on it, at any depth, though nothing uses that one. It takes the
+    /// two for one when their paths match with the links in their folders resolved, so not when one is itself a link to
+    /// the other, and in any case that the disk takes for the same. Of a package that the workspace or a folder doesn't
+    /// open, it builds the products the scheme names and the targets in one, but no test target.
     func packages(namedBy reach: XcodeTestReach.Reach) -> Set<FilePath> {
-        var named: [FilePath: Set<String>] = [:]
         let place = { (path: FilePath) in XcodeTargetSources.withItsFolderResolved(path).inTheCaseOnDisk }
+        var named: [FilePath: Set<String>] = [:]
         for (path, names) in reach.packages {
             named[place(path), default: []].formUnion(names)
         }
-        let namesOf = { (path: FilePath) in named[place(path)] }
-        let referenced = everyPackage.subtracting(openedPackages).filter { path in
-            guard let names = namesOf(path) else { return false }
-            guard let declared = PackageDeclarations(ofPackageIn: path) else { return true }
-            return declared.computesAProduct || names.contains(where: declared.declares(product:))
+        let opened = openedPackages.filter { named[place($0)] != nil }
+        for path in opened {
+            named[place(path)] = nil
         }
-        return openedPackages.filter { namesOf($0) != nil }.union(referenced)
+        guard !named.isEmpty else { return opened }
+        let isBuilt = { (path: FilePath) in
+            guard let names = named[place(path)] else { return false }
+            return PackageDeclarations(ofPackageIn: path)?.mayBuild(anyOf: names) ?? true
+        }
+        let (dependencies, areAllRead) = packagesReached(from: everyPackage)
+        let others = everyPackage.union(dependencies).filter(isBuilt)
+        // One that a manifest names by a path it computes isn't found, so one still missing may be such a one.
+        let missing = areAllRead ? [] : Set(named.keys).subtracting(others.map(place)).filter(isBuilt)
+        return opened.union(others).union(missing)
+    }
+
+    /// The local packages that those at `roots` depend on, at any depth, each by every path that leads to it, and
+    /// whether every manifest gives the paths it names them by as literals.
+    private func packagesReached(from roots: Set<FilePath>) -> (paths: Set<FilePath>, areAllRead: Bool) {
+        var reached: Set<FilePath> = []
+        var areAllRead = true
+        // With each path to follow, the packages that led to it: through links, each time round a circle is a new path.
+        var toFollow = roots.map { (path: $0, within: Set<String>()) }
+        while let (path, within) = toFollow.popLast() {
+            let identity = FollowedPackages.identity(of: path)
+            guard !within.contains(identity), FileManager.default.fileExists(atPath: path + "/Package.swift"),
+                  reached.insert(path).inserted
+            else {
+                continue
+            }
+            let folder = URL(fileURLWithPath: path)
+            areAllRead = areAllRead && LocalPackageDependencies.manifestWithAComputedPackagePath(in: folder) == nil
+            toFollow += LocalPackageDependencies.localPackagePaths(namedBy: path)
+                .map { ($0, within.union([identity])) }
+        }
+        return (reached, areAllRead)
     }
 
     /// The packages whose products the targets `reach` names use. A product said to be of no package is looked for by

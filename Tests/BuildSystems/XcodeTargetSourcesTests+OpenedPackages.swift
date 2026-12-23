@@ -48,6 +48,58 @@ extension XcodeTargetSourcesTests {
         }
     }
 
+    // Xcode also builds a product, or a target in one, of a package that only another one's manifest leads to, but none
+    // of its test targets, nor a package nothing leads to.
+    func test_aPackageTheSchemeNames_thatOnlyAnOpenedOneDependsOn_countsUnlessByATestTarget() throws {
+        try writePackage("Core", naming: ["../Middle"])
+        try writePackage("Middle", naming: ["../Base", "../Core"])
+        try writePackage("Base", product: #".library(name: "Kit", targets: ["Low"])], targets: ["#
+            + #".target(name: "Low"), .testTarget(name: "BaseTests")"#)
+        try writeProject(objects: [
+            "MAIN": group(children: []),
+            "CORE": ["isa": "XCLocalSwiftPackageReference", "relativePath": "Core"],
+            "APP": target("App"),
+        ])
+        for (name, packages) in [("Kit", ["Base"]), ("Low", ["Base"]), ("BaseTests", [])] {
+            for (locations, counted) in [
+                (["group:Core", "group:App.xcodeproj"], packages), (["group:App.xcodeproj"], packages),
+                (["group:Unused"], []),
+            ] {
+                try writePackages("Unused")
+                try writeWorkspace(locations)
+                try writeWorkspaceScheme(targets: [(name, "Base")])
+
+                XCTAssertEqual(try packagesListed(), counted, "\(name), \(locations)")
+            }
+        }
+    }
+
+    // A path that a manifest computes can't be followed, and may lead to the package that the scheme names.
+    func test_aPackageTheSchemeNames_counts_whenAnOpenedOneNamesOneByAPathItComputes() throws {
+        try writePackages("Base", "Unused")
+        try write(
+            #"let package = Package(name: "Core", dependencies: [.package(path: up + "/Base")])"#,
+            to: "Core/Package.swift"
+        )
+        try writeWorkspace(["group:Core", "group:Unused"])
+        try writeWorkspaceScheme(containers: ["Base"])
+
+        XCTAssertEqual(try packagesListed(), ["Base"])
+    }
+
+    // Of a package that a project's reference opens, a product whose name the manifest computes may be the one named.
+    func test_aReferencedPackageTheSchemeNames_counts_whenItComputesAProductsName() throws {
+        try writePackage("Core", product: #".library(name: prefix + "Kit", targets: ["Kit"])"#)
+        try writeProject(objects: [
+            "MAIN": group(children: []),
+            "CORE": ["isa": "XCLocalSwiftPackageReference", "relativePath": "Core"],
+        ])
+        try writeWorkspace(["group:App.xcodeproj"])
+        try writeWorkspaceScheme(targets: [("BigKit", "Core")])
+
+        XCTAssertEqual(try packagesListed(), ["Core"])
+    }
+
     // The schemes of a package that a workspace opens are in its own folder, and name it by an empty path.
     func test_aSchemeAnOpenedPackageHolds_isRead() throws {
         try writePackages("Core", "Unused")
