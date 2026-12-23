@@ -9,7 +9,7 @@ Applied Mutation Operators
 
 These are all of the ways that SwiftMutator introduced changes into your code.
 
-In total, SwiftMutator introduced 54 mutants in 14 files.
+In total, SwiftMutator introduced 54 mutants in 13 files.
 
 File                                           Applied Mutation Operator       Mutation Test Result
 ----                                           -------------------------       --------------------
@@ -67,7 +67,7 @@ UIKit+AdaptableTextContainerSupport.swift:59   RelationalOperatorReplacement   m
 UIKit+AdaptableTextContainerSupport.swift:66   RemoveSideEffects               mutant survived
 UIKit+AdaptableTextContainerSupport.swift:67   RemoveSideEffects               mutant survived
 UIKit+Helpers.swift:43                         RelationalOperatorReplacement   mutant survived
-Platform.swift:0                               RemoveSideEffects               skipped (no coverage)
+Platform.swift                                 -                               skipped (no coverage)
 
 
 --------------------
@@ -97,7 +97,7 @@ StyleableUIElement.swift                    2                         0
 TextAlignmentConstraint.swift               7                         28
 UIKit+AdaptableTextContainerSupport.swift   4                         0
 UIKit+Helpers.swift                         1                         0
-Platform.swift                              1                         0
+Platform.swift                              0                         skipped (no coverage)
 ```
 
 ## Counts, changed lines and run details in the JSON report
@@ -161,6 +161,8 @@ At the top level: the headline score, a whole percent. It is left out when no mu
 ### A file's `mutationScore`
 
 Each file report's `mutationScore` is the score of its mutants. It is left out when none was scored, as every one was a build error: the plain, HTML and Markdown reports' file tables then show "none", not 0.
+
+It is left out too for a file no test ran, in which no mutant was made. Earlier SwiftMutators gave it 0. The one entry in that file's `appliedOperators` stands for the file, not for a mutant: its `testSuiteOutcome` is `noCoverage`, it has no `key`, and its place and operator mean nothing. The file tables show the file with 0 mutants and "skipped (no coverage)".
 
 ### `sample`
 

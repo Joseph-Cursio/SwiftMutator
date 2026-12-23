@@ -151,9 +151,19 @@ struct AppliedMutationOperator: Codable, Equatable {
         testSuiteOutcome == .noCoverage && key != nil
     }
 
+    /// Whether this is the row of a file no test ran, which stands for the file: no mutant was made in it.
+    var isAFileWithoutCoverage: Bool {
+        testSuiteOutcome == .noCoverage && key == nil
+    }
+
     /// Whether a person can label it (`TriageSummary`): a mutant the tests didn't kill, which they can act on.
     var takesATriageLabel: Bool {
         [.passed, .timeout].contains(testSuiteOutcome) || isANotCoveredMutant
+    }
+
+    /// Its operator, as the plain report's table names it; "-" for a file without coverage's row, which has none.
+    var operatorCell: String {
+        isAFileWithoutCoverage ? "-" : mutationPoint.mutationOperatorId.rawValue
     }
 
     /// Its outcome, as the reports' tables say it.

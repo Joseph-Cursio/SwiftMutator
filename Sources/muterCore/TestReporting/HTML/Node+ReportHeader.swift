@@ -137,7 +137,7 @@ extension Node where Context: HTML.BodyContext {
                 "📝 In total, SwiftMutator introduced ",
                 .span(.class("strong"), "\(testReport.totalAppliedMutationOperators)"),
                 " mutants in ",
-                .span(.class("strong"), "\(testReport.fileReports.count)"),
+                .span(.class("strong"), "\(testReport.fileReports.filesWithMutants)"),
                 " files."
             ),
             .p("⏰ SwiftMutator took \(testReport.timeElapsed) to run."),
