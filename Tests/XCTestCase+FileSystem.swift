@@ -64,6 +64,16 @@ extension XCTestCase {
         return (directory, link)
     }
 
+    /// Skips the test unless the disk that holds `path`, which exists, ignores case, as macOS's does unless it is
+    /// formatted otherwise.
+    func skipUnlessTheDiskIgnoresCase(at path: String) throws {
+        try XCTSkipUnless(
+            FileManager.default.fileExists(atPath: path.uppercased())
+                && FileManager.default.fileExists(atPath: path.lowercased()),
+            "The disk doesn't ignore case."
+        )
+    }
+
     /// The words `/bin/sh` reads in `text`, as it would reading a command whose arguments are `text`. An empty word is
     /// kept: each word printed ends in a NUL.
     func wordsAShellReads(in text: String) throws -> [String] {

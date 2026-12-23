@@ -126,4 +126,36 @@ extension ProjectTreeTests {
             XCTAssertEqual(tree.files["../Core/Package.swift"] != nil, counts, condition)
         }
     }
+
+    // On a disk that ignores case, a manifest can name a package's folder in another case than its own. That isn't a
+    // link, so the package is asked which packages it uses, as one named in its own case is, and is listed by its name
+    // on disk; one in the project is left to the project's listing.
+    func test_aPackageNamedInAnotherCase_isAskedAbout_andListedByItsNameOnDisk() async throws {
+        let root = project
+        project = "\(root)/App"
+        try write([
+            "Package.swift": #".package(path: "../core"), .package(path: "packages/util")"#,
+            "Packages/Util/Package.swift": #".package(path: "../../../CORE")"#,
+        ])
+        try write([
+            "Core/Package.swift": #".package(path: "../base"), .package(path: "../Unused")"#,
+            "Base/Package.swift": "base",
+            "Unused/Package.swift": "unused",
+        ], in: root)
+        try skipUnlessTheDiskIgnoresCase(at: project)
+        let used = ["App": ["Core", "App/Packages/Util"], "Util": ["Core"], "Core": ["Base"]]
+            .mapValues { Set($0.map { "\(root)/\($0)".canonicalPath }) }
+        let asked = Locked<[String]>([])
+
+        let tree = await fingerprint(list: { _ in nil }, packagesInUse: { folder in
+            asked.change { $0.append(folder.lastPathComponent) }
+            return used[folder.lastPathComponent]
+        })
+
+        XCTAssertEqual(
+            tree.files.keys.filter { $0.hasPrefix("../") }.sorted(),
+            ["../Base/Package.swift", "../Core/Package.swift"]
+        )
+        XCTAssertTrue(asked.value.contains("Core"), "\(asked.value)")
+    }
 }

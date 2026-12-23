@@ -28,4 +28,18 @@ final class CanonicalPathTests: XCTestCase {
 
         XCTAssertEqual("file.swift".canonicalPath, "file.swift")
     }
+
+    // Each name is spelled as the disk has it, a link's too, which isn't followed; what isn't there keeps its case.
+    func test_inTheCaseOnDisk_spellsEachNameAsTheDiskHasIt_andFollowsNoLink() throws {
+        let (directory, link) = try makeDirectoryWithSymbolicLink()
+        try FileManager.default.createDirectory(atPath: "\(directory)/Sources", withIntermediateDirectories: true)
+        let parent = directory.deletingLastPathComponent.inTheCaseOnDisk
+        try skipUnlessTheDiskIgnoresCase(at: directory)
+
+        XCTAssertEqual("\(parent)/DIRECTORY/sources/Gone".inTheCaseOnDisk, "\(parent)/directory/Sources/Gone")
+        XCTAssertEqual("\(parent)/\(link.lastPathComponent.uppercased())/SOURCES".inTheCaseOnDisk, "\(link)/Sources")
+        XCTAssertEqual("\(parent)/gone/../DIRECTORY".inTheCaseOnDisk, "\(parent)/directory")
+        XCTAssertEqual("Relative/PATH".inTheCaseOnDisk, "Relative/PATH")
+        XCTAssertEqual("/".inTheCaseOnDisk, "/")
+    }
 }

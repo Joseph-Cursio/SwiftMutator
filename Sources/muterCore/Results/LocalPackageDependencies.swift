@@ -111,13 +111,15 @@ enum LocalPackageDependencies {
         private let resolved: [[String]]
 
         init(roots: [URL]) {
-            named = roots.map(\.standardizedFileURL.pathComponents)
+            named = roots.map { Self.named($0).pathComponents }
             resolved = roots.map { Self.resolved($0).pathComponents }
         }
 
-        /// The package to follow in `folder`. Nil when the folder holds the project, or is in it and not reached
-        /// through a link: then the project's listing has its manifests.
-        func package(at folder: URL) -> NamedPackage? {
+        /// The package to follow in the folder `given`, by its name on disk: on a disk that ignores case, a manifest
+        /// can name it in another. Nil when the folder holds the project, or is in it and not reached through a link:
+        /// then the project's listing has its manifests.
+        func package(at given: URL) -> NamedPackage? {
+            let folder = Self.named(given)
             let target = Self.resolved(folder)
             let path = folder.pathComponents
             let targetPath = target.pathComponents
@@ -131,6 +133,10 @@ enum LocalPackageDependencies {
                 return NamedPackage(url: folder, target: target, listedAs: target)
             }
             return path == targetPath ? nil : NamedPackage(url: folder, target: target, listedAs: nil)
+        }
+
+        private static func named(_ folder: URL) -> URL {
+            URL(fileURLWithPath: folder.standardizedFileURL.path.inTheCaseOnDisk)
         }
 
         private static func resolved(_ folder: URL) -> URL {
@@ -150,9 +156,13 @@ enum LocalPackageDependencies {
     }
 
     /// Whether a link leads from `root` to the package in `folder`. SwiftPM builds what such a package names relative
-    /// to the link, but describes it relative to where the link points, which can be another folder.
+    /// to the link, but describes it relative to where the link points, which can be another folder. A path in another
+    /// case than the disk's isn't a link.
     private static func isReachedThroughALink(_ folder: URL, from root: URL) -> Bool {
-        let path = relativePath(of: folder.pathComponents, from: root.standardizedFileURL.pathComponents)
+        let path = relativePath(
+            of: folder.path.inTheCaseOnDisk.pathComponents,
+            from: root.standardizedFileURL.path.inTheCaseOnDisk.pathComponents
+        )
         let resolved = relativePath(
             of: URL(fileURLWithPath: folder.path.canonicalPath).pathComponents,
             from: URL(fileURLWithPath: root.path.canonicalPath).pathComponents
