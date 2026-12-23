@@ -17,7 +17,8 @@ struct RunSummary: Codable, Equatable {
     let ended: ResultsEnd.Reason?
     /// Why it stopped early: the stopping signal's name, or the abort's short code, as the end line's `detail`.
     let endDetail: String?
-    /// The headline score, as every report gives it; nil when no mutant was tested.
+    /// The headline score, as every report gives it; nil, and left out, when no mutant was scored: none was tested, or
+    /// every one was a build error.
     let mutationScore: Int?
     /// The score without suspect tests (`KillingTestSummary`), when there are any; nil otherwise.
     let mutationScoreWithoutSuspectTests: Int?
@@ -239,7 +240,7 @@ struct RunSummary: Codable, Equatable {
         doubtfulKills: DoubtfulKillsCheck? = nil
     ) {
         let outcomes = outcome.mutations.map(\.testSuiteOutcome)
-        let score = exactMutationScore(from: outcomes).map { Int($0) }
+        let score = muterCore.mutationScore(from: outcomes)
         let suspects = KillingTestSummary(
             of: outcome.mutations,
             controlRuns: outcome.controlRuns,
@@ -248,9 +249,7 @@ struct RunSummary: Codable, Equatable {
         self.ended = ended
         self.endDetail = endDetail
         mutationScore = score
-        mutationScoreWithoutSuspectTests = score.flatMap { score in
-            suspects.map { $0.scoreWithoutSuspects(mutationScore: score) }
-        }
+        mutationScoreWithoutSuspectTests = suspects.flatMap { $0.scoreWithoutSuspects(mutationScore: score) }
         scoreWithoutSuspectsIsALowerBound = if score != nil, let suspects {
             suspects.scoreWithoutSuspectsIsALowerBound ? .lowerBound : .exact
         } else {

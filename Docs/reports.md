@@ -63,6 +63,16 @@ Sources/Lint/Rules.swift:42:17 survived: RelationalOperatorReplacement (changed 
 
   `swift-mutator report -o` says the same on standard error, without the emoji, before
   `Report saved to`.
+- **When there is no score.** When every mutant with a result was a build error, or no mutant has a
+  result yet, nothing was measured. That isn't a score of 0, which says your tests ran and killed
+  nothing. So the plain, HTML, Markdown and Xcode reports show "none" for the score, the JSON report
+  leaves out `globalMutationScore`, and `summary.json` leaves out `mutationScore`. The line above says
+  why:
+
+  ```
+  📊 Mutation score: none, as no mutant was scored (3 build errors)
+  📊 Mutation score: none, as no mutant was tested
+  ```
 - **Where the results came from.** The plain and HTML reports end with a Run section, and the JSON
   report has `run`: the results file, or each shard's for a merged report, how many sessions made
   the results, then the SwiftMutator version and its executable's SHA-256, as no commit is built
@@ -364,7 +374,7 @@ status and its log say why it stopped.
 |---|---|
 | `ended` | `finished`, `interrupted` or `aborted`, as the results file's end line says. Left out when the last session has no end line, for `report` of a run still going or killed. For merged shards, see [`report --summary`](results-file.md). |
 | `endDetail` | Why it stopped early: the signal's name or the abort's code. Left out otherwise. |
-| `mutationScore` | The headline score. Left out when no mutant was tested. |
+| `mutationScore` | The headline score. Left out when no mutant was scored: none was tested, or every one was a build error. |
 | `mutationScoreWithoutSuspectTests` and `scoreWithoutSuspectsIsALowerBound` | When there are suspect tests: the score without them, and whether it is a lower bound. |
 | `mutants` | How many mutants have a result |
 | `mutantsByOutcome` | As the JSON report's |

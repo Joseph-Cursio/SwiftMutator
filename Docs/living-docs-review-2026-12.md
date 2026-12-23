@@ -86,7 +86,7 @@ Confirmed by running on 2026-12-18, for ChangeArithmeticOperator, and now pinned
 24. **README.md:972 (verified):** "79.9% is 2.8 points below … 82.6%". The shown drop is the difference of the shown scores (ScoreDropCheck.swift:207-214; README.md:976-977), so the line would read 2.7. (#392)
 25. **"Headline score".** README.md:664, :722, :1985 and ExitCode+ExitStatus.swift:15 say --fail-under checks the headline score. ScoreGate counts with-others build errors as not killed (ScoreGate.swift:79-83): a run with a 100% headline exits 2 with gate score 25% (ScoreGateTests.swift:105-125). Only README.md:742-745 mentions it. **(#393; other pages do mention the stricter gate score.)**
 26. README.md:664-665 says "exit 2 with every mutant a build error, whatever the threshold". That happens only when failUnder is set (MutationTestObserver+RunEnd.swift:78-80); without it the run exits 0 (README.md:1286-1287). (#393)
-27. A run of only build errors shows a 0% headline (mutationScoring.swift:24-31; MuterTestReportTests.swift:119) but "none" in the file tables and no `mutationScore` in summary.json (README.md:1246-1248, 1287-1288). One situation, two answers. (#394)
+27. A run of only build errors shows a 0% headline (mutationScoring.swift:24-31; MuterTestReportTests.swift:119) but "none" in the file tables and no `mutationScore` in summary.json (README.md:1246-1248, 1287-1288). One situation, two answers. **(#394; the reports that show a score now say "none", and the JSON report leaves it out. So does a report of a run with no results yet, whose headline was -1%.)**
 28. **Broken link (verified):** Docs/Architecture.md:184 points to `MutationSteps/ControlRuns.swift`; the real file is `PerformMutationTesting+ControlRuns.swift`. (#395)
 29. README.md:750-751 (`--sample` and `--since` runs are gate-checked) is unpinned. ScoreGateTests covers only oneMutant and shard (ScoreGateTests.swift:153-172). (#396)
 30. **Classification rules pinned but undocumented** (README.md:2270-2283 covers only timeouts): (#396)
@@ -115,7 +115,7 @@ Confirmed by running on 2026-12-18, for ChangeArithmeticOperator, and now pinned
    - Should any non-zero exit with no failure count as a kill (TestSuiteOutcome.swift:79-81)?
    - Should "Command failed with exit code 1." printed by a test turn a real failure into a build error (TestSuiteOutcome.swift:168-174)?
    - Should a timeout rerun that comes to a build error take the mutant out of the score (TimeoutReruns.swift:36-47)?
-   - All-build-error runs: 0% or "none"?
+   - ~~All-build-error runs: 0% or "none"?~~ **Settled on 2026-12-23: "none", as nothing was measured.**
 6. Should a config exclude entry of `!` alone be refused (SourceFileExcludes.swift:52-57)?
 7. With coverage on, should no-switch-place mutants in unrun code be counted anywhere (MuterVisitor.swift:228-241, vs README.md:809-821)?
 
@@ -182,7 +182,7 @@ Confirmed by running on 2026-12-18, for ChangeArithmeticOperator, and now pinned
 |---|---|---|
 | `outcomes/classifying_a_test_run.feature` | Killed / crash / survived / build error / timeout from log and exit status | Build-error marker outranks a failed summary; a non-zero exit with no failure is a crash kill; Fatal error with status 0 survives; skipped-then-failures summary; timeouts unless the log shows a kill or crash; only real trap lines count; unreliable baseline lines; stopped-at-first-failure is always a kill |
 | `outcomes/code_that_never_ran.feature` | Activation markers | A survivor whose code never ran is "not covered" (results line still says passed); not covered counts against the score; a kill with no activation is retested and kept with a warning |
-| `outcomes/mutation_score.feature` | Headline, per-file, counts | Formula and truncation; all build errors (0% vs "none" vs -1); counts by outcome and their order; score line when nothing was tested; survivors to act on vs. not covered |
+| `outcomes/mutation_score.feature` | Headline, per-file, counts | Formula and truncation; all build errors, and no results ("none", never 0% or -1); counts by outcome and their order; score line when nothing was tested; survivors to act on vs. not covered |
 | `outcomes/timeouts_run_again.feature` | Timeout reruns | When, on how many workers, which verdict replaces which; summary line |
 | `outcomes/stopping_a_run.feature` | Aborts and exit statuses | Five build errors in a row (and what doesn't count); baseline failure → 3; the exit-status table |
 | `outcomes/flaky_and_suspect_tests.feature` | Control runs and suspect-only kills | A failed control run marks a test flaky; score without suspect-only kills |

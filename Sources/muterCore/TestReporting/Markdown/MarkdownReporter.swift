@@ -136,8 +136,7 @@ struct MarkdownReporter: Reporter {
             let path = MarkdownText.codeInCell(file.relativePath)
             let skipped = file.appliedOperators.allSatisfy { $0.testSuiteOutcome == .noCoverage && $0.key == nil }
             guard !skipped else { return [path, "0", TestSuiteOutcome.noCoverage.asMutationTestOutcome] }
-            let score = file.mutationScore.map { "\($0)%" } ?? "none"
-            return [path, "\(file.appliedOperators.count)", score]
+            return [path, "\(file.appliedOperators.count)", shownMutationScore(file.mutationScore)]
         }
         let more = report.fileReports.count - Self.mostFiles
         return [

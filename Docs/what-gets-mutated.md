@@ -213,8 +213,9 @@ mutant can be blamed, or 20 builds have failed:
   reported as build errors.
 
 If every mutant fails to compile, nothing is tested, and a run with a threshold fails. A run with none
-exits with 0, as a finished run does, having said it tested nothing. `summary.json` then has no
-`mutationScore`, and the Xcode format lists the warning as an issue.
+exits with 0, as a finished run does, having said it tested nothing. The plain, HTML, Markdown
+and Xcode reports then show "none" for the score, the JSON report has no `globalMutationScore` and
+`summary.json` no `mutationScore`, and the Xcode format lists the warning as an issue.
 
 ## Leaving code out
 

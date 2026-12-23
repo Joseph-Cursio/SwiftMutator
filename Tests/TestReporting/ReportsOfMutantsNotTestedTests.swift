@@ -1,5 +1,6 @@
 import Foundation
 @testable import muterCore
+import Rainbow
 import XCTest
 
 /// What the reports say of mutants that weren't tested, as they were build errors.
@@ -47,14 +48,77 @@ final class ReportsOfMutantsNotTestedTests: MuterTestCase {
         )
     }
 
-    func test_summaryJSON_hasNoScore_whenEveryMutantWasABuildError() {
-        let summary = RunSummary(
-            of: MutationTestOutcome(mutations: [.make(testSuiteOutcome: .buildError)]),
-            ended: .finished,
-            report: nil
+    // Nothing was measured, which isn't tests that killed nothing: no report gives a score, whether every result was a
+    // build error or there was none.
+    func test_everyReport_saysThereIsNoScore_whenNoMutantWasScored() throws {
+        let buildError = MutationTestOutcome.Mutation.make(testSuiteOutcome: .buildError)
+        for mutations in [[buildError, buildError], []] {
+            let outcome = MutationTestOutcome(mutations: mutations)
+
+            let plain = PlainTextReporter().report(from: outcome)
+            XCTAssertTrue(plain.contains("\n\("Mutation Score of Test Suite: ".bold)none\n"), plain)
+            let html = HTMLReporter().report(from: outcome)
+            XCTAssertTrue(html.contains(
+                "style=\"background-color: #7f8c8d\"><p class=\"small\">Mutation Score</p><h1>none</h1>"
+            ))
+            let xcode = XcodeReporter().report(from: outcome)
+            XCTAssertTrue(xcode.hasPrefix("Mutation score: none\n"), xcode)
+            let json = try XCTUnwrap(
+                JSONSerialization.jsonObject(with: Data(JsonReporter().report(from: outcome).utf8)) as? [String: Any]
+            )
+            XCTAssertNil(json["globalMutationScore"])
+            XCTAssertNil(RunSummary(of: outcome, ended: .finished, report: nil).mutationScore)
+        }
+    }
+
+    // Tests that killed nothing do have a score, which stays 0.
+    func test_everyReport_givesAScoreOf0_whenNoMutantScoredWasKilled() throws {
+        let outcome = MutationTestOutcome(
+            mutations: [.make(testSuiteOutcome: .passed), .make(testSuiteOutcome: .buildError)]
         )
 
-        XCTAssertNil(summary.mutationScore)
+        let plain = PlainTextReporter().report(from: outcome)
+        XCTAssertTrue(plain.contains("\n\("Mutation Score of Test Suite: ".bold)\("0%".red)\n"), plain)
+        let html = HTMLReporter().report(from: outcome)
+        XCTAssertTrue(html.contains("<p class=\"small\">Mutation Score</p><h1>0%</h1>"))
+        XCTAssertTrue(XcodeReporter().report(from: outcome).hasPrefix("Mutation score: 0\n"))
+        let json = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(JsonReporter().report(from: outcome).utf8)) as? [String: Any]
+        )
+        XCTAssertEqual(json["globalMutationScore"] as? Int, 0)
+        XCTAssertEqual(RunSummary(of: outcome, ended: .finished, report: nil).mutationScore, 0)
+        XCTAssertEqual(MuterTestReport.scoreLine(of: outcome), "Mutation score: 0% (1 survived, 1 build error)")
+    }
+
+    // The score line is the Markdown report's headline too, and says why there is no score.
+    func test_theScoreLine_saysThereIsNoScore_whenEveryMutantWasABuildError() {
+        let buildError = MutationTestOutcome.Mutation.make(testSuiteOutcome: .buildError)
+        let outcome = MutationTestOutcome(mutations: [buildError, buildError])
+        let line = "Mutation score: none, as no mutant was scored (2 build errors)"
+
+        XCTAssertEqual(MuterTestReport.scoreLine(of: outcome), line)
+        let markdown = MarkdownReporter().report(from: outcome)
+        XCTAssertTrue(markdown.contains("\n**\(line)**\n"), markdown)
+    }
+
+    // A run stops after 5 build errors in a row, which can be its first 5.
+    func test_aRunStoppedWithOnlyBuildErrors_hasNoScoreSoFar() {
+        Logger().mutationTestingEndedEarly(
+            .make(
+                reason: .aborted,
+                detail: "tooManyBuildErrors",
+                tested: Array(repeating: .buildError, count: 5),
+                discovered: 9
+            ),
+            partialReports: [],
+            resultsFile: nil,
+            continueCommand: nil
+        )
+
+        XCTAssertEqual(standardError.linesPassed, [
+            "⏹ Stopped by the error below after testing 5 of 9 mutants. Mutation score so far: none, as no mutant was "
+                + "scored.",
+        ])
     }
 
     func test_aSampleWithNothingScored_hasNoInterval_andSaysSo() throws {

@@ -186,8 +186,9 @@ final class Logger: @unchecked Sendable { // events reach it one at a time (see 
         guard results > 0 else {
             return "⏹ Stopped \(stoppedBy) before any of \(earlyEnd.discovered) mutants finished."
         }
-        let score = "Mutation score so far: "
-            + "\(mutationScore(from: earlyEnd.outcome.mutations.map(\.testSuiteOutcome)))%."
+        let scoreSoFar = mutationScore(from: earlyEnd.outcome.mutations.map(\.testSuiteOutcome))
+        let score = "Mutation score so far: \(shownMutationScore(scoreSoFar))"
+            + (scoreSoFar == nil ? ", as no mutant was scored." : ".")
         let tested = results - earlyEnd.reused - earlyEnd.leftOut
         let didNotCompile = earlyEnd.leftOut == 0
             ? ""

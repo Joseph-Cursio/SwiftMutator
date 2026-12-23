@@ -20,7 +20,7 @@ extension Node where Context: HTML.BodyContext {
             .headerItem(
                 background: testReport.scoreColor,
                 .p(.class("small"), "Mutation Score"),
-                .h1("\(testReport.globalMutationScore)%")
+                .h1(.text(shownMutationScore(testReport.globalMutationScore)))
             ),
             .unwrap(testReport.suspectSummary) { summary in
                 .headerItem(
@@ -30,7 +30,9 @@ extension Node where Context: HTML.BodyContext {
                         .text(summary.scoreWithoutSuspectsIsALowerBound
                             ? "Without Suspect Tests, at least" : "Without Suspect Tests")
                     ),
-                    .h1(.text("\(summary.scoreWithoutSuspects(mutationScore: testReport.globalMutationScore))%"))
+                    .h1(.text(shownMutationScore(
+                        summary.scoreWithoutSuspects(mutationScore: testReport.globalMutationScore)
+                    )))
                 )
             },
             .unwrap(testReport.projectCodeCoverage) { coverage in

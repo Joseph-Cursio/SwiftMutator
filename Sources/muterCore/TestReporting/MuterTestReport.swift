@@ -5,7 +5,9 @@ typealias FileName = String
 public typealias FilePath = String
 
 struct MuterTestReport: Equatable, Codable {
-    let globalMutationScore: Int
+    /// The headline score; nil, and left out of the JSON, when no mutant was scored, as every one with a result was a
+    /// build error or none has one.
+    let globalMutationScore: Int?
     let totalAppliedMutationOperators: Int
     let numberOfKilledMutants: Int
     /// How many mutants came to each verdict, as the progress lines count them: a crash is a kill. nil only in a report
@@ -142,11 +144,14 @@ struct MuterTestReport: Equatable, Codable {
     }
 
     /// "Mutation score: 83% (98 killed, 15 survived, 4 timed out)": what a run that saved its report, and `report`
-    /// that saved one, says of it. "Mutation score: none, as no mutant was tested" when none was.
+    /// that saved one, says of it. "Mutation score: none, as no mutant was tested" when none was, and "Mutation score:
+    /// none, as no mutant was scored (2 build errors)" when every one was a build error.
     static func scoreLine(of outcome: MutationTestOutcome) -> String {
         let outcomes = outcome.mutations.map(\.testSuiteOutcome)
         guard !outcomes.isEmpty else { return "Mutation score: none, as no mutant was tested" }
-        return "Mutation score: \(mutationScore(from: outcomes))% (\(OutcomeCounts(outcomes).tally))"
+        let score = mutationScore(from: outcomes)
+        let whyNone = score == nil ? ", as no mutant was scored" : ""
+        return "Mutation score: \(shownMutationScore(score))\(whyNone) (\(OutcomeCounts(outcomes).tally))"
     }
 
     /// Each file's report, by path, with each kill only `suspects` were recorded failing for marked, and each mutant's
@@ -182,7 +187,7 @@ struct MuterTestReport: Equatable, Codable {
             return FileReport(
                 fileName: URL(fileURLWithPath: filePath).lastPathComponent,
                 path: filePath,
-                mutationScore: exactMutationScore(from: mutations.map(\.testSuiteOutcome)).map { Int($0) },
+                mutationScore: mutationScore(from: mutations.map(\.testSuiteOutcome)),
                 appliedOperators: appliedOperators,
                 relativePath: mutations.first?.relativePath
             )

@@ -16,15 +16,15 @@ extension KillingTestSummary {
         suspectOnlyKillsWithIncompleteLists > 0
     }
 
-    /// The mutation score without suspect tests' failures, given the headline `mutationScore`.
-    func scoreWithoutSuspects(mutationScore: Int) -> Int {
+    /// The mutation score without suspect tests' failures, given the headline `mutationScore`; nil when it is.
+    func scoreWithoutSuspects(mutationScore: Int?) -> Int? {
         mutationScoreWithoutSuspectOnlyKills ?? mutationScore
     }
 
     /// That score as the reports show it: "72%", or "at least 72%" when it is a lower bound.
-    func shownScoreWithoutSuspects(mutationScore: Int) -> String {
-        let score = scoreWithoutSuspects(mutationScore: mutationScore)
-        return scoreWithoutSuspectsIsALowerBound ? "at least \(score)%" : "\(score)%"
+    func shownScoreWithoutSuspects(mutationScore: Int?) -> String {
+        let score = shownMutationScore(scoreWithoutSuspects(mutationScore: mutationScore))
+        return scoreWithoutSuspectsIsALowerBound ? "at least \(score)" : score
     }
 
     /// The suspect tests' names: the first 3, then how many more.
@@ -34,7 +34,7 @@ extension KillingTestSummary {
 
     /// The sentence every report warns of suspect tests with, given the headline `mutationScore`: which they are,
     /// why, and the score without them. nil when there are none.
-    func warning(mutationScore: Int) -> String? {
+    func warning(mutationScore: Int?) -> String? {
         guard !suspects.isEmpty else { return nil }
         let (these, they) = suspects.count == 1 ? ("1 test", "it") : ("\(suspects.count) tests", "they")
         let flaky = suspects.filter { $0.failedControlRuns > 0 }
@@ -71,14 +71,15 @@ extension KillingTestSummary {
     }
 
     /// What the mutation score would be without the suspect tests' failures, against the headline `mutationScore`.
-    func scoreSentence(mutationScore: Int) -> String {
+    func scoreSentence(mutationScore: Int?) -> String {
         let their = suspects.count == 1 ? "its" : "their"
         let without = scoreWithoutSuspects(mutationScore: mutationScore)
+        let headline = shownMutationScore(mutationScore)
         guard without != mutationScore else {
-            return "Without \(their) failures, the mutation score would still be \(mutationScore)%."
+            return "Without \(their) failures, the mutation score would still be \(headline)."
         }
         return "Without \(their) failures, the mutation score would be "
-            + "\(shownScoreWithoutSuspects(mutationScore: mutationScore)), not \(mutationScore)%."
+            + "\(shownScoreWithoutSuspects(mutationScore: mutationScore)), not \(headline)."
     }
 
     /// `clauses` that aren't nil, in a sentence: "a, and b", or "a, b, and c".

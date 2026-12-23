@@ -154,6 +154,10 @@ On each applied operator whose line was found in its original file, while that f
 
 At the top level when there is no `projectCodeCoverage`: why. `"skipped"` when `--skip-coverage` skipped it, as a run of one mutant (`--mutant`) does; `"failed"` when SwiftMutator couldn't gather it. Left out when there is coverage. `summary.json` gives the same as `codeCoverageNotGathered`.
 
+### `globalMutationScore`
+
+At the top level: the headline score, a whole percent. It is left out when no mutant was scored, as every one with a result was a build error or none has a result: the plain, HTML, Markdown and Xcode reports then show "none", not 0. Earlier SwiftMutators gave 0 when every mutant was a build error, and -1 when none had a result.
+
 ### A file's `mutationScore`
 
 Each file report's `mutationScore` is the score of its mutants. It is left out when none was scored, as every one was a build error: the plain, HTML and Markdown reports' file tables then show "none", not 0.
