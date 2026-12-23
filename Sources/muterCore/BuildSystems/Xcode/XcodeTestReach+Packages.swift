@@ -1,5 +1,3 @@
-import Foundation
-
 extension XcodeTestReach {
     /// The package products that targets use.
     struct ProductsUsed: Equatable {

@@ -1,5 +1,3 @@
-import Foundation
-
 extension XcodeTargetSources {
     /// Adds to `listing` what the links in its folders lead to, wherever that is, as the walk of the project lists it
     /// by its own path. In a local package, only what the links in its targets' folders lead to: SwiftPM compiles

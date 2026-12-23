@@ -1,6 +1,5 @@
 @testable import muterCore
 import TestingExtensions
-import XCTest
 
 extension ScoreGateTests {
     // Each is checked on the score it reports, though that is of part of the project.
