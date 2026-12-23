@@ -165,9 +165,9 @@ request and every push to `main`:
   a pull request changes, and over every file on `main`. It sees only the code Linux compiles. So an
   import that only macOS code needs belongs in the same `#if` as that code, where nothing checks it.
 
-A pull request can't be merged into `main` until SwiftLint and the Linux unit tests pass. A ruleset
-on `main` requires them by name, so renaming one needs the ruleset changed too. It doesn't require
-the branch to be up to date with `main`, and the maintainer can bypass it.
+A pull request can't be merged into `main` until all three pass. A ruleset on `main` requires them by
+name, so renaming one needs the ruleset changed too. It doesn't require the branch to be up to date
+with `main`, and the maintainer can bypass it.
 
 **The macOS jobs don't run on pull requests,** as GitHub often had no macOS runner for them, and a
 pull request then waited until they were run again. So run `make test` on a Mac before you open

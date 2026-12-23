@@ -172,7 +172,8 @@ jobs:
   # SwiftLint's own image, its version pinned, so that CI and a Mac with the same version find the same violations.
   # On Linux: no Swift build is needed, and the job starts at once.
   swiftlint:
-    # main's ruleset requires this job and the Linux unit tests by name: change it when you rename one.
+    # main's ruleset requires this job, the unused imports and the Linux unit tests by name: change it when you rename
+    # one.
     name: SwiftLint
     runs-on: ubuntu-latest
     container: ghcr.io/realm/swiftlint:0.65.1
