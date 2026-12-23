@@ -40,14 +40,14 @@ final class ChangeLogicalConnectorOperatorTests: MuterTestCase {
                 to: "||"
             ),
             connectorMapping(
-                source: "\n    return false && false",
+                source: "\n    return true || true",
                 mutation: "\n    return true && true",
                 at: MutationPosition(utf8Offset: 160, line: 10, column: 17),
                 changing: "||",
                 to: "&&"
             ),
             connectorMapping(
-                source: "\n    return true || true",
+                source: "\n    return false && false",
                 mutation: "\n    return false || false",
                 at: MutationPosition(utf8Offset: 101, line: 6, column: 18),
                 changing: "&&",
