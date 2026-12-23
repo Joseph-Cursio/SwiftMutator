@@ -13,6 +13,8 @@ final class MutatorWorld {
     private(set) var code: String?
     /// That file, parsed.
     private(set) var file: SourceCodeInfo?
+    /// The configuration the operators are given: the default one, but for what a `Given` step set.
+    private var configuration = MuterConfiguration()
     /// The mutants the `When` step found, in the order of the file: by line, then column.
     private(set) var mutants: [MutationSchema]?
 
@@ -22,14 +24,27 @@ final class MutatorWorld {
         file = SourceCodeInfo(path: Self.filePath, code: Parser.parse(source: text))
     }
 
-    /// `When {word} looks for mutants`: the operator named `name` walks the file, with no coverage and no
-    /// configuration.
+    /// `Given excludeCalls lists {string}`: `names`, separated by commas, as `muter.conf.yml`'s `excludeCalls`. After a
+    /// `When` step it would change nothing, so there it fails, as it does with no name.
+    func excludeCalls(_ names: String) throws {
+        guard mutants == nil else {
+            throw StepFailure("The mutants are already found: this must come before the When step.")
+        }
+        let list = names.split(separator: ",", omittingEmptySubsequences: false)
+            .map { MutatorSteps.collapsingWhitespace(String($0)) }
+        guard !list.contains("") else {
+            throw StepFailure("excludeCalls needs the names of calls, separated by commas, not \"\(names)\".")
+        }
+        configuration.excludeCallList = list
+    }
+
+    /// `When {word} looks for mutants`: the operator named `name` walks the file, with no coverage.
     func findMutants(by name: String) throws {
         let source = try requireFile()
         guard let operatorId = MutationOperator.Id(rawValue: name) else {
             throw StepFailure("No operator is named \"\(name)\". The operators are \(MutationOperator.Id.description).")
         }
-        let visitor = operatorId.visitor(nil, source, .empty)
+        let visitor = operatorId.visitor(configuration, source, .empty)
         visitor.walk(source.code)
         mutants = Self.inFileOrder(visitor.schemataMappings.mutationSchemata)
     }
@@ -49,6 +64,7 @@ final class MutatorWorld {
         try code.write(to: url, atomically: true, encoding: .utf8)
         let state = MutationTestState()
         state.mutationOperatorList = .allOperators
+        state.muterConfiguration = configuration
         state.sourceFileCandidates = [url.path]
         do {
             state.apply(try await DiscoverMutationPoints().run(with: state))

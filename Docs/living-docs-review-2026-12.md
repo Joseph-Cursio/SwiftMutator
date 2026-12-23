@@ -81,6 +81,13 @@ Confirmed by running on 2026-12-23, for ReplaceReturnValue, and now pinned in Sp
 - An empty value that isn't a literal, as `[Int]()`, `String()` or `.zero`, got a mutant that changes nothing, which a run counted as survived. Fixed since (#471): such a value is left alone. **(run)**
 - The one expression of a `#if` clause, which the function returns, gets no mutant from this operator or ReplaceBooleanValue. The docs now say so. **(run)**
 
+Confirmed by running on 2026-12-23, for RemoveSideEffects, and now pinned in Specs/Features/operators/remove_side_effects.feature:
+
+- The plan's behaviours all hold, but for a lock made in code the tests never ran, which needs a step for coverage and is left to exclusions/coverage.feature. **(run)**
+- Open question 4 below is still open. Its first five cases, and the builder one (#386), are `@undecided` in the feature, so a change to any of them shows there. **(run)**
+- What the last-line rules are for was checked with the compiler: a `guard` body that falls through, a constant or a stored property left unset, an empty case, `break` in a result builder, and an `if` in a scene, widget bundle, app shortcuts or regex builder all fail to build. `do {}` in a SwiftUI builder builds. **(run)**
+- A report's `before` keeps the `;` that ends a removed line. **(run)**
+
 ## Where the docs and the code disagree
 
 **Operators**
@@ -147,6 +154,7 @@ Confirmed by running on 2026-12-23, for ReplaceReturnValue, and now pinned in Sp
    - Any method on a lock-named value is kept (`methods: nil`, :250-258). Intended?
    - A type-member call in an untyped Void closure is kept as a possible builder part (:163-164, 196-202). Intended?
    - `record(flag)` before an all-returning #if is kept (+LastStatements.swift:107-109). Limitation or spec?
+   - `continuation.finish()` is removed, as only `resume` is known, though a loop over the stream then waits until the time limit. Should `finish` be kept too?
    - Its builder detection differs from ReplaceReturnValue's. Deliberate?
 5. Outcomes:
    - Should any non-zero exit with no failure count as a kill (TestSuiteOutcome.swift:79-81)?

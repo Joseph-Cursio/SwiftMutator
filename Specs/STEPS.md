@@ -2,7 +2,7 @@
 
 The phrases the feature files in `Features/` may use, what each one means to a reader, and what its step definition does. Keep the list small: a new phrase belongs here only when no existing one can say it. Steps describe what a user sees (the code, the mutants, the report's text), never how the tool is built, so no step names `schemataMappings` or a visitor.
 
-The step definitions are in `MutatorSpecs/MutatorSteps.swift`, exactly the phrases below, and the state a scenario builds up is in `MutatorSpecs/MutatorWorld.swift`. `MutatorSpecs/MutatorStepsTests.swift`, with `ExactCodeStepTests.swift` for the exact layout, runs each Then against a scenario that says something false, so a check that stopped checking would fail there. They need `@testable import muterCore`, as the operators and discovery are internal. Each scenario gets a world of its own and uses the real dependencies, never changing `current`, so scenarios run in parallel.
+The step definitions are in `MutatorSpecs/MutatorSteps.swift`, exactly the phrases below, and the state a scenario builds up is in `MutatorSpecs/MutatorWorld.swift`. `MutatorSpecs/MutatorStepsTests.swift`, with `ExactCodeStepTests.swift` for the exact layout, runs each Then against a scenario that says something false, so a check that stopped checking would fail there. `ExcludeCallsStepTests.swift` checks that the `excludeCalls` setting reaches the operators. They need `@testable import muterCore`, as the operators and discovery are internal. Each scenario gets a world of its own and uses the real dependencies, never changing `current`, so scenarios run in parallel.
 
 A phrase is literal text with four parameters: `{int}`, `{float}`, `{word}` (anything up to whitespace) and `{string}` (in double or single quotes, which the value leaves out). That is a subset of Cucumber Expressions: `(s)` and `/` are literal, not optional text or alternatives, and `\{` stands for a brace. A phrase matches a step's whole text, whatever its keyword. A step two phrases match fails as ambiguous.
 
@@ -13,12 +13,13 @@ A phrase is literal text with four parameters: `{int}`, `{float}`, `{word}` (any
 | Phrase | Means | Step definition |
 |---|---|---|
 | `Given the Swift file:` and a `"""swift` doc string | The one file mutated, at `/project/Sources/File.swift`. | `Parser.parse(source:)` of the doc string, wrapped in `SourceCodeInfo(path:code:)`, as `sourceCode(_:)` does in the unit tests (Tests/TestDoubles/MuterConfiguration+Fixture.swift:95-99). |
+| `Given excludeCalls lists {string}` | The project's configuration names these calls, separated by commas, under `excludeCalls`. Without it there are none. It fails with an empty name, or after a `When`. | `MuterConfiguration.excludeCallList`, which both `When` steps give the operators. |
 
 ### When
 
 | Phrase | Means | Step definition |
 |---|---|---|
-| `When {word} looks for mutants` | One operator, named as reports and `--operators` name it, finds its mutants in the file, with no coverage and no configuration. A name that isn't an operator fails, listing those that are. | `MutationOperator.Id(rawValue:)`, then `.visitor(nil, info, .empty)` and `walk(source)` (MutationOperator.swift:18-53), as `DirectiveTests.changes(in:by:)` does. |
+| `When {word} looks for mutants` | One operator, named as reports and `--operators` name it, finds its mutants in the file, with no coverage, and the default configuration but for `excludeCalls`. A name that isn't an operator fails, listing those that are. | `MutationOperator.Id(rawValue:)`, then `.visitor(configuration, info, .empty)` and `walk(source)` (MutationOperator.swift:18-53), as `DirectiveTests.changes(in:by:)` does. |
 | `When every operator looks for mutants` | A run's discovery with every operator, so the rules between operators apply. | `DiscoverMutationPoints` with `state.mutationOperatorList = .allOperators`, as `operators(discoveredIn:by:)` does (Tests/MutationSteps/DiscoverMutationPointsTests+Operators.swift:149-159), on the code written to a file alone in a new temporary folder, which is removed afterwards. Unlike that test it prepares the file as a run does, with the import and comments discovery adds, and it reads "no mutation points" as no mutants. |
 
 ### Then
@@ -54,7 +55,6 @@ From the mapping of every operator, the outcomes and the score. Each is listed w
 | `Then the mutants are reported at:` and a `line` / `column` table | `shared/where_mutants_are_reported.feature` |
 | `Then the mutants have distinct switch ids` | `shared/operator_interplay.feature` |
 | `Given the tests never ran {line}:{column} to {line}:{column}` | `exclusions/coverage.feature` |
-| `Given excludeCalls lists {names}` | `operators/remove_side_effects.feature` |
 | `Then the dropped mutants are:` and a `line` / `reason` table | `exclusions/compiler_directives.feature` |
 | `Given a mutant's test run exits with status {n} and logs:`, `When the run is classified`, `Then the mutant is "{words}"` | `outcomes/classifying_a_test_run.feature` |
 | `Given mutants with these results:`, `When the report is built`, `Then the mutation score is {n}%` | `outcomes/mutation_score.feature` |
