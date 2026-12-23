@@ -162,7 +162,27 @@ enum EmptyValue: Equatable {
     }
 }
 
+extension ExprSyntax {
+    /// Whether this is a call of `Bool`'s initializer with no arguments, which makes `false`: `Bool()`, `Swift.Bool()`,
+    /// `Bool.init()`, or `.init()`, which is that where a Bool is expected.
+    var makesFalse: Bool {
+        callsAnInitializerWithNoArguments { $0.standardTypeName(unless: []) == "Bool" }
+    }
+}
+
 private extension ExprSyntax {
+    /// Whether this is `T()` or `T.init()`, with no arguments, for a type `isMeant` accepts; or `.init()`, which names
+    /// none, and is the expected type's.
+    func callsAnInitializerWithNoArguments(ofTypeThat isMeant: (ExprSyntax) -> Bool) -> Bool {
+        guard let call = self.as(FunctionCallExprSyntax.self), call.arguments.isEmpty, call.trailingClosure == nil
+        else { return false }
+        if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+           member.declName.baseName.tokenKind == .keyword(.`init`) {
+            return member.base.map(isMeant) ?? true
+        }
+        return isMeant(call.calledExpression)
+    }
+
     /// The types whose initializer with no arguments makes an empty collection or string, or a zero.
     private static let typesThatStartEmpty = EmptyValue.numbers
         .union(["Array", "Set", "Dictionary", "String", "Substring"])
@@ -171,17 +191,12 @@ private extension ExprSyntax {
     /// `[Int]()`, `[String: Int]()`, `Array<Int>()`, `Swift.String()`, `[Int].init()` or `.init()`. Which type isn't
     /// checked against the one that is returned, nor against the file's own: Swift takes no other there.
     var makesAnEmptyValue: Bool {
-        guard let call = self.as(FunctionCallExprSyntax.self), call.arguments.isEmpty, call.trailingClosure == nil
-        else { return false }
-        var type = call.calledExpression
-        if let member = type.as(MemberAccessExprSyntax.self), member.declName.baseName.tokenKind == .keyword(.`init`) {
-            guard let base = member.base else { return true }
-            type = base
+        callsAnInitializerWithNoArguments { type in
+            // `[Int]` and `[String: Int]` parse as literals of one element. A real one, as `[rule]`, is called only
+            // where a project gives Array or Dictionary a `callAsFunction`.
+            type.is(ArrayExprSyntax.self) || type.is(DictionaryExprSyntax.self)
+                || type.standardTypeName(unless: []).map(Self.typesThatStartEmpty.contains) == true
         }
-        // `[Int]` and `[String: Int]` parse as literals of one element. A real one, as `[rule]`, is called only where a
-        // project gives Array or Dictionary a `callAsFunction`.
-        return type.is(ArrayExprSyntax.self) || type.is(DictionaryExprSyntax.self)
-            || type.standardTypeName(unless: []).map(Self.typesThatStartEmpty.contains) == true
     }
 
     /// Whether this is `.none` or `Optional.none`, which Swift reads as `nil` where an optional is returned, even when

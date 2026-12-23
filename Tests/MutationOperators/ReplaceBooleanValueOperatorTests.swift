@@ -185,6 +185,31 @@ final class ReplaceBooleanValueOperatorTests: MuterTestCase {
 
     // MARK: How the value is replaced
 
+    // `false` in its place would change nothing. Nothing else mutates it, so `true` stays.
+    func test_aBoolMadeWithNoArguments_isFalse_soItBecomesOnlyTrue() throws {
+        for value in [
+            "Bool()", "Swift.Bool()", "Bool.init()", ".init()", "Bool( )", "(Bool())", "try Bool()", "unsafe (Bool())",
+        ] {
+            for code in ["func f() throws -> Bool { return \(value) }", "struct S { let isOn: Bool = \(value) }"] {
+                let snapshots = try visitor(walking: code).schemataMappings.mutationSchemata.map(\.snapshot)
+                XCTAssertEqual(snapshots.map(\.before), [value], code)
+                XCTAssertEqual(snapshots.map(\.after), ["true"], code)
+            }
+        }
+    }
+
+    func test_aCallThatOnlyLooksLikeAnEmptyBool_getsThePair() throws {
+        for value in [
+            "Bool(true)", ".init(isOn)", "Bool { true }", "Flag()", "Flag.init()", "Flags.Bool()", "Bool.random()",
+            "Bool().negated", "!Bool()", "a.Bool()",
+        ] {
+            XCTAssertEqual(try values(in: "func f() -> Bool { return \(value) }"), [value], value)
+        }
+        // With no Bool written, or an optional one, a call doesn't count, so an optional's `.init()` isn't seen.
+        XCTAssertEqual(try values(in: "func f() -> Bool? { return .init() }"), [])
+        XCTAssertEqual(try values(in: "let isOn = Bool()"), [])
+    }
+
     // A comment beside the value stays where it was, and a comment after it can't take in what follows.
     func test_theTriviaAroundTheValue_isKept() throws {
         XCTAssertEqual(

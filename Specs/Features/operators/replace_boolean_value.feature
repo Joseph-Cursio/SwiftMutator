@@ -531,9 +531,49 @@ Feature: ReplaceBooleanValue replaces a Bool value with true, and in a second mu
         | ReplaceBooleanValue |
         | ReplaceBooleanValue |
 
+  Rule: Bool() is false already, so it gets only true
+
+    A second mutant, false, would change nothing, and no test could kill it. FlipBooleanLiteral flips only literals, so
+    the true is kept.
+
+    Scenario Outline: <value> becomes only true
+      Given the Swift file:
+        """swift
+        func f() -> Bool { return <value> }
+        """
+      When ReplaceBooleanValue looks for mutants
+      Then the changes are:
+        | before  | after |
+        | <value> | true  |
+
+      Examples:
+        | value        |
+        | Bool()       |
+        | Swift.Bool() |
+        | Bool.init()  |
+        | .init()      |
+        | (Bool())     |
+
+    Scenario Outline: <value> becomes true, and in a second mutant false
+      Given the Swift file:
+        """swift
+        func f() -> Bool { return <value> }
+        """
+      When ReplaceBooleanValue looks for mutants
+      Then the changes are:
+        | before  | after |
+        | <value> | true  |
+        | <value> | false |
+
+      Examples:
+        | value         |
+        | Bool(text)!   |
+        | Bool.random() |
+
   Rule: While ReplaceNilCoalescing is on and mutates a value's ??, the literal it falls back on is left to it
 
-    That operator's mutant of `b() ?? false` is `false`, the same code.
+    That operator's mutant of `b() ?? false` is `false`, the same code. Its mutant of `b() ?? Bool()` is `Bool()`, which
+    is false as well.
 
     Scenario: In a run, a value that falls back on false gets only true
       Given the Swift file:
@@ -612,6 +652,19 @@ Feature: ReplaceBooleanValue replaces a Bool value with true, and in a second mu
         | before       | after |
         | b() ?? false | true  |
         | b() ?? false | false |
+
+    Scenario: In a run, a value that falls back on Bool() gets only true
+      Given the Swift file:
+        """swift
+        func f() -> Bool { return b() ?? Bool() }
+        """
+      When every operator looks for mutants
+      Then the mutants come from these operators, in any order:
+        | ReplaceBooleanValue  |
+        | ReplaceNilCoalescing |
+      And the mutated code is:
+        | return true   |
+        | return Bool() |
 
     # Pinned by no XCTest.
     Scenario: In a run, a fallback that isn't a literal leaves the pair as it was

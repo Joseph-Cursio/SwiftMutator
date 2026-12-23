@@ -5,7 +5,7 @@ import SwiftSyntax
 /// of a body that returns it, or a `let` or `var`'s initial value. The tree has no types, so a value counts when its
 /// type is written as `Bool`, or when the last thing it works out is a comparison, `&&`, `||` or `!` and the type
 /// written, if any, is an optional Bool. Under any other type written, the operator is an overload that gives that
-/// type.
+/// type. `Bool()` is `false` already, so it gets only `true`.
 enum ReplaceBooleanValueOperator {
     final class Visitor: MuterVisitor {
         /// Whether to leave a value whose last operator is a comparison, `==`, `!=`, `<`, `<=`, `>` or `>=`, alone, as
@@ -18,8 +18,8 @@ enum ReplaceBooleanValueOperator {
         var leavesComparisonsAlone = false
 
         /// Whether to leave the mutant of a value that is a whole `??` term whose fallback is that mutant's literal, as
-        /// `false` for `b() ?? false`, alone, as ReplaceNilCoalescing's mutant of it is the same code. The other
-        /// literal's is kept. Set when that operator is on, but not for `--mutant`.
+        /// `false` for `b() ?? false`, or `b() ?? Bool()`, alone, as ReplaceNilCoalescing's mutant of it does the same.
+        /// The other literal's is kept. Set when that operator is on, but not for `--mutant`.
         var leavesCoalescingsAlone = false
 
         /// Whether the file declares a `??` of its own, which ReplaceNilCoalescing leaves alone
@@ -62,8 +62,10 @@ enum ReplaceBooleanValueOperator {
             ]
             // The pair is one value's: a directive that leaves out where either is placed leaves out both.
             guard !mutants.contains(where: { isLeftOutByADirective($0.position, in: value.root) }) else { return next }
-            let fallback = literalLeftToReplaceNilCoalescing(value)
-            for (keyword, position) in mutants where keyword != fallback {
+            let unneeded = value.withoutParenthesesOrMarkers.makesFalse
+                ? .false
+                : literalLeftToReplaceNilCoalescing(value)
+            for (keyword, position) in mutants where keyword != unneeded {
                 let after = keyword == .true ? "true" : "false"
                 add(
                     mutation: replacement(of: value, with: keyword),
@@ -90,8 +92,8 @@ enum ReplaceBooleanValueOperator {
         }
 
         /// The Bool literal that is the fallback of the whole `??` term `value` is, inside any parentheses, `try` and
-        /// `unsafe`, when ReplaceNilCoalescing mutates it, so its mutant is the one with that literal. Not when a
-        /// directive leaves that mutant out.
+        /// `unsafe`, when ReplaceNilCoalescing mutates it, so its mutant is the one with that literal. A fallback of
+        /// `Bool()` is `false`. Not when a directive leaves that mutant out.
         private func literalLeftToReplaceNilCoalescing(_ value: ExprSyntax) -> Keyword? {
             guard leavesCoalescingsAlone, let coalescing = NilCoalescing(wholeOf: value) else { return nil }
             if !hasLookedForACoalescingOperator {
@@ -100,9 +102,11 @@ enum ReplaceBooleanValueOperator {
             }
             guard !declaresACoalescingOperator else { return nil }
             let fallback = coalescing.fallback.withoutParenthesesOrMarkers
-            guard let literal = fallback.as(BooleanLiteralExprSyntax.self)?.literal.tokenKind,
-                  !isLeftOutByADirective(coalescing, in: value.root)
-            else { return nil }
+            guard !isLeftOutByADirective(coalescing, in: value.root) else { return nil }
+            if fallback.makesFalse {
+                return .false
+            }
+            guard let literal = fallback.as(BooleanLiteralExprSyntax.self)?.literal.tokenKind else { return nil }
             return literal == .keyword(.true) ? .true : .false
         }
 
