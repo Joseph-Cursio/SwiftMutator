@@ -52,12 +52,15 @@ extension LoadConfigurationTests {
         XCTAssertFalse(fileManager.methodCalls.contains("removeItem(atPath:)"))
     }
 
-    // So it isn't taken for the project's own `muter.conf.yml`.
+    // So it isn't taken for the project's own `muter.conf.yml`. The project is at a path that isn't on the disk, as the
+    // file is: Foundation takes `/private` off only a path that exists, so in a clone under /tmp, which is
+    // /private/tmp, a project that exists and a file that doesn't would be spelled two ways (#435).
     func test_aConfigurationFileElsewhere_isNamedByItsPath() async throws {
         let sent = recordedUnknownKeys()
         let file = Data("executable: /usr/bin/swift\narguments: [test]\ncolour: blue\n".utf8)
+        fileManager.currentDirectoryPathToReturn = "/project"
 
-        for folder in ["\(fixturesDirectory)/ci", "/elsewhere/ci.yml"] {
+        for folder in ["/project/ci", "/elsewhere/ci.yml"] {
             fileManager.fileExistsToReturn = [false, true]
             fileManager.fileContentsToReturn = file
             state.runOptions = .make(configurationURL: URL(fileURLWithPath: folder))
@@ -65,6 +68,28 @@ extension LoadConfigurationTests {
         }
 
         XCTAssertEqual(sent.events.map(\.file), ["ci/\(MuterConfiguration.fileNameWithExtension)", "/elsewhere/ci.yml"])
+    }
+
+    // As in a run, where the file is on the disk: `getcwd()` gives a project in /tmp as /private/tmp, and a shell's
+    // $PWD often doesn't, so `--configuration "$PWD/ci"` spells the project's folder another way than the run does.
+    func test_aConfigurationFileInTheProject_isNamedFromTheProject_howeverItsPathIsSpelled() async throws {
+        let sent = recordedUnknownKeys()
+        let given = try makeTemporaryDirectory()
+        let project = given.canonicalPath
+        let file = Data("executable: /usr/bin/swift\narguments: [test]\ncolour: blue\n".utf8)
+        try FileManager.default.createDirectory(atPath: "\(project)/ci", withIntermediateDirectories: true)
+        try file.write(to: URL(fileURLWithPath: "\(project)/ci/\(MuterConfiguration.fileNameWithExtension)"))
+        fileManager.currentDirectoryPathToReturn = project
+
+        for folder in [given, project] {
+            fileManager.fileExistsToReturn = [false, true]
+            fileManager.fileContentsToReturn = file
+            state.runOptions = .make(configurationURL: URL(fileURLWithPath: "\(folder)/ci"))
+            _ = try await sut.run(with: state)
+        }
+
+        let name = "ci/\(MuterConfiguration.fileNameWithExtension)"
+        XCTAssertEqual(sent.events.map(\.file), [name, name])
     }
 
     // #262: with `--project-folder`, the current folder is the project, not the one the command was given in, so the

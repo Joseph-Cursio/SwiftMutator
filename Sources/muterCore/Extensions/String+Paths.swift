@@ -22,6 +22,8 @@ extension String {
     var expandingTildeInPath: String { bridged.expandingTildeInPath }
 
     /// The path with `.`, `..`, extra slashes and a leading `/private` removed, as `NSString.standardizingPath` does.
+    /// `/private` goes only when something is at the path without it, so two spellings of a file not there yet can
+    /// come out different.
     var standardizingPath: String { bridged.standardizingPath }
 
     // swiftlint:disable:next legacy_objc_type - the path methods above are NSString's; String has none
