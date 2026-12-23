@@ -161,10 +161,13 @@ request and every push to `main`:
   `../SwiftLintConfig`.
 - **Unit tests on Linux**, with Swift 6.4. It builds the package and its tests, then runs the unit
   tests and the specs, with snapshots never recorded. The tests that need macOS skip there.
+- **Unused imports**, on Linux with Swift 6.4: SwiftLint's `unused_import` rule, over the Swift files
+  a pull request changes, and over every file on `main`. It sees only the code Linux compiles. So an
+  import that only macOS code needs belongs in the same `#if` as that code, where nothing checks it.
 
-A pull request can't be merged into `main` until both pass. A ruleset on `main` requires them by
-name, so renaming one needs the ruleset changed too. It doesn't require the branch to be up to
-date with `main`, and the maintainer can bypass it.
+A pull request can't be merged into `main` until SwiftLint and the Linux unit tests pass. A ruleset
+on `main` requires them by name, so renaming one needs the ruleset changed too. It doesn't require
+the branch to be up to date with `main`, and the maintainer can bypass it.
 
 **The macOS jobs don't run on pull requests,** as GitHub often had no macOS runner for them, and a
 pull request then waited until they were run again. So run `make test` on a Mac before you open
@@ -177,8 +180,8 @@ one: no job on a pull request runs the tests that need macOS. These run on every
   still calls the `xcode-27` image a preview. Each job restores `.build` as the last run on `main`
   left it, for the same toolchain and `Package.resolved`, so the dependencies aren't built again.
   Only a run on `main` saves it.
-- **SwiftLint analyzer**, on `xcode-27` with SwiftLint 0.65.1: the shared config's analyzer
-  rules, which need a compiler log, through
+- **SwiftLint analyzer**, on `xcode-27` with SwiftLint 0.65.1: the shared config's other analyzer
+  rules, which need a compiler log too, through
   [Scripts/ci-swiftlint-analyze.sh](Scripts/ci-swiftlint-analyze.sh). Any finding fails it, and
   so does a file SwiftLint couldn't analyze. To run the rules locally, use
   `../SwiftLintConfig/scripts/swiftlint-analyze.sh`.
@@ -192,7 +195,8 @@ a branch of this repository before merging, as for a change to the dependencies 
 `make regression-test` on `main` once a day and by hand, on `xcode-27`, in about 15 minutes.
 [.github/workflows/acceptance-tests.yml](.github/workflows/acceptance-tests.yml) runs
 `make acceptance-test` the same way, on `macos-26` with Xcode 26.6, in about 30 minutes; on
-`xcode-27` it took twice as long. Neither runs on a pull request, so neither blocks anything. If one
+`xcode-27` it took twice as long. Neither runs on a pull request, so neither blocks anything. A daily
+acceptance run that fails or is cancelled, as when no macOS runner takes it, opens an issue. If one
 fails, the run's summary lists the failed tests, or the run of SwiftMutator that exited with the
 wrong status, and the reports or samples, mismatched snapshots and logs are attached to the run. A
 failed regression run means the reports on `main` no longer match the snapshots.

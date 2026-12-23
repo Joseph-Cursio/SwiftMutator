@@ -1,9 +1,3 @@
-#if os(Linux)
-import Glibc
-#else
-import Darwin.C
-#endif
-
 final class MutationTestObserver {
     @Dependency(\.logger)
     var logger: Logger

@@ -2,7 +2,8 @@
 # the checks of what each run printed and wrote. Too slow to hold up a pull request, so this runs on main once a day and
 # by hand, and blocks nothing. A failure means main's output no longer passes the checks in AcceptanceTests/, or a run
 # exited with a status it shouldn't: the run's summary says which. As nothing blocks on it, a scheduled run that fails
-# opens an issue, or comments on the one still open, so a failure is seen.
+# opens an issue, or comments on the one still open, so a failure is seen. So does one that was cancelled, as GitHub
+# does when no macOS runner took the job or it ran past its time limit.
 name: Acceptance tests
 
 on:
@@ -104,7 +105,8 @@ jobs:
   report-failure:
     name: Report a failed scheduled run
     needs: acceptance-tests
-    if: failure() && github.event_name == 'schedule'
+    # Not failure(), which is false when the job it needs was cancelled. always(), or the job would be skipped then.
+    if: always() && github.event_name == 'schedule' && needs.acceptance-tests.result != 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -116,11 +118,17 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SHA: ${{ github.sha }}
+          RESULT: ${{ needs.acceptance-tests.result }}
         run: |
-          title="The nightly acceptance run failed"
+          if [ "$RESULT" = cancelled ]; then
+            title="The nightly acceptance run was cancelled"
+            body="The scheduled acceptance run at \`${SHA:0:8}\` was cancelled before it finished: $RUN_URL. Either no macOS runner took the job, or it ran past its time limit, or someone cancelled it: the run's annotations say which. If no runner took it, run it again with \`gh run rerun ${RUN_URL##*/} --failed\`."
+          else
+            title="The nightly acceptance run failed"
+            body="The scheduled acceptance run at \`${SHA:0:8}\` failed: $RUN_URL. Its summary names the failed checks, and its artifact holds the log, the samples and any mismatched snapshots."
+          fi
           number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
             --jq "map(select(.title == \"$title\")) | first | .number // empty")
-          body="The scheduled acceptance run at \`${SHA:0:8}\` failed: $RUN_URL. Its summary names the failed checks, and its artifact holds the log, the samples and any mismatched snapshots."
           if [ -n "$number" ]; then
             gh issue comment "$number" --body "$body"
           else
