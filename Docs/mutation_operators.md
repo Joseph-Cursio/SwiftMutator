@@ -244,7 +244,7 @@ The Swap Ternary operator will swap ternary operators in your code based on this
 
 The purpose of this operator is to highlight how your tests respond to changes in logic. A well-engineered test suite will be able to fail clearly in response to different logical constraints.
 
-Each link of a chain gets a mutant of its own: `a ? b : c ? d : e` gets `a ? c ? d : e : b` and `a ? b : c ? e : d`. The first link's mutant is reported where the expression ends, as a lone ternary's is, and a later link's at its `?`.
+Each link of a chain gets a mutant of its own: `a ? b : c ? d : e` gets `a ? c ? d : e : b` and `a ? b : c ? e : d`. So does a ternary inside another's first branch, as in `a ? b ? c : d : e`. The first link's mutant is reported where the expression ends, as a lone ternary's is, and a later link's at its `?`.
 
 The swap puts the first branch at the end, in parentheses where it might not be read as a branch there: `a ? x = 1 : run()` gets `a ? run() : (x = 1)`, as the assignment would otherwise assign to the whole ternary. A branch that ends in a `}`, as a trailing closure does, gets them too, as before a `guard`'s `else` that closure would be read as the guard's body. So does one with an operator your project declares, as in `a ? 1 |> f : x`.
 
