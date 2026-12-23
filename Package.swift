@@ -112,6 +112,7 @@ let package = Package(
                 .product(name: "GherkinTesting", package: "SwiftGherkin"),
                 "muterCore",
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "SwiftIfConfig", package: "swift-syntax"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
             ],
             path: "Specs/MutatorSpecs"

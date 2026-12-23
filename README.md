@@ -383,6 +383,8 @@ That is every operator. Of the ways code is left out:
 
 - [`muter:` comments](Specs/Features/exclusions/muter_directives.feature): which comments count, and
   the code each leaves out or brings back.
+- [`#if`](Specs/Features/exclusions/compiler_directives.feature): which branches a build leaves out,
+  whose mutants are dropped, and which it can't tell about, whose mutants stay.
 
 The other ways, the rules between operators, and how a run counts its results are to come.
 [Specs/README.md](Specs/README.md) says how to read a feature and run the specs, and
