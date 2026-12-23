@@ -48,6 +48,7 @@ enum MutatorSteps {
         try registry.define("the mutants come from these operators, in any order:") { world, context in
             try checkOperators(of: world.requireMutants(), against: context.dataTable())
         }
+        try defineStepsAboutTheBuild(in: &registry)
         return registry
     }
 
