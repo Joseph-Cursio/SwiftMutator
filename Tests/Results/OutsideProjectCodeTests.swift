@@ -123,6 +123,42 @@ final class OutsideProjectCodeTests: XCTestCase {
         XCTAssertEqual(paths, ["../Core", "../Other/Other.xcodeproj", "../Shared"])
     }
 
+    // A link gives a folder two paths, but it is one package: the notice names it once, as the manifest that names it
+    // does. Xcode takes a location's `..` off by name, and doesn't open a package by a location that is itself a
+    // link. A folder that holds the project is left out through a link too.
+    func test_paths_nameAPackageThatALinkGivesTwoPaths_once() throws {
+        try write([
+            "App.xcworkspace/contents.xcworkspacedata": """
+            <Workspace version = "1.0">
+               <FileRef location = "group:../Core"/>
+               <FileRef location = "group:../shared/Core"/>
+               <FileRef location = "group:../linked/Core"/>
+               <FileRef location = "group:../linked/Kit"/>
+               <FileRef location = "group:../Alone"/>
+               <FileRef location = "group:../shared/above/\(root.lastPathComponent)"/>
+            </Workspace>
+            """,
+        ], in: project)
+        try write([
+            "Package.swift": "a package that holds the project",
+            "shared/Core/Package.swift": "",
+            "shared/Kit/Package.swift": "",
+            "shared/Alone/Package.swift": "",
+        ], in: root)
+        try link("Core", to: "shared/Core")
+        try link("linked", to: "shared")
+        try link("Alone", to: "shared/Alone")
+        try link("shared/above", to: "../..")
+
+        let paths = OutsideProjectCode.paths(
+            in: URL(fileURLWithPath: project),
+            listed: ["App.xcworkspace/contents.xcworkspacedata"],
+            localPackages: [.init(url: URL(fileURLWithPath: "\(root)/Core"), relativePath: "../Core")]
+        )
+
+        XCTAssertEqual(paths, ["../Core", "../linked/Kit"])
+    }
+
     // An absolute path names the same folder from the copy, so code in the project that a workspace or a manifest
     // names by one is built from the project. A relative path into the project, a `group:` location in a group whose
     // own is relative, the project's folder itself, a folder that holds it and code outside it don't count, and nor

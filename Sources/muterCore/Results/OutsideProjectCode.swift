@@ -76,7 +76,7 @@ private final class WorkspaceReader: NSObject, XMLParserDelegate {
             base = container
 
         case "absolute":
-            return WorkspaceReference(url: URL(fileURLWithPath: path).standardizedFileURL, isAbsolute: true)
+            return WorkspaceReference(url: LocalPackageDependencies.folder(at: path), isAbsolute: true)
 
         default:
             return nil
@@ -85,7 +85,7 @@ private final class WorkspaceReader: NSObject, XMLParserDelegate {
         return path.isEmpty
             ? base
             : WorkspaceReference(
-                url: base.url.appendingPathComponent(path).standardizedFileURL,
+                url: LocalPackageDependencies.folder(at: base.url.path + "/" + path),
                 isAbsolute: base.isAbsolute
             )
     }
@@ -102,14 +102,16 @@ private final class WorkspaceReader: NSObject, XMLParserDelegate {
 /// built, so they survive. A run warns of it, also once.
 enum OutsideProjectCode {
     /// The paths relative to `projectRoot`, which start with `../`, of `localPackages`, and of the Xcode projects and
-    /// packages outside it that the workspaces among `paths`, relative to it, reference, without duplicates and sorted.
+    /// packages outside it that the workspaces among `paths`, relative to it, reference, sorted. One that a link gives
+    /// two paths is there once, by the path a local package goes by.
     static func paths(
         in projectRoot: URL,
         listed paths: some Sequence<String>,
         localPackages: [LocalPackageDependencies.Dependency]
     ) -> [String] {
         let references = workspaceReferences(outside: projectRoot, workspaces: paths)
-        return Set((localPackages + references).map(\.relativePath)).sorted()
+        let named = (localPackages + references).map { ($0.url.path.canonicalPath, $0.relativePath) }
+        return Dictionary(named) { first, _ in first }.values.sorted()
     }
 
     /// The Xcode projects and package folders inside `projectRoot` that the workspaces and manifests among `paths`,
@@ -133,10 +135,13 @@ enum OutsideProjectCode {
         workspaces paths: some Sequence<String>
     ) -> [LocalPackageDependencies.Dependency] {
         let root = projectRoot.standardizedFileURL.pathComponents
+        let resolvedRoot = projectRoot.path.canonicalPath.pathComponents
         var found: [String: URL] = [:]
         for reference in builtReferences(in: projectRoot, workspaces: paths) {
             let components = reference.url.pathComponents
-            guard !components.starts(with: root), !root.starts(with: components) else { continue }
+            let holdsTheProject = root.starts(with: components)
+                || resolvedRoot.starts(with: reference.url.path.canonicalPath.pathComponents)
+            guard !components.starts(with: root), !holdsTheProject else { continue }
             found[reference.url.path] = reference.url
         }
         return found.values.sorted { $0.path < $1.path }.map {
@@ -155,7 +160,8 @@ enum OutsideProjectCode {
     }
 
     /// What the workspaces among `paths`, relative to `projectRoot`, reference that is built: a file, or a folder that
-    /// is neither an Xcode project nor a package, isn't, and nor is anything that doesn't exist.
+    /// is neither an Xcode project nor a package, isn't, and nor is anything that doesn't exist, or a package named by
+    /// a path that is itself a link, which Xcode doesn't open (`XcodeTargetSources.isALink`).
     private static func builtReferences(
         in projectRoot: URL,
         workspaces paths: some Sequence<String>
@@ -188,6 +194,7 @@ enum OutsideProjectCode {
         if url.pathExtension == "xcodeproj" {
             return true
         }
+        guard !XcodeTargetSources.isALink(url.path) else { return false }
         let names = (try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? []
         return names.contains(where: LocalPackageDependencies.isManifest)
     }
