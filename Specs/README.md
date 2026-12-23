@@ -34,6 +34,7 @@ Specs/
     exclusions/      the ways code is left out of a run, so far:
       compiler_directives.feature              drops the mutants in a #if branch the build doesn't compile
       muter_directives.feature                 leaves out what a muter: comment covers
+      no_place_for_a_switch.feature            drops the mutants in code that can't hold a switch and compile
   MutatorSpecs/      the muterSpecs target: the step definitions, their own tests, and the tests that run every feature
 ```
 

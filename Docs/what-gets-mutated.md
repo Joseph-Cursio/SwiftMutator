@@ -3,14 +3,14 @@
 ## Mutants outside function bodies
 
 Every mutant is a branch of a switch around a copy of its code, usually its statement list. A file's top level can't
-hold one when it has a declaration: an `if` around an `import` or a type doesn't compile. So the switch goes around
-less:
+hold one: an `if` around an `import` or a type doesn't compile, and SwiftMutator adds an `import` of Foundation to a
+file without one, as a switch needs it. So the switch goes around less:
 
 | Code | What the switch goes around |
 |---|---|
 | A stored property's or a global's initial value: `static let isLarge = size > 1` | The value, as an `if` expression, or as an `if` expression in a closure called on the spot when the value or a type around it has an attribute, which may be a macro that copies the value into a call, as `@State` does |
 | A default argument: `func load(retry: Bool = count > 1)` | The value, as an `if` expression in a closure called on the spot, since a default argument can't be an `if` expression |
-| A statement in a `main.swift` with an `import`: `if count > 1 { … }`, `total = count > 1 ? 1 : 2`, or a `guard` with neither `let` nor `case` | The statement |
+| A statement in a `main.swift`: `if count > 1 { … }`, `total = count > 1 ? 1 : 2`, or a `guard` with neither `let` nor `case` | The statement |
 
 Your tests see the same code either way: the original branch holds the code as it was, and each mutant's holds it with
 the one change. An initial value that is a macro alone, such as `#Predicate { $0 > 1 }`, is returned from each branch of
