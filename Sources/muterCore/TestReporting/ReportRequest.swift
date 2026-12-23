@@ -1,5 +1,3 @@
-import Foundation
-
 /// A report saved besides `-f`'s, in a format of its own: `--report`'s or the `reports:` key's `format:path`, such as
 /// `markdown:summary.md`. Written and read as that one string, so YAML reads `reports: [markdown:summary.md]` and a
 /// results file's header records it as given.

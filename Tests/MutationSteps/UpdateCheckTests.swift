@@ -1,6 +1,3 @@
-#if os(Linux)
-import FoundationNetworking
-#endif
 @testable import muterCore
 import TestingExtensions
 import Version
