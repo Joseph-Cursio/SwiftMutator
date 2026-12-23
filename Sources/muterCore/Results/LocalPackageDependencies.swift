@@ -20,6 +20,10 @@ enum LocalPackageDependencies {
         let url: URL
         /// Its path relative to the project, which starts with `../`.
         let relativePath: String
+        /// Whether it is a package in the project that a link leads to, or names one there, or one by a path it
+        /// computes, which may be: what a target of the project reaches by it isn't all in what the project's own
+        /// packages say they depend on.
+        var leadsIntoTheProject = false
     }
 
     /// The local packages outside `projectRoot` that the manifests among `paths`, relative to it, depend on, directly
@@ -44,9 +48,15 @@ enum LocalPackageDependencies {
             _ = await search.follow([builtRoot.appendingPathComponent(path)], within: [])
         }
         let root = builtRoot.standardizedFileURL.pathComponents
-        return search.found.values
-            .sorted { $0.path < $1.path }
-            .map { Dependency(url: $0, relativePath: relativePath(of: $0.pathComponents, from: root)) }
+        return search.found
+            .sorted { $0.value.path < $1.value.path }
+            .map { target, folder in
+                Dependency(
+                    url: folder,
+                    relativePath: relativePath(of: folder.pathComponents, from: root),
+                    leadsIntoTheProject: search.leadingIntoTheProject.contains(target)
+                )
+            }
     }
 
     /// The search of `outside`, from one manifest to the packages it names, and on to theirs.
@@ -56,6 +66,8 @@ enum LocalPackageDependencies {
         let bounds: ProjectBounds
         /// Each package to list, by its folder with links resolved.
         private(set) var found: [String: URL] = [:]
+        /// Those of `found` that lead into the project (`Dependency.leadsIntoTheProject`), from any path to them.
+        private(set) var leadingIntoTheProject: Set<String> = []
         private var followed = FollowedPackages()
         /// What `inUse` said of each folder asked about: a package with several manifests is asked about once.
         private var answers: [URL: Set<FilePath>?] = [:]
@@ -113,6 +125,12 @@ enum LocalPackageDependencies {
             // The same one whatever order they are read in.
             let target = package.target.path
             found[target] = found[target].map { $0.path < place.path ? $0 : place } ?? place
+            let leadsIntoTheProject = bounds.contain(package.target)
+                || package.manifests.contains { packageFolders(namedIn: $0).map(\.url).contains(where: bounds.contain) }
+                || manifestWithAComputedPackagePath(in: package.url) != nil
+            if leadsIntoTheProject {
+                leadingIntoTheProject.insert(target)
+            }
         }
 
         /// What `inUse` says of the package whose manifest is at `manifest`; nil when every package it names counts, as
@@ -181,23 +199,18 @@ enum LocalPackageDependencies {
             return path == targetPath ? nil : NamedPackage(url: folder, target: target, listedAs: nil)
         }
 
+        /// Whether `folder` is the project, its copy, or in one of them, with its links resolved.
+        func contain(_ folder: URL) -> Bool {
+            let path = Self.resolved(folder).pathComponents
+            return resolved.contains { path.starts(with: $0) }
+        }
+
         private static func named(_ folder: URL) -> URL {
             URL(fileURLWithPath: folder.standardizedFileURL.path.inTheCaseOnDisk)
         }
 
         private static func resolved(_ folder: URL) -> URL {
             URL(fileURLWithPath: folder.path.canonicalPath).standardizedFileURL
-        }
-    }
-
-    /// Whether a manifest of the package in `folder` looks at files, its repository or the folder it is evaluated in,
-    /// as one that names a local package only if it's there. SwiftPM caches what a manifest gives by its path, text
-    /// and environment, so the tests can be built with what it gave before such a thing changed, and it evaluates a
-    /// dependency's in the tested package's folder: describe's answer may not be the one the tests are built with.
-    private static func looksBeyondItsText(_ folder: URL) -> Bool {
-        packageManifests(in: folder).contains { manifest in
-            guard let text = try? String(contentsOf: manifest, encoding: .utf8) else { return true }
-            return replacing(lineComment, in: text).range(of: outsideLook, options: .regularExpression) != nil
         }
     }
 
@@ -261,11 +274,6 @@ enum LocalPackageDependencies {
     /// An Xcode project's local package reference: `relativePath = ../Core;`, or quoted.
     private static let xcodeReference =
         #"isa\s*=\s*XCLocalSwiftPackageReference\s*;\s*relativePath\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^;\s]+))\s*;"#
-    private static let lineComment = #"(?m)^[ \t]*//.*$"#
-    /// What a manifest reads files, its repository, its working folder, the time or another program's output with.
-    private static let outsideLook = #"\b(?:FileManager|FileHandle|InputStream|UserDefaults|gitInformation"#
-        + #"|currentDirectoryPath|\w*contentsOf\w*|checkResource\w*|resourceValues"#
-        + #"|(?:Process|Date|\w*open\w*|\w*stat|access|getcwd|readlink|realpath|system)\s*\()"#
 
     /// The folders the manifest at `manifest` names, standardized, and whether it names each by an absolute path: a
     /// package manifest's other paths are relative to its folder, and an Xcode project's to the folder that holds it.
@@ -314,7 +322,7 @@ enum LocalPackageDependencies {
     }
 
     /// The package manifests at the top of `folder`.
-    private static func packageManifests(in folder: URL) -> [URL] {
+    static func packageManifests(in folder: URL) -> [URL] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         return names.filter(isManifest).sorted().map { folder.appendingPathComponent($0) }
     }
@@ -334,10 +342,5 @@ enum LocalPackageDependencies {
     /// A quoted string's contents, with each `\"` and `\\` unescaped.
     private static func unescaped(_ quoted: String) -> String {
         quoted.replacingOccurrences(of: #"\""#, with: "\"").replacingOccurrences(of: #"\\"#, with: #"\"#)
-    }
-
-    private static func replacing(_ pattern: String, in text: String) -> String {
-        NSRegularExpression.regexWithPattern(pattern)
-            .stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "")
     }
 }

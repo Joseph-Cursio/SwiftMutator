@@ -70,7 +70,8 @@ struct FingerprintProjectTree: MutationStep {
             }
             var changes = reuse.bySession
             if changes.values.contains(where: { !$0.otherFiles.isEmpty || !$0.testFiles.isEmpty }) {
-                let targets = await targetGraph(of: state)
+                let leadIntoTheProject = fingerprinting.localPackages.contains(where: \.leadsIntoTheProject)
+                let targets = leadIntoTheProject ? nil : await targetGraph(of: state)
                 try Task.checkCancellation()
                 for session in changes.keys {
                     changes[session]?.targets = targets
@@ -138,7 +139,8 @@ struct FingerprintProjectTree: MutationStep {
     /// The targets of the SwiftPM package in the copy, which narrow what a reuse's changes can change (`TargetGraph`),
     /// as `swift package describe` gives them, run in the copy as discovery runs it, or in a test plan's copy, whose
     /// manifests are the plan's; nil for another build system, or when describe fails, as every change then counts for
-    /// every result.
+    /// every result. Only the packages in the copy are described, so it can't be used when one outside leads back into
+    /// the project: a target can then reach code there that it isn't seen to.
     private func targetGraph(of state: AnyMutationTestState) async -> TargetGraph? {
         guard state.muterConfiguration.buildSystem == .swift else { return nil }
         let root = state.mutatedProjectDirectoryURL.path
