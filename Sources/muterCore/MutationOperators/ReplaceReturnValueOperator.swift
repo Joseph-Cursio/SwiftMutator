@@ -75,7 +75,7 @@ enum ReplaceReturnValueOperator {
                   let owner = site.owner,
                   let writtenType = site.writtenType,
                   let empty = EmptyValue(writtenAs: writtenType, unless: declarations(in: value.root).typeNames),
-                  value.canBeReplaced(by: empty),
+                  value.canBeReplaced(by: empty, unless: declarations(in: value.root).typeNames),
                   !isLeftOut(value, of: site.kind, in: owner),
                   !isLeftToReplaceNilCoalescing(value, replacedBy: empty)
             else {
@@ -101,7 +101,7 @@ enum ReplaceReturnValueOperator {
             guard leavesCoalescingsAlone,
                   !declarations(in: value.root).declaresACoalescingOperator,
                   let coalescing = NilCoalescing(wholeOf: value),
-                  empty.isWritten(as: coalescing.fallback)
+                  empty.isWritten(as: coalescing.fallback, unless: declarations(in: value.root).typeNames)
             else { return false }
             return !isLeftOutByADirective(coalescing, in: value.root)
         }
@@ -277,13 +277,14 @@ private extension ClosureExprSyntax {
 
 private extension ExprSyntax {
     /// Whether this value can take `empty`'s place: not a value that already is it, nor an `if` or `switch`
-    /// expression, whose branches aren't sites of their own either, nor a value under `try?`.
-    func canBeReplaced(by empty: EmptyValue) -> Bool {
+    /// expression, whose branches aren't sites of their own either, nor a value under `try?`. `declaredNames` are the
+    /// types the file declares.
+    func canBeReplaced(by empty: EmptyValue, unless declaredNames: Set<String>) -> Bool {
         let core = withoutValueWrapping
         guard !core.is(IfExprSyntax.self), !core.is(SwitchExprSyntax.self) else { return false }
         if let attempt = core.as(TryExprSyntax.self), attempt.questionOrExclamationMark?.text == "?" {
             return false
         }
-        return !empty.isWritten(as: core)
+        return !empty.isWritten(as: core, unless: declaredNames)
     }
 }

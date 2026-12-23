@@ -10,6 +10,8 @@ extension DiscoverMutationPointsTests {
             ("func f(b: () -> Bool?) -> Bool { return b() ?? false }\n", "return false"),
             ("func f(s: String?) -> String { s ?? \"\" }\n", "\"\""),
             ("func f(n: () -> Int?) -> Int? { return n() ?? .none }\n", "return .none"),
+            ("func f(a: () -> [Int]?) -> [Int] { return a() ?? [Int]() }\n", "return [Int]()"),
+            ("func f(d: () -> Double?) -> Double { return d() ?? .zero }\n", "return .zero"),
         ]
     }
 
@@ -47,6 +49,8 @@ extension DiscoverMutationPointsTests {
             [.replaceNilCoalescing, .replaceBooleanValue, .flipBooleanLiteral],
             [.replaceNilCoalescing],
             [.replaceNilCoalescing],
+            [.replaceNilCoalescing],
+            [.replaceNilCoalescing],
         ]
         for ((code, mutant), operators) in zip(coalescedValues, expected) {
             let schemata = try await schemata(discoveredIn: code, by: .allOperators)
@@ -57,6 +61,22 @@ extension DiscoverMutationPointsTests {
             )
             XCTAssertEqual(schemata.filter { $0.syntaxMutation.trimmedDescription == mutant }.count, 1, code)
         }
+    }
+
+    // `Int` in this file is its own type, whose `zero` isn't known to be 0.
+    func test_aCoalescingWhoseFallbackIsAMemberOfTheFilesOwnType_getsBothMutants() async throws {
+        let schemata = try await schemata(
+            discoveredIn: """
+            enum Int { static let zero: Swift.Int = 7 }
+            func f(n: () -> Swift.Int?) -> Swift.Int { return n() ?? Int.zero }
+
+            """,
+            by: .allOperators
+        )
+        XCTAssertEqual(
+            schemata.map(\.syntaxMutation.trimmedDescription).sorted(),
+            ["return 0", "return Int.zero"]
+        )
     }
 
     func test_aCoalescingWhoseFallbackIsMarked_getsOneMutantOfTheValuesReplacement() async throws {
