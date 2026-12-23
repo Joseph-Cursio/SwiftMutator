@@ -56,18 +56,17 @@ struct NilCoalescing {
         else { return nil }
     }
 
-    /// The term that is the whole of `value`, inside any parentheses, `try` and `await`, as ReplaceReturnValue and
-    /// ReplaceBooleanValue see a value, or nil when there is none or it gets no mutant.
+    /// The term that is the whole of `value`, inside any parentheses, `try`, `try!`, `await` and `unsafe`, as
+    /// ReplaceReturnValue and ReplaceBooleanValue see a value (`ExprSyntax.withoutValueWrapping`), or nil when there is
+    /// none or it gets no mutant.
     init?(wholeOf value: ExprSyntax) {
         var expression = value
         while true {
             if let tuple = expression.as(TupleExprSyntax.self), tuple.elements.count == 1,
                let only = tuple.elements.first, only.label == nil {
                 expression = only.expression
-            } else if let attempt = expression.as(TryExprSyntax.self), attempt.questionOrExclamationMark?.text != "?" {
-                expression = attempt.expression
-            } else if let wait = expression.as(AwaitExprSyntax.self) {
-                expression = wait.expression
+            } else if let marked = expression.markedValue {
+                expression = marked
             } else {
                 break
             }
@@ -76,8 +75,7 @@ struct NilCoalescing {
               let foldedSequence = try? OperatorTable.standardOperators.foldSingle(parentSequence)
         else { return nil }
         var root = foldedSequence
-        while let marked = root.markedExpression, !root.is(UnsafeExprSyntax.self),
-              root.as(TryExprSyntax.self)?.questionOrExclamationMark?.text != "?" {
+        while let marked = root.markedValue {
             root = marked
         }
         guard let operatorToken = root.as(InfixOperatorExprSyntax.self)?.operator

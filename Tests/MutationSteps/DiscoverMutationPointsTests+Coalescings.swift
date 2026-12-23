@@ -13,6 +13,31 @@ extension DiscoverMutationPointsTests {
         ]
     }
 
+    /// The same, with a `try` or an `unsafe` on the fallback or around the whole `??`, which changes neither.
+    private var markedCoalescedValues: [(code: String, mutant: String)] {
+        [
+            ("func f(n: () -> Int?) -> Int { return n() ?? (unsafe 0) }\n", "return (unsafe 0)"),
+            ("func f(n: () -> Int?) throws -> Int { return n() ?? (try 0) }\n", "return (try 0)"),
+            ("func f(n: () -> Int?) -> Int { return n() ?? (try! (unsafe 0)) }\n", "return (try! (unsafe 0))"),
+            ("func f(n: () -> Int?) -> Int { return n() ?? -(unsafe 0) }\n", "return -(unsafe 0)"),
+            // A member may be unsafe, so the marker isn't over nothing without the call.
+            (
+                "func f(n: () -> Int?) -> Int? { return unsafe (n() ?? Optional.none) }\n",
+                "return unsafe (Optional.none)"
+            ),
+            ("func f(n: () -> Int?) -> Int? { unsafe n() ?? Optional.none }\n", "unsafe Optional.none"),
+        ]
+    }
+
+    /// The Bools among them.
+    private var markedCoalescedBools: [(code: String, mutant: String)] {
+        [
+            ("func f(b: () -> Bool?) -> Bool { return b() ?? (unsafe false) }\n", "return (unsafe false)"),
+            ("func f(b: () -> Bool?) throws -> Bool { return b() ?? (try true) }\n", "return (try true)"),
+            ("func f(b: () -> Bool?) -> Bool { return (b() ?? ((unsafe (false)))) }\n", "return (((unsafe (false))))"),
+        ]
+    }
+
     // ReplaceNilCoalescing's fallback stands for ReplaceReturnValue's empty value and ReplaceBooleanValue's literal
     // when they are the fallback, so each such value gets that mutant once; `b() ?? false` keeps its `true`, and
     // FlipBooleanLiteral's `b() ?? true`.
@@ -32,6 +57,37 @@ extension DiscoverMutationPointsTests {
             )
             XCTAssertEqual(schemata.filter { $0.syntaxMutation.trimmedDescription == mutant }.count, 1, code)
         }
+    }
+
+    func test_aCoalescingWhoseFallbackIsMarked_getsOneMutantOfTheValuesReplacement() async throws {
+        let tables: [(values: [(code: String, mutant: String)], operators: Set<MutationOperator.Id>)] = [
+            (markedCoalescedValues, [.replaceNilCoalescing]),
+            (markedCoalescedBools, [.replaceNilCoalescing, .replaceBooleanValue, .flipBooleanLiteral]),
+        ]
+        for (values, operators) in tables {
+            for (code, mutant) in values {
+                let schemata = try await schemata(discoveredIn: code, by: .allOperators)
+                XCTAssertEqual(schemata.count, operators.count, code)
+                XCTAssertEqual(Set(schemata.map(\.mutationOperatorId)), operators, code)
+                XCTAssertEqual(schemata.filter { $0.syntaxMutation.trimmedDescription == mutant }.count, 1, code)
+            }
+        }
+    }
+
+    // ReplaceNilCoalescing leaves these alone, as the marker would cover nothing, so there is nothing to leave to it.
+    func test_aMarkedCoalescingThatGetsNoMutantOfItsOwn_keepsTheOthersMutants() async throws {
+        let bools = try await schemata(
+            discoveredIn: "func f(b: () -> Bool?) -> Bool { return unsafe (b() ?? false) }\n",
+            by: .allOperators
+        )
+        XCTAssertEqual(
+            bools.map(\.mutationOperatorId), [.replaceBooleanValue, .flipBooleanLiteral, .replaceBooleanValue]
+        )
+        let numbers = try await schemata(
+            discoveredIn: "func f(n: () -> Int?) -> Int { return unsafe n() ?? 0 }\n",
+            by: .allOperators
+        )
+        XCTAssertEqual(numbers.map(\.mutationOperatorId), [.replaceReturnValue])
     }
 
     // Without ReplaceNilCoalescing, as under `skipOperators`, the others keep their mutants.

@@ -58,16 +58,18 @@ extension ExprSyntax {
             } else if let tuple = expression.as(TupleExprSyntax.self), tuple.elements.count == 1,
                       let only = tuple.elements.first, only.label == nil {
                 expression = only.expression
-            } else if let attempt = expression.as(TryExprSyntax.self), attempt.questionOrExclamationMark?.text != "?" {
-                expression = attempt.expression
-            } else if let wait = expression.as(AwaitExprSyntax.self) {
-                expression = wait.expression
-            } else if let unsafe = expression.as(UnsafeExprSyntax.self) {
-                expression = unsafe.expression
+            } else if let marked = expression.markedValue {
+                expression = marked
             } else {
                 return expression
             }
         }
+    }
+
+    /// The expression this `try`, `try!`, `await` or `unsafe` covers, whose value it gives, or nil when it is none of
+    /// them. Nor for a `try?`, which makes an optional of it.
+    var markedValue: ExprSyntax? {
+        self.as(TryExprSyntax.self)?.questionOrExclamationMark?.text == "?" ? nil : markedExpression
     }
 
     /// `literal` in place of this value, with the trivia on either side of it left outside: a `//` comment after the

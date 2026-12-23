@@ -33,6 +33,7 @@ Confirmed by running on 2026-12-18, for ReplaceBooleanValue, and now pinned in S
 - A `let` that holds a closure's only `$0` gets its pair, and both mutants build in a run (open question 2). **(run)**
 - The literal a `??` falls back on is left to ReplaceNilCoalescing only when that operator mutates the `??`. `return try load() ?? false`, a file that declares a `??` of its own, and a `??` whose mutant a `muter:` comment leaves out all keep both. Docs/mutation_operators.md didn't say so, and now does. **(run)**
 - `unsafe` wasn't looked through when deciding whether a value is a Bool. `let x = unsafe (a && b)` got no mutant, where `try` in its place gives the pair, and `return unsafe true` got the pair, whose `true` no test can kill. ReplaceReturnValue, which shares the code, gave `return unsafe 0` a `0`, and `return try 0` one too. Fixed for #426, and the feature pins ReplaceBooleanValue's side. **(run)**
+- Nor was a `try` or `unsafe` on the fallback of a `??`, so in a run `return b() ?? (unsafe false)` got `false` from both ReplaceNilCoalescing and ReplaceBooleanValue, and `return n() ?? (unsafe 0)` got `0` from ReplaceReturnValue too. Fixed for #460, and the feature pins ReplaceBooleanValue's side. **(run)**
 
 Confirmed by running on 2026-12-18, for ChangeArithmeticOperator, and now pinned in Specs/Features/operators/change_arithmetic_operator.feature:
 

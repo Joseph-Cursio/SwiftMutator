@@ -118,11 +118,11 @@ enum EmptyValue: Equatable {
         }
     }
 
-    /// Whether `value`, inside any parentheses, is already this, so that its mutant would change nothing: `nil`,
-    /// `.none` or `Optional.none`, `[]`, `[:]`, an empty string literal of any kind, or a number literal whose value is
-    /// zero, as `0.0`, `0x0` or `-0`.
+    /// Whether `value`, inside any parentheses, `try`, `await` and `unsafe`, is already this, so that its mutant would
+    /// change nothing: `nil`, `.none` or `Optional.none`, `[]`, `[:]`, an empty string literal of any kind, or a number
+    /// literal whose value is zero, as `0.0`, `0x0` or `-0`.
     func isWritten(as value: ExprSyntax) -> Bool {
-        let core = value.withoutParentheses
+        let core = value.withoutValueWrapping
         switch self {
         case .nilLiteral:
             return core.is(NilLiteralExprSyntax.self) || core.isOptionalNone
@@ -146,16 +146,6 @@ enum EmptyValue: Equatable {
 }
 
 private extension ExprSyntax {
-    /// The expression inside any parentheses around it.
-    var withoutParentheses: ExprSyntax {
-        var expression = self
-        while let tuple = expression.as(TupleExprSyntax.self), tuple.elements.count == 1,
-              let only = tuple.elements.first, only.label == nil {
-            expression = only.expression
-        }
-        return expression
-    }
-
     /// Whether this is `.none` or `Optional.none`, which Swift reads as `nil` where an optional is returned, even when
     /// the wrapped type has a `none` of its own. Not `Optional<T>.none`, which is `.some(nil)` in a `T??`.
     var isOptionalNone: Bool {
@@ -170,7 +160,7 @@ private extension ExprSyntax {
     /// `0e5`, `0x0`, `0b0`, `0o0` or `0x0p1`.
     var isZero: Bool {
         if let prefix = self.as(PrefixOperatorExprSyntax.self), ["-", "+"].contains(prefix.operator.text) {
-            return prefix.expression.withoutParentheses.isZero
+            return prefix.expression.withoutValueWrapping.isZero
         }
         let literal = self.as(IntegerLiteralExprSyntax.self)?.literal ?? self.as(FloatLiteralExprSyntax.self)?.literal
         guard var text = literal?.text.lowercased().filter({ $0 != "_" }) else { return false }

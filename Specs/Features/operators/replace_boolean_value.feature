@@ -582,6 +582,26 @@ Feature: ReplaceBooleanValue replaces a Bool value with true, and in a second mu
         | return ((false))       |
         | return (b() ?? (true)) |
 
+    Scenario Outline: In a run, <marker> on the literal makes no difference
+      Given the Swift file:
+        """swift
+        func f() throws -> Bool { return b() ?? (<marker> false) }
+        """
+      When every operator looks for mutants
+      Then the mutants come from these operators, in any order:
+        | FlipBooleanLiteral   |
+        | ReplaceBooleanValue  |
+        | ReplaceNilCoalescing |
+      And the mutated code is:
+        | return true                   |
+        | return (<marker> false)       |
+        | return b() ?? (<marker> true) |
+
+      Examples:
+        | marker |
+        | try    |
+        | unsafe |
+
     Scenario: By itself, ReplaceBooleanValue gives both
       Given the Swift file:
         """swift
@@ -605,7 +625,7 @@ Feature: ReplaceBooleanValue replaces a Bool value with true, and in a second mu
         | ReplaceBooleanValue  |
         | ReplaceNilCoalescing |
 
-    # Pinned by no XCTest. Without the call, the try would be left over `false`, where nothing throws.
+    # Only unsafe is pinned by an XCTest. Without the call, the try would be left over `false`, where nothing throws.
     Scenario Outline: In a run, a ?? after <marker> that ReplaceNilCoalescing leaves alone keeps the pair
       Given the Swift file:
         """swift
@@ -621,6 +641,7 @@ Feature: ReplaceBooleanValue replaces a Bool value with true, and in a second mu
         | marker |
         | try    |
         | await  |
+        | unsafe |
 
     # Pinned by no XCTest. ReplaceNilCoalescing mutates no ?? in such a file.
     Scenario: In a run, a file that declares a ?? of its own keeps the pair
