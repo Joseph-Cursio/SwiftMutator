@@ -69,6 +69,12 @@ Confirmed by running on 2026-12-23, for ReplaceNilCoalescing, and now pinned in 
 - A `muter:` comment that left out only the line with the `??` left `return a ?? 0` with no mutant from any operator. Fixed with #460. **(run)**
 - A ternary or an array made only of implicit members, as `on ? .zero : .unit` or `[.zero]`, is put where nothing gives it a type, and doesn't compile. Not fixed: #465, `@wip` in the feature. **(run)**
 
+Confirmed by running on 2026-12-23, for SwapTernary, and now pinned in Specs/Features/operators/swap_ternary.feature:
+
+- The plan's behaviours all hold. Docs/mutation_operators.md didn't say that a ternary in another's first branch gets its own mutant too, and now does. A link's coverage is left to exclusions/coverage.feature. **(run)**
+- The first link's text does include what the ternary is assigned to, as `x = a ? 1 : 2` (question 10 below). **(run)**
+- A ternary followed by an assignment compiles only with a `+=` the project declares that takes its left side by value. One with a cast among its terms is left alone though its swap would compile. Checked with the compiler. **(run)**
+
 ## Where the docs and the code disagree
 
 **Operators**
@@ -148,7 +154,7 @@ Confirmed by running on 2026-12-23, for ReplaceNilCoalescing, and now pinned in 
 
 8. Do the specs fix ROR's per-comparison mutant order (true / swap / false by position), or compare as sets? Recommendation: fix it.
 9. ~~SwapTernary's double space after the colon.~~ **Settled: an accident, fixed for #383.** The moved branch and the `:` each brought a space.
-10. For `_ = flag ? 1 : 2`, does the first link's `snapshot.before` include `_ = ` (SwapTernaryOperator.swift:37-41)? Unpinned; confirm before writing that Then.
+10. ~~For `_ = flag ? 1 : 2`, does the first link's `snapshot.before` include `_ = ` (SwapTernaryOperator.swift:37-41)?~~ **Settled on 2026-12-23: it does, and swap_ternary.feature pins it.**
 11. ~~`%` identity: `x % 1` → `x * 1` is mutated, and `a /= -1` is excluded but untested.~~ **Settled on 2026-12-18: both are right, and change_arithmetic_operator.feature pins them.** `x % 1` is 0 and `x * 1` is `x`, so a test can tell them apart, and `a / -1` is `a * -1`.
 12. Unpinned candidates:
     - ~~NegateConditional on a `for…where` filter.~~ **Settled on 2026-12-18: it is left alone,** as negate_conditional.feature now pins.

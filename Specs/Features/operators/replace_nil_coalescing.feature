@@ -618,7 +618,7 @@ Feature: ReplaceNilCoalescing replaces a ?? b with its fallback, b
         | g(x<a ?? -1)    | (-1)   | g(x<(-1)) |
         | x=a ?? .low     | (.low) | x=(.low)  |
 
-  Rule: A muter: comment leaves a ?? out, and a #if doesn't
+  Rule: A muter: comment leaves a ?? out, and being in a #if doesn't by itself
 
     Scenario: muter:disable leaves out what follows it, until a muter:enable
       Given the Swift file:
@@ -667,6 +667,7 @@ Feature: ReplaceNilCoalescing replaces a ?? b with its fallback, b
       Then the mutants come from these operators, in any order:
         | ReplaceReturnValue |
 
+    # A run then drops the mutants in the clauses its build doesn't compile.
     Scenario: The ?? of each clause's code is replaced
       Given the Swift file:
         """swift

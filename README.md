@@ -370,6 +370,9 @@ So far:
 - [ReplaceNilCoalescing](Specs/Features/operators/replace_nil_coalescing.feature): what a `??` and
   each link of a chain become, which it leaves alone, mostly because the fallback alone would change
   a type or not compile there, and where a `try` or `await` stays.
+- [SwapTernary](Specs/Features/operators/swap_ternary.feature): how the two branches change places,
+  what each link of a chain becomes, when a branch gets parentheses or the condition is negated
+  instead, and which ternaries it leaves alone.
 
 The other operators, the ways code is left out, and how a run counts its results are to come.
 [Specs/README.md](Specs/README.md) says how to read a feature and run the specs, and
