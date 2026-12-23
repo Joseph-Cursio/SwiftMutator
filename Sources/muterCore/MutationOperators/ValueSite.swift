@@ -49,14 +49,23 @@ extension ExprSyntax {
     /// so that the last thing it works out is on top. `try?` makes an optional, and is kept. A sequence whose operators
     /// the standard table doesn't hold is left as it is, as their precedence isn't known.
     var withoutValueWrapping: ExprSyntax {
+        var expression = withoutParenthesesOrMarkers
+        while let sequence = expression.as(SequenceExprSyntax.self),
+              let folded = try? OperatorTable.standardOperators.foldSingle(sequence),
+              !folded.is(SequenceExprSyntax.self) {
+            expression = folded.withoutParenthesesOrMarkers
+        }
+        return expression
+    }
+
+    /// The expression inside any parentheses, `try`, `try!`, `await` and `unsafe` around it, as `withoutValueWrapping`,
+    /// but with its operators left as they are. Enough to tell whether it is a literal or a name, and safe for a chain
+    /// of thousands of operators: folded, it is a tree so deep that freeing it can overflow a thread's stack.
+    var withoutParenthesesOrMarkers: ExprSyntax {
         var expression = self
         while true {
-            if let sequence = expression.as(SequenceExprSyntax.self),
-               let folded = try? OperatorTable.standardOperators.foldSingle(sequence),
-               !folded.is(SequenceExprSyntax.self) {
-                expression = folded
-            } else if let tuple = expression.as(TupleExprSyntax.self), tuple.elements.count == 1,
-                      let only = tuple.elements.first, only.label == nil {
+            if let tuple = expression.as(TupleExprSyntax.self), tuple.elements.count == 1,
+               let only = tuple.elements.first, only.label == nil {
                 expression = only.expression
             } else if let marked = expression.markedValue {
                 expression = marked

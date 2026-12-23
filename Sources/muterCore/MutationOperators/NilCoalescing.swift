@@ -60,17 +60,7 @@ struct NilCoalescing {
     /// ReplaceReturnValue and ReplaceBooleanValue see a value (`ExprSyntax.withoutValueWrapping`), or nil when there is
     /// none or it gets no mutant.
     init?(wholeOf value: ExprSyntax) {
-        var expression = value
-        while true {
-            if let tuple = expression.as(TupleExprSyntax.self), tuple.elements.count == 1,
-               let only = tuple.elements.first, only.label == nil {
-                expression = only.expression
-            } else if let marked = expression.markedValue {
-                expression = marked
-            } else {
-                break
-            }
-        }
+        let expression = value.withoutParenthesesOrMarkers
         guard let parentSequence = expression.as(SequenceExprSyntax.self),
               let foldedSequence = try? OperatorTable.standardOperators.foldSingle(parentSequence)
         else { return nil }

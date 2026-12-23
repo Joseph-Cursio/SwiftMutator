@@ -34,31 +34,38 @@ extension ExprSyntax {
     /// member such as `.zero` or `.init()`, and operators between such terms, as in `0 + 1`. `true` and `false` are
     /// always Bools.
     var takesItsTypeFromItsContext: Bool {
-        let core = withoutValueWrappingOrOptionalTry
-        if let prefix = core.as(PrefixOperatorExprSyntax.self) {
-            return prefix.expression.takesItsTypeFromItsContext
-        }
-        if let infix = core.as(InfixOperatorExprSyntax.self) {
-            return infix.operator.is(BinaryOperatorExprSyntax.self) && infix.leftOperand.takesItsTypeFromItsContext
-                && infix.rightOperand.takesItsTypeFromItsContext
-        }
-        if let sequence = core.as(SequenceExprSyntax.self) {
-            return sequence.elements.allSatisfy { element in
-                element.is(BinaryOperatorExprSyntax.self) || element.takesItsTypeFromItsContext
+        // The terms still to look at, listed rather than recursed into: a chain of operators folds into a tree as deep
+        // as the chain is long, and a generated one can overflow a discovery thread's stack.
+        var terms = [self]
+        while let term = terms.popLast() {
+            let core = term.withoutParenthesesOrAnyMarker
+            if let prefix = core.as(PrefixOperatorExprSyntax.self) {
+                terms.append(prefix.expression)
+            } else if let infix = core.as(InfixOperatorExprSyntax.self) {
+                guard infix.operator.is(BinaryOperatorExprSyntax.self) else { return false }
+                terms += [infix.leftOperand, infix.rightOperand]
+            } else if let sequence = core.as(SequenceExprSyntax.self) {
+                terms += sequence.elements.filter { !$0.is(BinaryOperatorExprSyntax.self) }
+            } else if !core.isALiteralOrImplicitMember {
+                return false
             }
         }
-        return core.is(NilLiteralExprSyntax.self) || core.is(IntegerLiteralExprSyntax.self)
-            || core.is(FloatLiteralExprSyntax.self) || core.is(StringLiteralExprSyntax.self)
-            || core.is(RegexLiteralExprSyntax.self) || core.is(ArrayExprSyntax.self)
-            || core.is(DictionaryExprSyntax.self) || core.is(ClosureExprSyntax.self)
-            || core.isRootedInAnImplicitMember
+        return true
+    }
+
+    /// Whether this is a literal other than `true` and `false`, a closure, or rooted in an implicit member: the terms
+    /// that take their type from where they are (`takesItsTypeFromItsContext`).
+    private var isALiteralOrImplicitMember: Bool {
+        `is`(NilLiteralExprSyntax.self) || `is`(IntegerLiteralExprSyntax.self) || `is`(FloatLiteralExprSyntax.self)
+            || `is`(StringLiteralExprSyntax.self) || `is`(RegexLiteralExprSyntax.self) || `is`(ArrayExprSyntax.self)
+            || `is`(DictionaryExprSyntax.self) || `is`(ClosureExprSyntax.self) || isRootedInAnImplicitMember
     }
 
     /// What this names, inside any parentheses, `try`, `await` and `unsafe`, when it is one of the two shapes Swift
     /// won't assign to themselves: a variable, as `one`, or `self`'s property, as `self.one`. Nil for anything else, as
     /// `b.v`, a call or a subscript, or a `try?`, which makes another value of what it covers.
     var selfAssignedName: String? {
-        let core = withoutValueWrapping
+        let core = withoutParenthesesOrMarkers
         if let reference = core.as(DeclReferenceExprSyntax.self), reference.argumentNames == nil,
            reference.baseName.tokenKind != .keyword(.self) {
             return reference.baseName.plainName
@@ -74,7 +81,7 @@ extension ExprSyntax {
     /// array or dictionary literal, an implicit member such as `.zero`, or a closure. A number or string literal, or
     /// one with elements, has a default type of its own.
     var hasNoTypeOfItsOwn: Bool {
-        let core = withoutValueWrappingOrOptionalTry
+        let core = withoutParenthesesOrAnyMarker
         if let array = core.as(ArrayExprSyntax.self) {
             return array.elements.isEmpty
         }
@@ -84,12 +91,12 @@ extension ExprSyntax {
         return core.is(NilLiteralExprSyntax.self) || core.is(ClosureExprSyntax.self) || core.isRootedInAnImplicitMember
     }
 
-    /// The expression inside any parentheses, `try`, `await` and `unsafe` (`withoutValueWrapping`), and inside any
-    /// `try?` too, whose optional has no type either when what it covers has none, as in `try? .load()`.
-    private var withoutValueWrappingOrOptionalTry: ExprSyntax {
-        var core = withoutValueWrapping
+    /// The expression inside any parentheses, `try`, `await` and `unsafe` (`withoutParenthesesOrMarkers`), and inside
+    /// any `try?` too, whose optional has no type either when what it covers has none, as in `try? .load()`.
+    private var withoutParenthesesOrAnyMarker: ExprSyntax {
+        var core = withoutParenthesesOrMarkers
         while let attempted = core.as(TryExprSyntax.self)?.expression {
-            core = attempted.withoutValueWrapping
+            core = attempted.withoutParenthesesOrMarkers
         }
         return core
     }

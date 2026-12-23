@@ -122,7 +122,7 @@ enum EmptyValue: Equatable {
     /// change nothing: `nil`, `.none` or `Optional.none`, `[]`, `[:]`, an empty string literal of any kind, or a number
     /// literal whose value is zero, as `0.0`, `0x0` or `-0`.
     func isWritten(as value: ExprSyntax) -> Bool {
-        let core = value.withoutValueWrapping
+        let core = value.withoutParenthesesOrMarkers
         switch self {
         case .nilLiteral:
             return core.is(NilLiteralExprSyntax.self) || core.isOptionalNone
@@ -160,7 +160,7 @@ private extension ExprSyntax {
     /// `0e5`, `0x0`, `0b0`, `0o0` or `0x0p1`.
     var isZero: Bool {
         if let prefix = self.as(PrefixOperatorExprSyntax.self), ["-", "+"].contains(prefix.operator.text) {
-            return prefix.expression.withoutValueWrapping.isZero
+            return prefix.expression.withoutParenthesesOrMarkers.isZero
         }
         let literal = self.as(IntegerLiteralExprSyntax.self)?.literal ?? self.as(FloatLiteralExprSyntax.self)?.literal
         guard var text = literal?.text.lowercased().filter({ $0 != "_" }) else { return false }
