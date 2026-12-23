@@ -200,18 +200,92 @@ jobs:
           swiftlint version
           swiftlint lint --strict --reporter github-actions-logging
 
+  # The analyzer's unused_import rule: over the Swift files a pull request changes, so that an unused import is found
+  # before it is merged, and over every file on main and by hand. On Linux, where a runner is free at once, and where
+  # the rule is several times faster: for every name in a file, SourceKit looks up the real path of each file in its
+  # module, which is slow on macOS, where every file took two hours. Linux finds what macOS does, but not an import in
+  # code that only macOS compiles.
+  unused-imports:
+    name: Unused imports
+    runs-on: ubuntu-latest
+    # The linux-unit-tests job's image: SwiftLint asks this toolchain's SourceKit, which must read the modules built.
+    container: swift:6.4-noble
+    timeout-minutes: 90
+    env:
+      SWIFTLINT_VERSION: 0.65.1
+      # swiftlint_linux_amd64.zip's SHA-256, as the release lists it.
+      SWIFTLINT_SHA256: caeed6f4a679c35539ffaf124f6c4ab4a8416917f7d8796279dc52b74026059d
+    steps:
+      # Two commits deep: a pull request is checked out merged into main, and that merge's first parent is main, which
+      # the changed files are found from.
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      # git refuses a checkout that another user owns, and the container runs as root.
+      - name: Look for changed Swift files
+        id: changed
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          count=all
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            count=$(git diff --name-only --diff-filter=AMR HEAD^1 HEAD -- '*.swift' | wc -l)
+          fi
+          echo "Swift files to look at: $count"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+
+      # As in the swiftlint-analyze job: the config is outside the workspace, where a checkout can't go.
+      - name: Check out the shared SwiftLint config
+        if: steps.changed.outputs.count != '0'
+        uses: actions/checkout@v7
+        with:
+          repository: Joseph-Cursio/SwiftLintConfig
+          path: .shared-swiftlint-config
+          persist-credentials: false
+
+      # The image has no curl.
+      - name: Install SwiftLint
+        if: steps.changed.outputs.count != '0'
+        run: |
+          ln -s "$GITHUB_WORKSPACE/.shared-swiftlint-config" ../SwiftLintConfig
+          apt-get update -qq
+          apt-get install -y -qq curl > /dev/null
+          zip=/tmp/swiftlint_linux_amd64.zip
+          curl -fsSL -o "$zip" \
+            "https://github.com/realm/SwiftLint/releases/download/$SWIFTLINT_VERSION/swiftlint_linux_amd64.zip"
+          echo "$SWIFTLINT_SHA256  $zip" | sha256sum -c -
+          unzip -q -o "$zip" -d /tmp/swiftlint
+          echo /tmp/swiftlint >> "$GITHUB_PATH"
+
+      - name: Build with a compiler log
+        if: steps.changed.outputs.count != '0'
+        timeout-minutes: 20
+        run: |
+          swift package resolve --force-resolved-versions
+          swift build --build-tests -v --force-resolved-versions > /tmp/compile.log 2>&1 \
+            || { tail -n 50 /tmp/compile.log; exit 1; }
+
+      # Each finding is also shown as an annotation on the pull request's files.
+      - name: Look for unused imports
+        if: steps.changed.outputs.count != '0'
+        env:
+          SWIFTLINT_REPORTER: github-actions-logging
+        run: |
+          scope=(all)
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then scope=(changed-since HEAD^1); fi
+          Scripts/ci-swiftlint-analyze.sh /tmp/compile.log unused_import "${scope[@]}" --jobs "$(nproc)"
+
   # The shared config's analyzer_rules, which `swiftlint lint` never runs: they need the types a compiler log gives,
   # so this builds on macOS, on the unit-tests job's xcode-27 runner and Xcode 27.0 (a Mac on a later 27.x can find a
   # little more or less). Any finding fails it. Like the macOS unit tests, it doesn't run on pull requests.
-  #
-  # Each rule type-checks every file it looks at through SourceKit, one after another. unused_import over every file
-  # takes 45 minutes or more, so its files are shared between parallel processes. The other rules can't be:
-  # capture_variable and unused_declaration collect across files.
+  # unused_import has a job of its own, above.
   swiftlint-analyze:
     if: github.event_name != 'pull_request'
     name: SwiftLint analyzer
     runs-on: xcode-27
-    timeout-minutes: 150
+    timeout-minutes: 75
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
       SWIFTLINT_VERSION: 0.65.1
@@ -270,31 +344,23 @@ jobs:
           swift build --build-tests -v --force-resolved-versions > "$RUNNER_TEMP/compile.log" 2>&1 \
             || { tail -n 50 "$RUNNER_TEMP/compile.log"; exit 1; }
 
-      # Every rule in the shared config's analyzer_rules, each run on its own, as SwiftLint 0.65.1 crashes running
-      # several in one invocation. The script fails unless SwiftLint analyzed every file it was given.
+      # Every rule in the shared config's analyzer_rules but unused_import, each run on its own, as SwiftLint 0.65.1
+      # crashes running several in one invocation. The script fails unless SwiftLint analyzed every file it was given.
       - name: Analyze
         env:
           SWIFTLINT_REPORTER: github-actions-logging
         run: |
           swiftlint version
-          rules=$(awk '/^analyzer_rules:/ { f = 1; next } f && /^  - / { print $2; next } f { f = 0 }' \
+          rules=$(awk '/^analyzer_rules:/ { f = 1; next } f && /^  - / && $2 != "unused_import" { print $2 } f && !/^  - / { f = 0 }' \
             ../SwiftLintConfig/.swiftlint.yml)
           if [ -z "$rules" ]; then
             echo "::error::No analyzer_rules found in ../SwiftLintConfig/.swiftlint.yml."
             exit 1
           fi
-          # unused_import looks at one file at a time, so its files are shared between processes: one process would
-          # take much of the timeout.
-          cpus=$(sysctl -n hw.ncpu)
-          jobs=$((cpus < 4 ? cpus : 4))
           status=0
           for rule in $rules; do
             echo "::group::$rule"
-            if [ "$rule" != unused_import ]; then
-              Scripts/ci-swiftlint-analyze.sh "$RUNNER_TEMP/compile.log" "$rule" all || status=1
-            else
-              Scripts/ci-swiftlint-analyze.sh "$RUNNER_TEMP/compile.log" "$rule" all --jobs "$jobs" || status=1
-            fi
+            Scripts/ci-swiftlint-analyze.sh "$RUNNER_TEMP/compile.log" "$rule" all || status=1
             echo "::endgroup::"
           done
           exit $status
