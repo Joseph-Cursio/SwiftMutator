@@ -68,7 +68,7 @@ Confirmed by running on 2026-12-18, for ChangeArithmeticOperator, and now pinned
     - Documented but unpinned: :182 (closure-end and `repeat` cases that still fail to build), :176 (`forEach { reset($0) }`), :170 (`self.print`), :184 (a same-named non-lock is kept).
 13. **ReplaceNilCoalescing.** `return(a) ?? .low` → `return.low` is undocumented (Docs :493; ReplaceNilCoalescingOperatorTests.swift:216). Docs :481 says "an operator the project declares", but any non-standard operator blocks it, declared or not (NilCoalescing.swift:208; +WhatIsLeftOut.swift:230-233). (#385)
 14. **ReplaceReturnValue.** Builder attributes inside `#if` or in a closure signature count, undocumented at :449 (+ResultBuilders.swift:14, 45; ReplaceReturnValueOperator.swift:134, 254-259). RemoveSideEffects (`…Builder` / `some`, Docs :182; CodeBlockItemListSyntax+OpaqueBodies.swift:124-127) and ReplaceReturnValue (any unlisted attribute, :449; ReplaceReturnValueOperator.swift:245-260) disagree about what may be a builder. README.md:355 omits subscripts (Docs :426; Tests :146-150). (#386)
-15. **Test-readability nit:** ChangeLogicalConnectorOperatorTests.swift:35-55 pairs `source:` labels with the wrong mutations. It passes only because of how `==` compares (SchemataMutationMapping.swift:248-254). (#387)
+15. **Test-readability nit:** ChangeLogicalConnectorOperatorTests.swift:35-55 pairs `source:` labels with the wrong mutations. It passes only because of how `==` compares (SchemataMutationMapping.swift:248-254). **(#387; the labels are now right, and `==` compares which block holds each mutant.)**
 
 **Shared rules**
 
