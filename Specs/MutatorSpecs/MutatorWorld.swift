@@ -1,20 +1,15 @@
 import Foundation
 import Gherkin
 @testable import muterCore
-import SwiftParser
 
 /// What one scenario has set up and found. Each scenario gets its own, and nothing in it is shared, so scenarios can
 /// run in parallel. It uses the real `World`, and never changes `current`.
 final class MutatorWorld {
-    /// Where the file a scenario writes is, as a report would name it.
-    static let filePath = "/project/Sources/File.swift"
-    /// What the file is called in the folder `When every operator looks for mutants` writes it to.
+    /// What the file a scenario writes is called, in the folder a `When` step makes for it.
     static let fileName = "File.swift"
 
     /// The text of the file `Given the Swift file:` wrote.
-    private(set) var code: String?
-    /// That file, parsed.
-    private(set) var file: SourceCodeInfo?
+    private var code: String?
     /// The configuration the operators are given: the default one, but for what a `Given` step set.
     private var configuration = MuterConfiguration()
     /// What the build compiles with, as far as `Given` steps say; nil, as in a run that couldn't tell, if none does.
@@ -28,7 +23,6 @@ final class MutatorWorld {
     /// `Given the Swift file:`.
     func write(_ text: String) {
         code = text
-        file = SourceCodeInfo(path: Self.filePath, code: Parser.parse(source: text))
     }
 
     /// `Given excludeCalls lists {string}`: `names`, separated by commas, as `muter.conf.yml`'s `excludeCalls`. After a
@@ -51,38 +45,34 @@ final class MutatorWorld {
         build = described
     }
 
-    /// `When {word} looks for mutants`: the operator named `name` walks the file, with no coverage.
+    /// `When {word} looks for mutants`: what a run's discovery finds in the file with the operator named `name` alone,
+    /// and no coverage. It reads what discovery keeps of one file, which it has even when nothing is left to mutate.
     func findMutants(by name: String) throws {
-        let source = try requireFile()
         guard let operatorId = MutationOperator.Id(rawValue: name) else {
             throw StepFailure("No operator is named \"\(name)\". The operators are \(MutationOperator.Id.description).")
         }
-        let visitor = operatorId.visitor(configuration, source, .empty)
-        visitor.inactiveRegions = build?.conditions(ofFile: Self.fileName)
-            .conditions(ofFile: Self.fileName)
-            .inactiveRegions(in: source.code) ?? []
-        visitor.walk(source.code)
-        // As discovery does, once it has a file's mutants.
-        var found = visitor.schemataMappings
-        let nested = found.dropNestedSchemataInOpaqueBodies(of: source.code)
-            .map { DroppedMutant($0, path: Self.fileName, reason: .nestedInAnOpaqueBody) }
-        mutants = Self.inFileOrder(found.mutationSchemata, by: \.position)
-        droppedMutants = Self.inFileOrder(visitor.droppedMutants + nested, by: \.position)
+        let url = try writeFile()
+        let folder = url.deletingLastPathComponent()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        guard let prepared = PrepareSourceCode().prepareSourceCode(url.path) else {
+            throw StepFailure("The Swift file couldn't be prepared as a run prepares it.")
+        }
+        let scope = DiscoverMutationPoints.Scope(
+            operators: [operatorId],
+            configuration: configuration,
+            projectRoot: folder,
+            buildConditions: build?.conditions(ofFile: Self.fileName)
+        )
+        let found = DiscoverMutationPoints().discoverNewSchemataMappings(in: scope, inFile: prepared, coverage: .empty)
+        mutants = Self.inFileOrder(found.mappings.flatMap(\.mutationSchemata), by: \.position)
+        droppedMutants = Self.inFileOrder(found.dropped, by: \.position)
     }
 
-    /// `When every operator looks for mutants`: a run's discovery of the file, written to a file of its own, with
-    /// every operator.
+    /// `When every operator looks for mutants`: a run's discovery of the file, with every operator.
     func discoverMutants() async throws {
-        guard let code else {
-            throw Self.noFile
-        }
-        // In a folder of its own: preparing a file scans the rest of its folder for imports of Foundation, and the
-        // temporary folder can hold anything.
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("muterSpecs-\(UUID().uuidString)")
-        let url = folder.appendingPathComponent(Self.fileName)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = try writeFile()
+        let folder = url.deletingLastPathComponent()
         defer { try? FileManager.default.removeItem(at: folder) }
-        try code.write(to: url, atomically: true, encoding: .utf8)
         let state = MutationTestState()
         state.mutationOperatorList = .allOperators
         state.muterConfiguration = configuration
@@ -98,6 +88,20 @@ final class MutatorWorld {
             // other means discovery didn't finish, and read as no mutants it would let `there are no mutants` pass.
         }
         mutants = Self.inFileOrder(state.mutationMapping.flatMap(\.mutationSchemata), by: \.position)
+    }
+
+    /// Writes the scenario's file to a new temporary folder of its own, for a `When` step to read and then remove:
+    /// preparing a file scans the rest of its folder for imports of Foundation, and the temporary folder can hold
+    /// anything.
+    private func writeFile() throws -> URL {
+        guard let code else {
+            throw StepFailure("There is no Swift file: `Given the Swift file:` must come first.")
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("muterSpecs-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent(Self.fileName)
+        try code.write(to: url, atomically: true, encoding: .utf8)
+        return url
     }
 
     /// The mutants a `When` step found, or a failure saying no `When` step came first.
@@ -125,15 +129,6 @@ final class MutatorWorld {
         guard mutants == nil else {
             throw StepFailure("The mutants are already found: this must come before the When step.")
         }
-    }
-
-    private static let noFile = StepFailure("There is no Swift file: `Given the Swift file:` must come first.")
-
-    private func requireFile() throws -> SourceCodeInfo {
-        guard let file else {
-            throw Self.noFile
-        }
-        return file
     }
 
     /// `mutants` by line, then column, those at one place in the order they came.
