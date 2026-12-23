@@ -44,6 +44,14 @@ Confirmed by running on 2026-12-18, for ChangeArithmeticOperator, and now pinned
 - An assignment that takes more than the literal is mutated, as `x *= 1 + y`. Docs/mutation_operators.md didn't say so, and now does. **(run)**
 - Only a comment right after a `*` keeps it from being mutated, not one that touches it from before, as in `a /* why */* b`. And `x * 0` is left alone for a `Double` too, where `x / 0` would compile. Docs/mutation_operators.md now says both. **(run)**
 
+Confirmed by running on 2026-12-23, for ChangeLogicalConnector, and now pinned in Specs/Features/operators/change_logical_connector.feature:
+
+- The plan's behaviours all hold: each connector is swapped where it is, one mutant for each of a chain; text of more than one byte a character doesn't move the swap; a comment beside the connector is part of the change; a `#if` condition is left alone, and a `muter:` comment in it is still read. CRLF line endings are left to the unit tests, as a feature file has one kind. **(run)**
+- No parentheses are added, so the second mutant of `a || b || c` means `a || (b && c)`. Docs/mutation_operators.md didn't say so, and now does, with what is left alone. **(run)**
+- A `muter:disable-next-line` above `&& b` also leaves out a `|| c` on the line after, which is reported on the line the comment leaves out. It is the documented rule, which gave only a ternary as an example, and Docs/what-gets-mutated.md now names these operators too. **(run)**
+- A `muter:disable` at the end of `return a && b` doesn't leave out the connector, though the docs say it covers the statement it ends. Every operator that changes a binary expression, a `??` or a ternary does the same: #456. The feature states what the docs say, tagged `@wip`. **(run)**
+- A changed `&&` can make a loop endless, and its mutant then times out. Docs/mutation_operators.md didn't say so, and now does. **(run)**
+
 ## Where the docs and the code disagree
 
 **Operators**
