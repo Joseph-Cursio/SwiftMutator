@@ -75,6 +75,12 @@ Confirmed by running on 2026-12-23, for SwapTernary, and now pinned in Specs/Fea
 - The first link's text does include what the ternary is assigned to, as `x = a ? 1 : 2` (question 10 below). **(run)**
 - A ternary followed by an assignment compiles only with a `+=` the project declares that takes its left side by value. One with a cast among its terms is left alone though its swap would compile. Checked with the compiler. **(run)**
 
+Confirmed by running on 2026-12-23, for ReplaceReturnValue, and now pinned in Specs/Features/operators/replace_return_value.feature:
+
+- The plan's behaviours all hold. Docs/mutation_operators.md now also says that any attribute in a `#if`, a project's own global actor, and an attribute in a closure's signature count as a possible builder, though Swift takes no builder in a closure's signature, and Docs/why-a-fork.md names subscripts (item 14 below, #386). Whether the two operators should agree on what is a builder is still open there. **(run)**
+- An empty value that isn't a literal, as `[Int]()`, `String()` or `.zero`, gets a mutant that changes nothing. Not fixed: #471, `@wip` in the feature. Measured with a run. **(run)**
+- The one expression of a `#if` clause, which the function returns, gets no mutant from this operator or ReplaceBooleanValue. The docs now say so. **(run)**
+
 ## Where the docs and the code disagree
 
 **Operators**
@@ -98,7 +104,7 @@ Confirmed by running on 2026-12-23, for SwapTernary, and now pinned in Specs/Fea
     - The explanation at MutationOperator.swift:88 omits non-call discards and whole closure statements (+Bodies.swift:47).
     - Documented but unpinned: :182 (closure-end and `repeat` cases that still fail to build), :176 (`forEach { reset($0) }`), :170 (`self.print`), :184 (a same-named non-lock is kept).
 13. **ReplaceNilCoalescing.** `return(a) ?? .low` → `return.low` is undocumented (Docs :493; ReplaceNilCoalescingOperatorTests.swift:216). Docs :481 says "an operator the project declares", but any non-standard operator blocks it, declared or not (NilCoalescing.swift:208; +WhatIsLeftOut.swift:230-233). **(#385; Docs/mutation_operators.md now says both.)**
-14. **ReplaceReturnValue.** Builder attributes inside `#if` or in a closure signature count, undocumented at :449 (+ResultBuilders.swift:14, 45; ReplaceReturnValueOperator.swift:134, 254-259). RemoveSideEffects (`…Builder` / `some`, Docs :182; CodeBlockItemListSyntax+OpaqueBodies.swift:124-127) and ReplaceReturnValue (any unlisted attribute, :449; ReplaceReturnValueOperator.swift:245-260) disagree about what may be a builder. README.md:355 omits subscripts (Docs :426; Tests :146-150). (#386)
+14. **ReplaceReturnValue.** Builder attributes inside `#if` or in a closure signature count, undocumented at :449 (+ResultBuilders.swift:14, 45; ReplaceReturnValueOperator.swift:134, 254-259). RemoveSideEffects (`…Builder` / `some`, Docs :182; CodeBlockItemListSyntax+OpaqueBodies.swift:124-127) and ReplaceReturnValue (any unlisted attribute, :449; ReplaceReturnValueOperator.swift:245-260) disagree about what may be a builder. README.md:355 omits subscripts (Docs :426; Tests :146-150). (#386) The docs gaps are fixed since; whether the two should agree is open in #386.
 15. **Test-readability nit:** ChangeLogicalConnectorOperatorTests.swift:35-55 pairs `source:` labels with the wrong mutations. It passes only because of how `==` compares (SchemataMutationMapping.swift:248-254). **(#387; the labels are now right, and `==` compares which block holds each mutant.)**
 
 **Shared rules**

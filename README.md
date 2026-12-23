@@ -373,6 +373,9 @@ So far:
 - [SwapTernary](Specs/Features/operators/swap_ternary.feature): how the two branches change places,
   what each link of a chain becomes, when a branch gets parentheses or the condition is negated
   instead, and which ternaries it leaves alone.
+- [ReplaceReturnValue](Specs/Features/operators/replace_return_value.feature): which empty value each
+  written return type gets, what counts as a returned value, and which it leaves alone, as one that
+  is empty already or that a result builder may take.
 
 The other operators, the ways code is left out, and how a run counts its results are to come.
 [Specs/README.md](Specs/README.md) says how to read a feature and run the specs, and
