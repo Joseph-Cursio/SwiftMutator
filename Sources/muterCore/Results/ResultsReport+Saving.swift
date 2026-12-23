@@ -182,7 +182,7 @@ extension ResultsReport {
         }
         for later in saved.indices {
             for earlier in saved.indices
-                where earlier < later && ResultsFile.isSameFile(saved[earlier].path, saved[later].path) {
+                where earlier < later && SavedPlace.isOne(saved[earlier].path, saved[later].path) {
                 let first = saved[earlier].name
                 throw MuterError.literal(
                     reason: first.prefix(1).uppercased() + first.dropFirst()

@@ -107,6 +107,31 @@ final class ReportCommandOtherReportsTests: MuterTestCase {
         )
     }
 
+    // Nor is either written when the summary goes to a new report's file through a symbolic link to its folder.
+    func test_theSummaryOverAnOtherReport_throughASymbolicLink_isRefused_beforeEitherIsThere() async throws {
+        let (folder, link) = try makeDirectoryWithSymbolicLink()
+        let output = "\(folder)/report.md"
+
+        await assertRefused(
+            try report(resultsPath, "--report", "markdown:\(output)", "--summary", "\(link)/report.md"),
+            MuterError.literal(reason: "--report markdown:\(output) and the summary can't both be saved to \(output)")
+        )
+        XCTAssertFalse(FileManager.default.fileExists(atPath: output))
+    }
+
+    // A link at a path is replaced, and the report it led to kept: the two are saved apart.
+    func test_theSummaryAtALinkToAnOtherReport_replacesTheLink() throws {
+        let output = "\(directory)/report.md"
+        let link = "\(directory)/latest.json"
+        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: output)
+
+        try report(resultsPath, "--report", "markdown:\(output)", "--summary", link)
+
+        XCTAssertThrowsError(try FileManager.default.destinationOfSymbolicLink(atPath: link))
+        XCTAssertTrue(try String(contentsOfFile: output, encoding: .utf8).contains("Mutation"))
+        XCTAssertTrue(try String(contentsOfFile: link, encoding: .utf8).contains("formatVersion"))
+    }
+
     // As -o's: the results file still holds everything, so nothing more is said.
     func test_whenAnOtherReportCannotBeSaved_itFails() async throws {
         // A file where its folder would be, which no folder can be made in place of.

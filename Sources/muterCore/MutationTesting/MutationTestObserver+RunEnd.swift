@@ -123,7 +123,7 @@ extension MutationTestObserver {
         var saved = saved
         return outcome.reports.compactMap { request in
             guard let requestedPath = path(request.path) else { return nil }
-            guard !saved.contains(where: { ResultsFile.isSameFile(requestedPath, $0) }) else {
+            guard !saved.contains(where: { SavedPlace.isOne(requestedPath, $0) }) else {
                 return (requestedPath, false)
             }
             let report = request.format.reporter.report(from: outcome)

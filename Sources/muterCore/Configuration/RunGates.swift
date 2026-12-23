@@ -34,7 +34,7 @@ struct RunGates: Equatable, Sendable {
     /// its counts aside: it is the run that makes that file, which may be missing or of another scope until it does.
     func overridden(by flags: Self, in folder: String, writing: String? = nil) throws -> Self {
         let keyFile = baseline.map { Self.resolved($0, in: folder) }
-        let setAside = flags.baseline == nil && Self.samePath(keyFile, writing)
+        let setAside = flags.baseline == nil && Self.isWritten(keyFile, by: writing)
         let keys = setAside ? Self(maxDoubtfulKills: maxDoubtfulKills) : self
         let file = flags.baseline ?? (setAside ? nil : keyFile)
         guard file != nil else {
@@ -63,10 +63,13 @@ struct RunGates: Equatable, Sendable {
         return given.first(where: \.1).map { "\($0.0) only applies with `baseline:` or --baseline." }
     }
 
-    /// Whether `one` and `other` name one file, as `/a/./b.yml` and `/a/b.yml` do; false when either is nil.
-    private static func samePath(_ one: String?, _ other: String?) -> Bool {
-        guard let one, let other else { return false }
-        return one.standardizingPath == other.standardizingPath
+    /// Whether saving a file at `writing` writes the key's, `keyFile`, however the two are spelled; false when either
+    /// is nil. The key's is often not there yet, as the first run to write it is what this is for. It is only read, so
+    /// a link there counts as the file it leads to, too.
+    private static func isWritten(_ keyFile: String?, by writing: String?) -> Bool {
+        guard let keyFile, let writing else { return false }
+        let place = SavedPlace.of(writing.expandingTildeInPath)
+        return place == SavedPlace.of(keyFile) || place == SavedPlace.reached(by: keyFile)
     }
 
     /// `path` resolved against `folder`, as `reports:`' paths are: an absolute one is kept, and a leading `~` is the

@@ -97,17 +97,18 @@ struct ReportRequest: Hashable, Sendable, CustomStringConvertible, Codable {
 
     /// Why two of `outputs` can't both be saved, or nil when none clash: two at one path, or, for a run's `outputs`,
     /// one at the path another's partial report would take when the run stops (`PartialReport.path(besides:)`), which
-    /// `report` never writes. Paths are compared standardized, so `./r.md` is `r.md`; `ResultsFile.isSameFile` judges
-    /// spellings of one file only once it exists.
+    /// `report` never writes. Paths are compared by where a file saved there goes (`SavedPlace.of(_:)`). Two that
+    /// differ only in case are one file on a volume that ignores it, which `SavedPlace.isOne(_:_:)` tells once the
+    /// first is there.
     static func clash(among outputs: [Output], ofARun isARun: Bool) -> String? {
-        let standardized = outputs.map { URL(fileURLWithPath: $0.path).standardized.path }
+        let places = outputs.map { SavedPlace.of($0.path) }
         for later in outputs.indices {
             for earlier in outputs.indices where earlier < later {
-                if standardized[earlier] == standardized[later] {
+                if places[earlier] == places[later] {
                     return "\(outputs[earlier].option) and \(outputs[later].option) would save to the same file"
                 }
                 for (one, other) in [(earlier, later), (later, earlier)]
-                    where isARun && PartialReport.path(besides: standardized[one]) == standardized[other] {
+                    where isARun && PartialReport.path(besides: places[one]) == places[other] {
                     return "\(outputs[other].option) would save where \(outputs[one].option)'s partial report goes "
                         + "when a run stops"
                 }
