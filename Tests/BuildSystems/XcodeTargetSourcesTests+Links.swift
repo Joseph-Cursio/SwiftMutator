@@ -235,6 +235,27 @@ extension XcodeTargetSourcesTests {
         XCTAssertFalse(listing.contains(root + "/Base/Sources/Base/Base.swift"))
     }
 
+    // Xcode opens the packages below a synced folder, at any depth, as it does one a folder reference names, whether a
+    // target owns the folder or not. Not one inside another package.
+    func test_thePackagesBelowASyncedFolder_count() throws {
+        try writePackage("Packages/Core")
+        try writePackage("Packages/More/Deeper/Kit", naming: ["../../../../Base"])
+        try writePackage("Packages/Core/Examples/Demo", naming: ["../../../../Unused"])
+        try writePackage("Base")
+        try writePackage("Unused")
+        try writeProject(objects: [
+            "MAIN": group(children: ["PACKAGES"]),
+            "PACKAGES": ["isa": "PBXFileSystemSynchronizedRootGroup", "path": "Packages", "sourceTree": "<group>"],
+        ])
+
+        let listing = try listing()
+
+        XCTAssertTrue(listing.contains(root + "/Packages/Core/Sources/Core/Core.swift"))
+        XCTAssertTrue(listing.contains(root + "/Packages/More/Deeper/Kit/Sources/Kit/Kit.swift"))
+        XCTAssertTrue(listing.contains(root + "/Base/Sources/Base/Base.swift"))
+        XCTAssertFalse(listing.contains(root + "/Unused/Sources/Unused/Unused.swift"))
+    }
+
     // Through a link back to a folder above, each time round a circle is a new path, so the search stops at a package
     // it has already come through. xcodebuild refuses such a circle unless it is in a branch that isn't taken.
     func test_aCircleThroughALink_ends() throws {

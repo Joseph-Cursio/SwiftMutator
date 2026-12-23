@@ -162,8 +162,7 @@ enum XcodeTargetSources {
     /// Adds what the target or synced folder `id` of `file`, the project file of the project at `project`, gives
     /// `read`: a target's own files (`add(target:of:named:to:)`), or a test target's Sources phases' files, which
     /// SwiftMutator needn't place, and the files a folder's exceptions add to targets that don't own it, with those
-    /// targets
-    /// (`exceptionsAdding(from:of:named:)`).
+    /// targets (`exceptionsAdding(from:of:named:)`), and the packages below the folder, which it opens.
     private static func add(
         _ id: String,
         of file: ProjectFile,
@@ -173,6 +172,9 @@ enum XcodeTargetSources {
     ) -> Failure? {
         let object = file.objects[id] ?? [:]
         guard object["isa"] as? String == "PBXNativeTarget" else {
+            for package in file.location(of: id).map(packages(below:)) ?? [] {
+                read.packages.addPackage(at: package)
+            }
             switch exceptionsAdding(from: id, of: file, named: named) {
             case let .success(added):
                 for (target, listing) in added {
