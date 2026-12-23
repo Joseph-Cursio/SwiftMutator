@@ -363,6 +363,8 @@ So far:
 - [ChangeArithmeticOperator](Specs/Features/operators/change_arithmetic_operator.feature): what each
   operator becomes, how it tells without types that a `+` adds numbers, and which changes it doesn't
   make because they would give the same value or not compile.
+- [ChangeLogicalConnector](Specs/Features/operators/change_logical_connector.feature): where it swaps
+  `&&` and `||`, how a swap can change which operands go together, and where a report places it.
 
 The other operators, the ways code is left out, and how a run counts its results are to come.
 [Specs/README.md](Specs/README.md) says how to read a feature and run the specs, and

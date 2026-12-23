@@ -136,7 +136,13 @@ Original Operator | Changed Operator
 `&&`|`\|\|`
 `\|\|`|`&&`
 
-The purpose of this operator is to highlight how your tests respond to changes in logic. A well-engineered test suite will be able to fail clearly in response to different logical constraints.
+The purpose of this operator is to highlight how your tests respond to changes in logic. A well-engineered test suite will be able to fail clearly in response to different logical constraints. The two give different values only where one side is true and the other false, so tests that only ever see both true, or both false, can't tell them apart, unless running the right side where the original skips it does something they notice, as in `index < items.count && items[index] > 0`.
+
+Each connector of a chain gets a mutant of its own. No parentheses are added, and `&&` binds tighter than `||`, so the changed connector can take other operands: the second mutant of `a || b || c` is `a || b && c`, which means `a || (b && c)`.
+
+Swapping the `&&` of a loop's condition can make the loop endless: `while isRunning && index < count` becomes `while isRunning || index < count`, which goes on for as long as `isRunning` is true. The mutant is then stopped at its time limit and ends as a timeout, which the score counts as a survivor, whatever the tests check after the loop.
+
+Only `&&` and `||` between two operands are changed. The commas of a condition list, as in `if a, b`, the bitwise `&`, `|` and `^`, a `!`, and `&&` or `||` passed as a function are left alone.
 
 A report places the mutant at the operator, or at the end of the line above for one that starts a line: see [where a changed operator is placed](#where-a-changed-operator-is-placed).
 
@@ -543,6 +549,8 @@ let either = isOpen || /* or */ isReady
 `ChangeLogicalConnector` places the first mutant on line 1, after the comment, as `changed && to ||`, and names the second `changed || /* or */ to &&`. With `-` in their place, `ChangeArithmeticOperator` would place the first on line 2, at the `-`, and name both `changed - to +`.
 
 The comment itself stays in the mutated code either way. The three are older than `ChangeArithmeticOperator`, and keep their places and text so that the results files, baselines and triage entries that name them still match. The [Stryker and SARIF reports](reports.md#the-stryker-and-sarif-reports) give the operator's own place, without the comment, for all four.
+
+The place also decides what a [`muter:disable-next-line`](what-gets-mutated.md#leaving-code-out) leaves out. For `ChangeArithmeticOperator`, that is the operators on the next line. For the other three, an operator that starts the line after that is left out too, as it is reported on the line the comment leaves out.
 
 ## What each operator catches and costs
 
