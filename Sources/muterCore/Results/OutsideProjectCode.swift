@@ -113,21 +113,15 @@ enum OutsideProjectCode {
     }
 
     /// The Xcode projects and package folders inside `projectRoot` that the workspaces and manifests among `paths`,
-    /// relative to it, name by an absolute path, by their paths relative to it, without duplicates and sorted.
+    /// relative to it, name by an absolute path, through a link outside it too, by their paths relative to it, without
+    /// duplicates and sorted.
     static func namedByAbsolutePath(in projectRoot: URL, listed paths: some Sequence<String>) -> [String] {
         let pathList = Array(paths)
-        let root = projectRoot.standardizedFileURL.pathComponents
         let packages = LocalPackageDependencies.namedByAbsolutePath(inside: projectRoot, manifests: pathList)
-        let references = builtReferences(in: projectRoot, workspaces: pathList).compactMap { reference in
-            let components = reference.url.pathComponents
-            return reference.isAbsolute && components.count > root.count && components.starts(with: root)
-                ? reference.url
-                : nil
-        }
-        return Set((packages + references).map {
-            LocalPackageDependencies.relativePath(of: $0.pathComponents, from: root)
-        })
-        .sorted()
+        let references = builtReferences(in: projectRoot, workspaces: pathList)
+            .filter(\.isAbsolute)
+            .compactMap { LocalPackageDependencies.pathInProject(of: $0.url, at: projectRoot) }
+        return Set(packages + references).sorted()
     }
 
     /// The Xcode projects and package folders outside `projectRoot` that the workspaces among `paths`, relative to it,

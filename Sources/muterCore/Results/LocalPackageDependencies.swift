@@ -217,20 +217,28 @@ enum LocalPackageDependencies {
     }
 
     /// The folders inside `projectRoot` that the manifests among `paths`, relative to it, name by an absolute path,
-    /// sorted by path. The copy's manifests name the same folders, in the project, so the copy builds them from there,
-    /// unmutated, and its mutants in them are never built. Only the project's own manifests are read.
-    static func namedByAbsolutePath(inside projectRoot: URL, manifests paths: some Sequence<String>) -> [URL] {
-        let root = projectRoot.standardizedFileURL.pathComponents
-        var found: [String: URL] = [:]
-        for manifest in paths.filter(isManifest).map({ projectRoot.appendingPathComponent($0) }) {
-            for (folder, isAbsolute) in packageFolders(namedIn: manifest) where isAbsolute {
-                let components = folder.pathComponents
-                if components.count > root.count, components.starts(with: root) {
-                    found[folder.path] = folder
-                }
-            }
+    /// through a link outside it too, by their paths relative to it, sorted. The copy's manifests name the same
+    /// folders, in the project, so the copy builds them from there, unmutated, and its mutants in them are never built.
+    /// Only the project's own manifests are read.
+    static func namedByAbsolutePath(inside projectRoot: URL, manifests paths: some Sequence<String>) -> [String] {
+        let folders = paths.filter(isManifest).flatMap { path in
+            packageFolders(namedIn: projectRoot.appendingPathComponent(path)).filter(\.isAbsolute).map(\.url)
         }
-        return found.values.sorted { $0.path < $1.path }
+        return Set(folders.compactMap { pathInProject(of: $0, at: projectRoot) }).sorted()
+    }
+
+    /// The path of `folder` relative to the project at `projectRoot`: as it is named, or, when a link outside the
+    /// project leads into it, where it leads. Nil for one outside the project, and for the project itself.
+    static func pathInProject(of folder: URL, at projectRoot: URL) -> String? {
+        let named = (folder.path.inTheCaseOnDisk, projectRoot.standardizedFileURL.path.inTheCaseOnDisk)
+        let resolved = (folder.path.canonicalPath, projectRoot.path.canonicalPath)
+        return [named, resolved].lazy.compactMap { path, root in
+            let (components, rootComponents) = (path.pathComponents, root.pathComponents)
+            return components.count > rootComponents.count && components.starts(with: rootComponents)
+                ? relativePath(of: components, from: rootComponents)
+                : nil
+        }
+        .first
     }
 
     /// `Package.swift`, `Package@swift-*.swift`, or an Xcode project's `project.pbxproj`.
@@ -277,12 +285,14 @@ enum LocalPackageDependencies {
         return paths.map { path in
             let expanded = path.expandingTildeInPath
             let isAbsolute = expanded.hasPrefix("/")
-            let folder = isAbsolute ? URL(fileURLWithPath: expanded) : base.appendingPathComponent(expanded)
-            // `..` is taken off the text first, as SwiftPM and Xcode do: standardizedFileURL resolves every link in a
-            // path that holds a `..`.
-            let lexical = XcodeBuildConditions.lexicallyNormalized(folder.path)
-            return (URL(fileURLWithPath: lexical).standardizedFileURL, isAbsolute)
+            return (folder(at: isAbsolute ? expanded : base.path + "/" + expanded), isAbsolute)
         }
+    }
+
+    /// The folder at `path`, standardized. Its `..` is taken off by name first, as SwiftPM and Xcode do:
+    /// `standardizedFileURL` resolves every link in a path that holds a `..`.
+    static func folder(at path: FilePath) -> URL {
+        URL(fileURLWithPath: XcodeBuildConditions.lexicallyNormalized(path)).standardizedFileURL
     }
 
     /// The local packages' folders the package manifests at the top of `folder` name with `.package(path:)`,

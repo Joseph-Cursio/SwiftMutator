@@ -168,6 +168,34 @@ final class OutsideProjectCodeTests: XCTestCase {
         XCTAssertEqual(paths, ["App.xcodeproj", "Packages/Core", "Packages/Util"])
     }
 
+    // A link outside the project can lead into it, and `..` is taken off a path by name, as Xcode and SwiftPM do, not
+    // from where the link before it leads.
+    func test_namedByAbsolutePath_followsALinkOutsideTheProject() throws {
+        try write([
+            "App.xcworkspace/contents.xcworkspacedata":
+                #"<Workspace version = "1.0"><FileRef location = "absolute:\#(root)/Link/App.xcodeproj"/></Workspace>"#,
+            "Package.swift": """
+            let package = Package(dependencies: [
+                .package(path: "\(root)/Around/../Link/Packages/Core"),
+                .package(path: "\(root)/Link/../Shared"),
+                .package(path: "\(root)/Link"),
+            ])
+            """,
+            "App.xcodeproj/project.pbxproj": "",
+            "Packages/Core/Package.swift": "",
+        ], in: project)
+        try write(["Shared/Package.swift": "", "far/away/Notes.md": ""], in: root)
+        try link("Link", to: "App")
+        try link("Around", to: "far/away")
+
+        let paths = OutsideProjectCode.namedByAbsolutePath(
+            in: URL(fileURLWithPath: project),
+            listed: ["App.xcworkspace/contents.xcworkspacedata", "Package.swift"]
+        )
+
+        XCTAssertEqual(paths, ["App.xcodeproj", "Packages/Core"])
+    }
+
     func test_isWorkspace() {
         XCTAssertTrue(OutsideProjectCode.isWorkspace("App.xcworkspace/contents.xcworkspacedata"))
         XCTAssertTrue(OutsideProjectCode.isWorkspace("Example/Example.xcworkspace/contents.xcworkspacedata"))
@@ -211,6 +239,11 @@ final class OutsideProjectCodeTests: XCTestCase {
            </Group>
         </Workspace>
         """
+    }
+
+    /// Makes a symbolic link at `path`, relative to the folder that holds the project.
+    private func link(_ path: String, to destination: String) throws {
+        try FileManager.default.createSymbolicLink(atPath: "\(root)/\(path)", withDestinationPath: destination)
     }
 
     /// Writes each file, relative to `folder`, making its folders.
