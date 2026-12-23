@@ -69,7 +69,7 @@ extension XcodeTargetSources.Read {
         for path in toAdd {
             listing.addPackage(at: path)
         }
-        return !toAdd.isEmpty
+        return listing.packagePaths != listed
     }
 
     /// Every package opened, or referenced by a project, by its path.

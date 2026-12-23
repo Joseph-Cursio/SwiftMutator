@@ -36,8 +36,11 @@ extension XcodeTargetSources {
             return .success(Opened(container: (false, parent), projects: [parent]))
         }
         if container.path.hasSuffix("/.swiftpm/xcode/package.xcworkspace") {
+            // Without the `.` of `./.swiftpm`, as every other package's path is.
             let package = parent.deletingLastPathComponent.deletingLastPathComponent
-            return .success(Opened(container: container, packages: [package]))
+            return .success(
+                Opened(container: container, packages: [XcodeBuildConditions.lexicallyNormalized(package)])
+            )
         }
 
         // xcodebuild resolves the links in the workspace's own path first, so a location's `..` goes from there.

@@ -50,6 +50,25 @@ extension XcodeTargetSourcesTests {
         XCTAssertEqual(try packagesListed(), ["Core"])
     }
 
+    // A package's own workspace opens it, however the command spells the path. One spelled with a `.` was once looked
+    // for without end.
+    func test_aPackagesOwnWorkspace_namedByAPathWithDots_opensThePackage() throws {
+        try writePackages("")
+        try write(
+            """
+            <Scheme><TestAction><Testables><TestableReference><BuildableReference BlueprintIdentifier = "CoreTests" \
+            ReferencedContainer = "container:"/></TestableReference></Testables></TestAction></Scheme>
+            """,
+            to: ".swiftpm/xcode/xcshareddata/xcschemes/App.xcscheme"
+        )
+        let workspace = ".swiftpm/xcode/package.xcworkspace"
+        for path in [workspace, "./" + workspace, ".//" + workspace, "../\(root.lastPathComponent)/" + workspace] {
+            let listing = try listing(arguments: ["-workspace", path, "-scheme", "App", "test"])
+
+            XCTAssertEqual(listing.packagePaths, [root], path)
+        }
+    }
+
     // Xcode writes no package beside a product of one that a workspace or folder opens, and looks for it by its name.
     func test_onlyThePackageWithTheProductATargetUses_counts() throws {
         for (product, packages) in [
