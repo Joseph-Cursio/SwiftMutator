@@ -192,7 +192,8 @@ a branch of this repository before merging, as for a change to the dependencies 
 `make regression-test` on `main` once a day and by hand, on `xcode-27`, in about 15 minutes.
 [.github/workflows/acceptance-tests.yml](.github/workflows/acceptance-tests.yml) runs
 `make acceptance-test` the same way, on `macos-26` with Xcode 26.6, in about 30 minutes; on
-`xcode-27` it took twice as long. Neither runs on a pull request, so neither blocks anything. If one
+`xcode-27` it took twice as long. Neither runs on a pull request, so neither blocks anything. A daily
+acceptance run that fails or is cancelled, as when no macOS runner takes it, opens an issue. If one
 fails, the run's summary lists the failed tests, or the run of SwiftMutator that exited with the
 wrong status, and the reports or samples, mismatched snapshots and logs are attached to the run. A
 failed regression run means the reports on `main` no longer match the snapshots.
