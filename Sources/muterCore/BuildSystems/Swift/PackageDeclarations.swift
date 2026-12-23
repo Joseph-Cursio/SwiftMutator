@@ -1,0 +1,55 @@
+import Foundation
+import SwiftParser
+
+/// What the manifests of the package in a folder declare, from their text: by whichever manifest, and in whichever
+/// branch. For a package that `swift package describe` isn't asked about, as one xcodebuild builds.
+struct PackageDeclarations {
+    /// The folders at the top of a package that SwiftPM looks in for a target's own, without a `path:`: the first that
+    /// is there, even when that one doesn't hold the target's.
+    private static let searched = ["Sources", "Source", "src", "srcs"]
+
+    private let folder: FilePath
+    private let manifests: [ManifestVisitor]
+
+    /// What the package in `folder` declares, or nil when it has no manifest, or one that can't be read.
+    init?(ofPackageIn folder: FilePath) {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
+        let paths = names.filter { $0.hasSuffix(".swift") && LocalPackageDependencies.isManifest($0) }
+        let texts = paths.compactMap { try? String(contentsOfFile: folder + "/" + $0, encoding: .utf8) }
+        guard !paths.isEmpty, texts.count == paths.count else { return nil }
+        self.folder = folder
+        manifests = texts.map { text in
+            let visitor = ManifestVisitor(viewMode: .sourceAccurate)
+            visitor.walk(Parser.parse(source: text))
+            return visitor
+        }
+    }
+
+    /// The folders of its targets, which SwiftPM compiles each from alone. Nil when a manifest's text doesn't say: it
+    /// declares no target, or computes one's name or path.
+    var targetFolders: Set<FilePath>? {
+        guard manifests.allSatisfy({ !$0.computesATarget && !$0.targets.isEmpty }) else { return nil }
+        return Set(manifests.flatMap(\.targets).compactMap(targetFolder))
+    }
+
+    /// Where the files of `target` are. One without a folder of its own in the folder SwiftPM looks in is taken to
+    /// have that whole folder, as the only target of its kind has.
+    private func targetFolder(of target: ManifestVisitor.Target) -> FilePath? {
+        if let path = target.path {
+            return XcodeBuildConditions.lexicallyNormalized(folder + "/" + path)
+        }
+        let tops = switch target.kind {
+        case .test: ["Tests"] + Self.searched
+        case .plugin: ["Plugins"]
+        case .other: Self.searched
+        }
+        guard let top = tops.map({ folder + "/" + $0 }).first(where: Self.isAFolder) else { return nil }
+        let own = top + "/" + target.name
+        return Self.isAFolder(own) ? own : top
+    }
+
+    private static func isAFolder(_ path: FilePath) -> Bool {
+        var isFolder: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && isFolder.boolValue
+    }
+}

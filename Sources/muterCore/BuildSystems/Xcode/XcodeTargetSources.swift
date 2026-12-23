@@ -121,24 +121,6 @@ enum XcodeTargetSources {
         return .success(listing)
     }
 
-    /// Adds to `listing` what the links in its folders lead to outside them: SwiftPM compiles the file a link in a
-    /// target's folder leads to, and every file in a folder it leads to, wherever they are, and the walk of the
-    /// project lists them by their own paths too.
-    private static func addWhatLinksInTheFoldersLeadTo(to listing: inout Listing, fileManager: FileSystemManager) {
-        for (folder, excluded) in listing.folders {
-            for path in fileManager.subpaths(atPath: folder) ?? [] where !excluded.contains(path) {
-                let link = folder + "/" + path
-                guard (try? FileManager.default.destinationOfSymbolicLink(atPath: link)) != nil else { continue }
-                let target = link.canonicalPath
-                if fileManager.isDirectory(atPath: target) {
-                    listing.folders[target] = listing.folders[target] ?? []
-                } else {
-                    listing.files.insert(target)
-                }
-            }
-        }
-    }
-
     /// Adds what `file`'s targets compile, the project file of the project at `project`, to `read`, and gives the
     /// projects it references, whose targets it can build too.
     private static func add(
