@@ -192,7 +192,7 @@ private extension KillingTestSummary {
     }
 
     /// The mutation score of `mutations` with those `leftOut` marks counted as survivors, the headline's way.
-    static func score(of mutations: [MutationTestOutcome.Mutation], without leftOut: [Bool]) -> Int {
+    static func score(of mutations: [MutationTestOutcome.Mutation], without leftOut: [Bool]) -> Int? {
         mutationScore(
             from: zip(mutations, leftOut).map { mutation, isLeftOut in
                 isLeftOut ? .passed : mutation.testSuiteOutcome

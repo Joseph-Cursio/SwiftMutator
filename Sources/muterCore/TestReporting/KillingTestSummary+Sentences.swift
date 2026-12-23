@@ -131,7 +131,7 @@ extension KillingTestSummary {
 
     /// What the section says of its suspect tests, given the headline `mutationScore`: why they are suspect, what
     /// the score would be without them, and how to leave one out. None when there are none.
-    func suspectSentences(mutationScore: Int) -> [String] {
+    func suspectSentences(mutationScore: Int?) -> [String] {
         guard !suspects.isEmpty else { return [] }
         let these = suspects.count == 1 ? "1 suspect test" : "\(suspects.count) suspect tests"
         let theirKills = switch suspectOnlyKills {

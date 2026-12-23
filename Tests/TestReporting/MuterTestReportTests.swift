@@ -71,7 +71,7 @@ final class MuterTestReportTests: MuterTestCase {
     func test_calculatingEmptyTestOutcomes() {
         let report = MuterTestReport(from: .make())
 
-        XCTAssertEqual(report.globalMutationScore, -1)
+        XCTAssertNil(report.globalMutationScore)
         XCTAssertEqual(report.totalAppliedMutationOperators, 0)
         XCTAssertTrue(report.fileReports.isEmpty)
     }
@@ -116,8 +116,8 @@ final class MuterTestReportTests: MuterTestCase {
         XCTAssertEqual(exactMutationScore(from: [.failed, .runtimeError, .passed, .timeout, .buildError]), 50)
         XCTAssertNil(exactMutationScore(from: []))
         XCTAssertNil(exactMutationScore(from: [.buildError, .buildError]))
-        XCTAssertEqual(mutationScore(from: [.buildError, .buildError]), 0)
-        XCTAssertEqual(mutationScore(from: []), -1)
+        XCTAssertNil(mutationScore(from: [.buildError, .buildError]))
+        XCTAssertNil(mutationScore(from: []))
     }
 
     // It multiplies before it divides, so a whole percent isn't shown one lower: 29 / 50 * 100 is 57.99999999999999.

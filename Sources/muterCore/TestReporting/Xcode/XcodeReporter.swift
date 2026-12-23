@@ -16,8 +16,10 @@ struct XcodeReporter: Reporter {
 
     func report(from outcome: MutationTestOutcome) -> String {
         let report = MuterTestReport(from: outcome)
+        // The scores are bare numbers in this format.
+        let score = report.globalMutationScore.map(String.init) ?? "none"
         let summary = """
-        Mutation score: \(report.globalMutationScore)
+        Mutation score: \(score)
         Mutants introduced into your code: \(report.totalAppliedMutationOperators)
         Number of killed mutants: \(report.numberOfKilledMutants)
         Mutants by outcome: \(OutcomeCounts(outcome.mutations.map(\.testSuiteOutcome)).tally)
@@ -32,6 +34,7 @@ struct XcodeReporter: Reporter {
             return summary + buildErrors
         }
         let scoreWithoutSuspects = suspects.scoreWithoutSuspects(mutationScore: report.globalMutationScore)
+            .map(String.init) ?? "none"
         // "at least" when it is a lower bound, as the other formats say; the score stays a bare number, as above.
         let atLeast = suspects.scoreWithoutSuspectsIsALowerBound ? "at least " : ""
         // A warning without a file and line, which Xcode lists without a location.

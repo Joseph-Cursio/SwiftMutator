@@ -45,9 +45,11 @@ struct HTMLReporter: Reporter {
         ).render()
     }
 
-    /// A mutation score's color in the report: red up to 25, amber up to 50, light green up to 75, then green.
-    static func scoreColor(for score: Int) -> String {
-        switch score {
+    /// A mutation score's color in the report: red up to 25, amber up to 50, light green up to 75, then green;
+    /// grey when there is no score.
+    static func scoreColor(for score: Int?) -> String {
+        guard let score else { return "#7f8c8d" }
+        return switch score {
         case 0 ... 25: "#f70000"
         case 26 ... 50: "#ce9400"
         case 51 ... 75: "#92b300"
@@ -112,10 +114,10 @@ extension TestSuiteOutcome {
 
 extension FileReport {
     /// Its score's color in the HTML report; grey when it has none.
-    var scoreColor: String { mutationScore.map(HTMLReporter.scoreColor) ?? "#7f8c8d" }
+    var scoreColor: String { HTMLReporter.scoreColor(for: mutationScore) }
 }
 
 extension MuterTestReport {
-    /// Its score's color in the HTML report.
+    /// Its score's color in the HTML report; grey when it has none.
     var scoreColor: String { HTMLReporter.scoreColor(for: globalMutationScore) }
 }

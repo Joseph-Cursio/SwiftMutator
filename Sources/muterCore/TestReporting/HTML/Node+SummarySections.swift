@@ -47,7 +47,7 @@ extension Node where Context: HTML.BodyContext {
     /// The Killing Tests section: what it counts, then the tests, with every name whole, then what it says of suspect
     /// tests against the headline `mutationScore`. Text nodes only, as in the Killed By column; not collapsible, so
     /// no script.
-    static func killingTestsTable(_ summary: KillingTestSummary, mutationScore: Int) -> Self {
+    static func killingTestsTable(_ summary: KillingTestSummary, mutationScore: Int?) -> Self {
         .div(
             .class("killing-tests"),
             .p(.text(KillingTestSummary.introduction)),

@@ -21,11 +21,14 @@ func exactMutationScore(killed: Int, of scored: Int) -> Double? {
     scored > 0 ? Double(killed * 100) / Double(scored) : nil
 }
 
-/// The headline score as every report gives it: `exactMutationScore(from:)` truncated to a whole percent. 0 when every
-/// result is a build error, and -1 when there is none.
-func mutationScore(from testResults: [TestSuiteOutcome]) -> Int {
-    guard !testResults.isEmpty else {
-        return -1
-    }
-    return exactMutationScore(from: testResults).map { Int($0) } ?? 0
+/// The headline score as every report gives it: `exactMutationScore(from:)` truncated to a whole percent. nil when no
+/// mutant was scored, as every result is a build error or there is none: nothing was measured, which a score of 0, of
+/// tests that killed nothing, would hide.
+func mutationScore(from testResults: [TestSuiteOutcome]) -> Int? {
+    exactMutationScore(from: testResults).map { Int($0) }
+}
+
+/// `score`, a whole percent, as the reports show it: "83%", or "none" when no mutant was scored.
+func shownMutationScore(_ score: Int?) -> String {
+    score.map { "\($0)%" } ?? "none"
 }

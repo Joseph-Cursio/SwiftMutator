@@ -40,10 +40,9 @@ struct PlainTextReporter: Reporter {
 
     /// The Mutation Test Scores section: the score, its counts and what it covers, and each file's score.
     private func mutationScoresMessage(from report: MuterTestReport) -> String {
-        let coloredGlobalScore = CLITable.coloredMutationScore(
-            for: report.globalMutationScore,
-            appliedTo: "\(report.globalMutationScore)%"
-        )
+        let shownScore = shownMutationScore(report.globalMutationScore)
+        let coloredGlobalScore = report.globalMutationScore
+            .map { CLITable.coloredMutationScore(for: $0, appliedTo: shownScore) } ?? shownScore
         let projectCoverageMessage = Self.coverageMessage(from: report)
         let mutationScoreMessage = "Mutation Score of Test Suite: ".bold + "\(coloredGlobalScore)"
         return """
