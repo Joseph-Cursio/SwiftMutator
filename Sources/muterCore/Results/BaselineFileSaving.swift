@@ -1,3 +1,4 @@
+import Foundation
 import Rainbow
 
 /// What became of the baseline file `--write-baseline` asked for, as the run's end, or `report`, says it.
@@ -12,12 +13,15 @@ enum BaselineFileSaving: Equatable {
     /// Saves the baseline file of `outcome`, tested by SwiftMutator `version`, at `path`, unless these results leave
     /// some mutants out, by `outcome.whyNoBaselineFile` or `stopped`, a clause that says why they stop short, or
     /// tested none, as every mutant was a build error: its survivors would be none, and every survivor of a later run
-    /// new.
+    /// new. Nor is it saved over one of `reports`, those saved before it: the checks before the run compare paths, and
+    /// two that differ only in case are one file on a volume that ignores it, which is known only once the report is
+    /// there.
     static func save(
         _ outcome: MutationTestOutcome,
         to path: String,
         version: String,
         using fileManager: FileSystemManager,
+        after reports: [String] = [],
         unless stopped: String? = nil
     ) -> Self {
         if let reason = stopped ?? outcome.whyNoBaselineFile {
@@ -29,6 +33,9 @@ enum BaselineFileSaving: Equatable {
         }
         guard let scope = outcome.baselineScope else {
             return .leftOut(path: path, because: "the results don't record their scope")
+        }
+        guard !reports.contains(where: { SavedPlace.isOne(URL.expandingTilde(path), $0) }) else {
+            return .notSaved(path: path)
         }
         let file = BaselineFile(of: outcome, scope: scope, version: version, path: path)
         return file.save(using: fileManager) ? .saved(path: path) : .notSaved(path: path)

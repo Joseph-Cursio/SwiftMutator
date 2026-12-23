@@ -110,6 +110,36 @@ final class MutationTestObserverOtherReportsTests: MuterTestCase {
         XCTAssertEqual(summary.reports, ["/out/report.json"])
     }
 
+    // Nor is the baseline file saved over a report, `-o`'s or another: each would be lost without a word. A link at its
+    // own path is replaced, and the report it led to kept, so there it is saved.
+    func test_aBaselineFileThatIsAReportSavedBeforeIt_isntSaved() throws {
+        let (folder, link) = try makeDirectoryWithSymbolicLink()
+        // As the reports are once saved; the saves here are pretend.
+        for name in ["o.md", "other.md"] {
+            XCTAssertTrue(FileManager.default.createFile(atPath: "\(folder)/\(name)", contents: Data()))
+        }
+        try FileManager.default.createSymbolicLink(
+            atPath: "\(folder)/latest.yml", withDestinationPath: "\(folder)/o.md"
+        )
+        for (name, isAReport) in [("o.md", true), ("other.md", true), ("latest.yml", false)] {
+            let baseline = "\(link)/\(name)"
+            options = .make(reportURL: URL(fileURLWithPath: "\(folder)/o.md"), writeBaseline: baseline)
+            sut = MutationTestObserver(runOptions: options)
+            try sut.start()
+
+            var finished = outcome(reports: [ReportRequest(format: .markdown, path: "\(folder)/other.md")])
+            finished.baselineScope = BaselineScope(operators: [], skipCoverage: false, configuration: .init())
+            runEvents.send(.mutationTestingFinished(finished))
+
+            XCTAssertEqual(fileManager.createdFiles[baseline] == nil, isAReport, name)
+            XCTAssertEqual(
+                printer.linesPassed.contains("⚠️ Could not save the baseline file to \(baseline)"),
+                isAReport,
+                "\(printer.linesPassed)"
+            )
+        }
+    }
+
     // A run of one mutant says where each went after its block, -o's first.
     func test_aRunOfOneMutant_saysWhereEachReportWent() throws {
         options = .make(reportURL: URL(fileURLWithPath: "/out/report.txt"))
