@@ -379,8 +379,12 @@ So far:
 - [RemoveSideEffects](Specs/Features/operators/remove_side_effects.feature): which lines it removes, in
   which bodies, the calls it never removes, and the lines it keeps because the code needs them.
 
-That is every operator. The rules between them, the ways code is left out, and how a run counts its
-results are to come.
+That is every operator. Of the ways code is left out:
+
+- [`muter:` comments](Specs/Features/exclusions/muter_directives.feature): which comments count, and
+  the code each leaves out or brings back.
+
+The other ways, the rules between operators, and how a run counts its results are to come.
 [Specs/README.md](Specs/README.md) says how to read a feature and run the specs, and
 [Specs/STEPS.md](Specs/STEPS.md) what each step means.
 
