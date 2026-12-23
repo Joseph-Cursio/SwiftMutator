@@ -75,9 +75,11 @@ enum SwapTernaryOperator {
                 return nil
             }
 
-            // `c ? x : x` is the same code swapped, so no test could tell the mutant apart. Compared by token, as the
-            // spacing of the two branches is no difference.
-            guard codeTokens(of: [ternary.thenExpression]) != codeTokens(of: elseTerms) else {
+            // `c ? x : x` is the same code swapped, so no test could tell the mutant apart. The spacing of the two
+            // branches is no difference.
+            let thenTerms = ternary.thenExpression.as(SequenceExprSyntax.self).map { Array($0.elements) }
+                ?? [ternary.thenExpression]
+            guard !isTheSameCode(thenTerms, elseTerms) else {
                 return nil
             }
 
@@ -114,9 +116,26 @@ enum SwapTernaryOperator {
             return children
         }
 
-        /// By their bytes, as to `String`'s `==` the two spellings of `é` are one, and to the compiler they aren't.
-        private func codeTokens(of expressions: [ExprSyntax]) -> [[UInt8]] {
-            expressions.flatMap { $0.tokens(viewMode: .sourceAccurate).map { Array($0.text.utf8) } }
+        /// Whether two branches, each as its terms, hold the same tokens in the same tree. The tokens alone can match
+        /// where the code doesn't: a line break before the `-` of `{ a - b }` makes it two statements, `a` and `-b`.
+        private func isTheSameCode(_ first: [ExprSyntax], _ second: [ExprSyntax]) -> Bool {
+            guard first.count == second.count else { return false }
+            // Not recursive, as a deep expression could run out of a discovery thread's stack.
+            var pairs = zip(first, second).map { (Syntax($0), Syntax($1)) }
+            while let (one, other) = pairs.popLast() {
+                guard one.kind == other.kind else { return false }
+                if let token = one.as(TokenSyntax.self), let otherToken = other.as(TokenSyntax.self) {
+                    // By their bytes, as to `String`'s `==` the two spellings of `é` are one, and to the compiler
+                    // they aren't.
+                    guard token.text.utf8.elementsEqual(otherToken.text.utf8) else { return false }
+                    continue
+                }
+                let children = Array(one.children(viewMode: .sourceAccurate))
+                let otherChildren = Array(other.children(viewMode: .sourceAccurate))
+                guard children.count == otherChildren.count else { return false }
+                pairs += zip(children, otherChildren)
+            }
+            return true
         }
 
         /// On one line, without the comments above the terms, which aren't code the swap changes. One beside or among
