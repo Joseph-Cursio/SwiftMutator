@@ -89,8 +89,9 @@ enum ReplaceBooleanValueOperator {
             return !places.contains { isLeftOutByADirective($0, in: value.root) }
         }
 
-        /// The Bool literal that is the fallback of the whole `??` term `value` is, when ReplaceNilCoalescing mutates
-        /// it, so its mutant is the one with that literal. Not when a directive leaves that mutant out.
+        /// The Bool literal that is the fallback of the whole `??` term `value` is, inside any parentheses, `try` and
+        /// `unsafe`, when ReplaceNilCoalescing mutates it, so its mutant is the one with that literal. Not when a
+        /// directive leaves that mutant out.
         private func literalLeftToReplaceNilCoalescing(_ value: ExprSyntax) -> Keyword? {
             guard leavesCoalescingsAlone, let coalescing = NilCoalescing(wholeOf: value) else { return nil }
             if !hasLookedForACoalescingOperator {
@@ -98,13 +99,9 @@ enum ReplaceBooleanValueOperator {
                 hasLookedForACoalescingOperator = true
             }
             guard !declaresACoalescingOperator else { return nil }
-            var fallback = coalescing.fallback
-            while let tuple = fallback.as(TupleExprSyntax.self), tuple.elements.count == 1,
-                  let only = tuple.elements.first, only.label == nil {
-                fallback = only.expression
-            }
+            let fallback = coalescing.fallback.withoutParenthesesOrMarkers
             guard let literal = fallback.as(BooleanLiteralExprSyntax.self)?.literal.tokenKind,
-                  !isLeftOutByADirective(startLocation(for: coalescing.first, afterLeadingTrivia: true), in: value.root)
+                  !isLeftOutByADirective(coalescing, in: value.root)
             else { return nil }
             return literal == .keyword(.true) ? .true : .false
         }

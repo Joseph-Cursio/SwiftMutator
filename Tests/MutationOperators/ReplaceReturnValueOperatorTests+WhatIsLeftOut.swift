@@ -67,6 +67,7 @@ extension ReplaceReturnValueOperatorTests {
             "func f() -> Int? { return (.none) }",
             "func f() -> Int? { return unsafe nil }",
             "func f() -> Int { return try 0 }",
+            "func f() -> Int { return -(unsafe 0) }",
             "func f() async -> Int { return await (0) }",
             "func f() -> [Int] { unsafe [] }",
             "func f() -> Int? { return Optional.none }",

@@ -49,25 +49,36 @@ extension ExprSyntax {
     /// so that the last thing it works out is on top. `try?` makes an optional, and is kept. A sequence whose operators
     /// the standard table doesn't hold is left as it is, as their precedence isn't known.
     var withoutValueWrapping: ExprSyntax {
+        var expression = withoutParenthesesOrMarkers
+        while let sequence = expression.as(SequenceExprSyntax.self),
+              let folded = try? OperatorTable.standardOperators.foldSingle(sequence),
+              !folded.is(SequenceExprSyntax.self) {
+            expression = folded.withoutParenthesesOrMarkers
+        }
+        return expression
+    }
+
+    /// The expression inside any parentheses, `try`, `try!`, `await` and `unsafe` around it, as `withoutValueWrapping`,
+    /// but with its operators left as they are. Enough to tell whether it is a literal or a name, and safe for a chain
+    /// of thousands of operators: folded, it is a tree so deep that freeing it can overflow a thread's stack.
+    var withoutParenthesesOrMarkers: ExprSyntax {
         var expression = self
         while true {
-            if let sequence = expression.as(SequenceExprSyntax.self),
-               let folded = try? OperatorTable.standardOperators.foldSingle(sequence),
-               !folded.is(SequenceExprSyntax.self) {
-                expression = folded
-            } else if let tuple = expression.as(TupleExprSyntax.self), tuple.elements.count == 1,
-                      let only = tuple.elements.first, only.label == nil {
+            if let tuple = expression.as(TupleExprSyntax.self), tuple.elements.count == 1,
+               let only = tuple.elements.first, only.label == nil {
                 expression = only.expression
-            } else if let attempt = expression.as(TryExprSyntax.self), attempt.questionOrExclamationMark?.text != "?" {
-                expression = attempt.expression
-            } else if let wait = expression.as(AwaitExprSyntax.self) {
-                expression = wait.expression
-            } else if let unsafe = expression.as(UnsafeExprSyntax.self) {
-                expression = unsafe.expression
+            } else if let marked = expression.markedValue {
+                expression = marked
             } else {
                 return expression
             }
         }
+    }
+
+    /// The expression this `try`, `try!`, `await` or `unsafe` covers, whose value it gives, or nil when it is none of
+    /// them. Nor for a `try?`, which makes an optional of it.
+    var markedValue: ExprSyntax? {
+        self.as(TryExprSyntax.self)?.questionOrExclamationMark?.text == "?" ? nil : markedExpression
     }
 
     /// `literal` in place of this value, with the trivia on either side of it left outside: a `//` comment after the

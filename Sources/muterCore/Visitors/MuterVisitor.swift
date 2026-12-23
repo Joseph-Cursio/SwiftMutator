@@ -117,6 +117,15 @@ class MuterVisitor: SyntaxAnyVisitor {
         directives(in: root).isLeftOut(AbsolutePosition(utf8Offset: position.utf8Offset))
     }
 
+    /// Whether a directive leaves out ReplaceNilCoalescing's mutant of `coalescing`, as `add` checks for it: by where
+    /// its term starts, or by its `??`, which can be on a later line with a comment of its own.
+    func isLeftOutByADirective(_ coalescing: NilCoalescing, in root: Syntax) -> Bool {
+        let fileDirectives = directives(in: root)
+        let change = coalescing.operatorNode.positionAfterSkippingLeadingTrivia
+        return fileDirectives.isSwitchedOff(at: change) || fileDirectives.isLeftOut(change)
+            || fileDirectives.isLeftOut(coalescing.first.positionAfterSkippingLeadingTrivia)
+    }
+
     private func directives(in root: Syntax) -> MuterDirectives {
         if let directives {
             return directives

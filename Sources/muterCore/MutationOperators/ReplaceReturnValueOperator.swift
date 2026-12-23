@@ -103,8 +103,7 @@ enum ReplaceReturnValueOperator {
                   let coalescing = NilCoalescing(wholeOf: value),
                   empty.isWritten(as: coalescing.fallback)
             else { return false }
-            let place = startLocation(for: coalescing.first, afterLeadingTrivia: true)
-            return !isLeftOutByADirective(place, in: value.root)
+            return !isLeftOutByADirective(coalescing, in: value.root)
         }
 
         /// Whether `value`, which `owner` returns, is left out though its type has an empty value, as its mutant may

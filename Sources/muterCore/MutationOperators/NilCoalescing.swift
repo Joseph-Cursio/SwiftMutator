@@ -12,6 +12,8 @@ struct NilCoalescing {
     let coalescing: InfixOperatorExprSyntax
     /// The term's first token in the file's tree, where its mutant is placed.
     let first: TokenSyntax
+    /// The `??` in the file's tree, which its mutant counts as changing.
+    let operatorNode: BinaryOperatorExprSyntax
 
     /// The characters an operator is made of, which two operators that touch would join into one.
     private static let operatorCharacters: Set<Character> = Set("/=-+!*%<>&|^~?")
@@ -47,6 +49,7 @@ struct NilCoalescing {
         self.folded = foldedSequence
         self.coalescing = term
         self.first = firstToken
+        self.operatorNode = node
 
         let removed = firstToken.positionAfterSkippingLeadingTrivia..<node.operator.endPositionBeforeTrailingTrivia
         guard !parentSequence.dropsAClosuresArgument(removing: removed),
@@ -56,28 +59,16 @@ struct NilCoalescing {
         else { return nil }
     }
 
-    /// The term that is the whole of `value`, inside any parentheses, `try` and `await`, as ReplaceReturnValue and
-    /// ReplaceBooleanValue see a value, or nil when there is none or it gets no mutant.
+    /// The term that is the whole of `value`, inside any parentheses, `try`, `try!`, `await` and `unsafe`, as
+    /// ReplaceReturnValue and ReplaceBooleanValue see a value (`ExprSyntax.withoutValueWrapping`), or nil when there is
+    /// none or it gets no mutant.
     init?(wholeOf value: ExprSyntax) {
-        var expression = value
-        while true {
-            if let tuple = expression.as(TupleExprSyntax.self), tuple.elements.count == 1,
-               let only = tuple.elements.first, only.label == nil {
-                expression = only.expression
-            } else if let attempt = expression.as(TryExprSyntax.self), attempt.questionOrExclamationMark?.text != "?" {
-                expression = attempt.expression
-            } else if let wait = expression.as(AwaitExprSyntax.self) {
-                expression = wait.expression
-            } else {
-                break
-            }
-        }
+        let expression = value.withoutParenthesesOrMarkers
         guard let parentSequence = expression.as(SequenceExprSyntax.self),
               let foldedSequence = try? OperatorTable.standardOperators.foldSingle(parentSequence)
         else { return nil }
         var root = foldedSequence
-        while let marked = root.markedExpression, !root.is(UnsafeExprSyntax.self),
-              root.as(TryExprSyntax.self)?.questionOrExclamationMark?.text != "?" {
+        while let marked = root.markedValue {
             root = marked
         }
         guard let operatorToken = root.as(InfixOperatorExprSyntax.self)?.operator
