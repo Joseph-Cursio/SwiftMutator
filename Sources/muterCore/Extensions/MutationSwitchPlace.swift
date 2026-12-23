@@ -26,11 +26,12 @@ extension SyntaxProtocol {
             preconditionFailure("\(self) is in no statement list")
         }
         while true {
-            // `#if` is not a scope: a declaration in a clause is visible after `#endif`. Switching the
-            // clause's own statements would put it inside the switch's `if` block, out of reach of the code
-            // after `#endif`, so such a clause's mutants are switched in the list around the `#if`.
+            // `#if` is not a scope: a declaration in a clause is visible after `#endif`, and a `defer` in one runs at
+            // the end of the code around the `#if`. Switching the clause's own statements would put them inside the
+            // switch's `if` block, which ends before the code after `#endif`, so such a clause's mutants are switched
+            // in the list around the `#if`.
             if list.parent?.is(IfConfigClauseSyntax.self) == true,
-               list.containsDeclaration,
+               list.contains(where: \.lastsAfterItsIfConfig),
                let enclosing = list.enclosingListOfIfConfig {
                 list = enclosing
                 continue
@@ -187,9 +188,26 @@ private extension ExprListSyntax {
 }
 
 extension CodeBlockItemSyntax {
+    /// Whether this statement of a `#if` clause does something that lasts after the `#endif`, and that a block around
+    /// the clause's statements would end: it may declare or bind a name, it is a `defer`, or it is a
+    /// `guard #available`, after which the compiler lets the code use what is new in that version. A `#warning` or an
+    /// `#error` is a macro alone too, but declares nothing.
+    var lastsAfterItsIfConfig: Bool {
+        if case let .expr(expression) = item, let macro = expression.as(MacroExpansionExprSyntax.self),
+           ["warning", "error"].contains(macro.macroName.text) {
+            return false
+        }
+        guard declaresNothingAfterIt else { return true }
+        guard case let .stmt(statement) = item else { return false }
+        guard let guardStatement = statement.as(GuardStmtSyntax.self) else {
+            return statement.is(DeferStmtSyntax.self)
+        }
+        return guardStatement.conditions.contains { $0.condition.is(AvailabilityConditionSyntax.self) }
+    }
+
     /// Whether the `if` of a switch can go around this statement, as it declares nothing the code after it could use.
     /// A `guard let` or `guard case` might, and a macro alone, such as `#Preview`, can declare anything; a macro inside
-    /// a statement yields a value.
+    /// a statement yields a value. A `guard #available` does nothing for the code after it at a file's top level.
     var declaresNothingAfterIt: Bool {
         switch item {
         case .decl:
