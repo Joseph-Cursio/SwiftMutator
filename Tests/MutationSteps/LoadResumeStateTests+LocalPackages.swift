@@ -50,4 +50,36 @@ extension LoadResumeStateTests {
             )
         )
     }
+
+    // A link outside the project leads to a package in it. A glob for the file's path in the project lets its change
+    // through, and a report the run saves in the package, which it leaves out, doesn't refuse the resume.
+    func test_aPackageInTheProject_reachedByALinkOutside_takesOneGlob_andHoldsTheReport() async throws {
+        let root = project.deletingLastPathComponent
+        try write([
+            "Package.swift": #".package(path: "../Link")"#,
+            "Packages/Core/Package.swift": "core",
+            "Packages/Core/README.md": "readme",
+        ], in: project)
+        try FileManager.default.createSymbolicLink(atPath: "\(root)/Link", withDestinationPath: "project/Packages/Core")
+        try await writeResults(ResultsHeader.make(project: projectTree()), ResultsEnd.make())
+        try write(["Packages/Core/README.md": "changed", "Packages/Core/report.txt": "a report"], in: project)
+
+        let report = URL(fileURLWithPath: "\(project)/Packages/Core/report.txt")
+        resume(resultsPath, reportURL: report)
+        await assertRefused(
+            ResumeRefused(
+                path: resultsPath,
+                reasons: [.filesChanged([.init(path: "Packages/Core/README.md", kind: .changed)])],
+                beforeTheCopy: true
+            )
+        )
+        resume(resultsPath, ignoring: ["Packages/Core/*.md"], reportURL: report)
+
+        let changes = try await sut.run(with: state)
+
+        guard case .resumeStateLoaded? = changes.first else {
+            XCTFail("Expected the resume to be loaded, got \(changes)")
+            return
+        }
+    }
 }

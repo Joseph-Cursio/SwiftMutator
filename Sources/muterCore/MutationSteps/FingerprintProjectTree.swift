@@ -110,7 +110,8 @@ struct FingerprintProjectTree: MutationStep {
             },
             pruning: state.testPlan == nil
                 ? []
-                : Self.foldersWritten(in: state.mutatedProjectDirectoryURL, by: state.muterConfiguration)
+                : Self.foldersWritten(in: state.mutatedProjectDirectoryURL, by: state.muterConfiguration),
+            comparingAKeptCopy: state.testPlan != nil
         )
     }
 

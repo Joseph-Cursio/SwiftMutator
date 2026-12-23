@@ -107,6 +107,46 @@ extension ProjectTreeTests {
         XCTAssertEqual(found, ["../Base", "../Link"])
     }
 
+    // The files of such a package are the project's own, so they count once, by their paths in the project, and one
+    // left out there, as the run's own report, is left out. A test plan's copy isn't the project, though: the build
+    // takes the package from the project, so what is there counts too, by the link.
+    func test_theFilesOfAPackageInTheProject_reachedByALinkOutside_countOnce_butForAKeptCopy() async throws {
+        let root = project
+        project = "\(root)/App"
+        let files = [
+            "Package.swift": #".package(path: "../Link")"#,
+            "Packages/Core/Package.swift": "core",
+            "Packages/Core/Core.swift": "let sum = a + b",
+            "Packages/Core/report.txt": "written by the run",
+        ]
+        try write(files)
+        try link("\(root)/Link", to: "App/Packages/Core")
+        let copy = "\(root)/App_mutated"
+        try write(files, in: copy)
+        let inTheProject = ["Package.swift", "Packages/Core/Core.swift", "Packages/Core/Package.swift"]
+        let report = ["Packages/Core/report.txt"]
+
+        for folder in [project, copy] {
+            let tree = await fingerprint(hashingIn: folder, excluding: report) { _ in nil }
+
+            XCTAssertEqual(tree.files.keys.sorted(), inTheProject, folder)
+        }
+
+        try write(["Packages/Core/Core.swift": "let sum = a - b"], in: copy)
+        let kept = await ProjectTree.fingerprint(
+            listingIn: projectURL,
+            hashingIn: URL(fileURLWithPath: copy),
+            excluding: report,
+            packagesInUse: { _ in nil },
+            list: { _ in nil },
+            comparingAKeptCopy: true
+        )
+
+        XCTAssertEqual(kept.files.keys.sorted(), ["../Link/Core.swift", "../Link/Package.swift"] + inTheProject)
+        XCTAssertEqual(kept.files["../Link/Core.swift"], sha256("let sum = a + b"))
+        XCTAssertEqual(kept.files["Packages/Core/Core.swift"], sha256("let sum = a - b"))
+    }
+
     // Each link has neighbours of its own, so both are followed, though the package is listed once.
     func test_aPackageReachedByTwoLinks_isFollowedFromEach() async throws {
         let root = project

@@ -368,7 +368,9 @@ they are a usage error, with status 64.
   path from the project, such as `../Core/Sources/Core/Core.swift`. Only literal paths are followed.
   When `../Core` is a symbolic link, the paths in its own `Package.swift` start from the link, as they
   do for SwiftPM and Xcode, not from the folder it points to. A link inside your project to a package
-  outside it counts too, under the path of the folder it points to.
+  outside it counts too, under the path of the folder it points to. When a link outside your project
+  leads to a package inside it, the package's files count once, under their paths in the project, so
+  a `--resume-ignoring` glob needs only those.
   With `swift test`, a package that a `Package.swift` names counts only if it is in use, as
   `swift package describe` lists it: one named in an `if` that isn't taken, or only in a
   `Package@swift-5.9.swift` that this Swift doesn't read, doesn't. Every package named counts when
