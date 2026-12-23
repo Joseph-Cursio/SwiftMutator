@@ -154,6 +154,33 @@ extension XcodeTargetSourcesTests {
         }
     }
 
+    // A product that moved to another package can still be said to be of the one it was in, or of a remote one. Xcode
+    // finds it by its name. One that no local package declares is the package's that it is said to be of.
+    func test_aProductSaidToBeOfAPackageThatDoesntHaveIt_countsThePackageThatDoes() throws {
+        for (product, package, packages) in [
+            ("Core", "UNUSED", ["Core", "Unused"]), ("Core", "REMOTE", ["Core"]), ("Core", "CORE", ["Core"]),
+            ("Elsewhere", "UNUSED", ["Unused"]), ("Elsewhere", "REMOTE", []),
+        ] {
+            try writePackages("Core", "Unused")
+            try writeProject(objects: [
+                "MAIN": group(children: []),
+                "CORE": ["isa": "XCLocalSwiftPackageReference", "relativePath": "Core"],
+                "UNUSED": ["isa": "XCLocalSwiftPackageReference", "relativePath": "Unused"],
+                "REMOTE": ["isa": "XCRemoteSwiftPackageReference", "repositoryURL": "https://example.com/Remote.git"],
+                "PRODUCT": ["isa": "XCSwiftPackageProductDependency", "productName": product, "package": package],
+                "TOOLPRODUCT": ["isa": "XCSwiftPackageProductDependency", "productName": "Core", "package": "CORE"],
+                "TOOLOTHER": ["isa": "XCSwiftPackageProductDependency", "productName": "Unused", "package": "UNUSED"],
+                "APP": target("App").merging(["packageProductDependencies": ["PRODUCT"]]) { _, new in new },
+                "TOOL": target("Tool")
+                    .merging(["packageProductDependencies": ["TOOLPRODUCT", "TOOLOTHER"]]) { _, new in new },
+            ])
+            try writeWorkspace(["group:App.xcodeproj"])
+            try writeWorkspaceScheme(targets: [("APP", "App.xcodeproj")])
+
+            XCTAssertEqual(try packagesListed(), packages, "\(product) of \(package)")
+        }
+    }
+
     // A package that something built depends on counts, in place of another folder of its name.
     func test_anOpenedPackageThatOneThatCountsDependsOn_counts() throws {
         try writePackage("Core", naming: ["../elsewhere/base", "../linked/Kit"])

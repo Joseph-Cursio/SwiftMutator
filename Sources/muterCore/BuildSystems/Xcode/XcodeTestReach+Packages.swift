@@ -3,8 +3,9 @@ import Foundation
 extension XcodeTestReach {
     /// The package products that targets use.
     struct ProductsUsed: Equatable {
-        /// The package references, by their objects' IDs, that the products are said to be of, local and remote.
-        var references: Set<XcodeTargetKey> = []
+        /// The names of the products said to be of each package reference, local or remote, by its object's ID. One can
+        /// be left from before the product moved to another package, which xcodebuild then finds by its name.
+        var placed: [XcodeTargetKey: Set<String>] = [:]
         /// The names of those said to be of no package, as Xcode writes a product of a package that the workspace or a
         /// folder opens: xcodebuild looks for it by its name among the packages it opened.
         var unplaced: Set<String> = []
@@ -26,15 +27,16 @@ extension XcodeTestReach {
                 }
             }
             for dependency in products.compactMap({ file.objects[$0] }) {
+                // A plugin's is named `plugin:` and its name.
+                let written = dependency["productName"] as? String ?? ""
+                let name = written.hasPrefix("plugin:") ? String(written.dropFirst("plugin:".count)) : written
                 if let id = dependency["package"] as? String, let package = file.objects[id] {
-                    used.references.insert(XcodeTargetKey(project: key.project, id: id))
+                    used.placed[XcodeTargetKey(project: key.project, id: id), default: []].insert(name)
                     if package["isa"] as? String == "XCRemoteSwiftPackageReference" {
                         used.areOfARemotePackage = true
                     }
                 } else {
-                    // A plugin's is named `plugin:` and its name.
-                    let name = dependency["productName"] as? String ?? ""
-                    used.unplaced.insert(name.hasPrefix("plugin:") ? String(name.dropFirst("plugin:".count)) : name)
+                    used.unplaced.insert(name)
                 }
             }
         }

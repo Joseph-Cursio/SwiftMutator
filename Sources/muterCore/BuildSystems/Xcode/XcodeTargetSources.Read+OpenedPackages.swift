@@ -55,7 +55,9 @@ extension XcodeTargetSources.Read {
     }
 
     /// The packages whose products the targets `reach` names use. A product said to be of no package is looked for by
-    /// its name in the manifests. When none declares it, every package counts, as it may be of one they depend on.
+    /// its name in the manifests. When none declares it, every package counts, as it may be of one they depend on. One
+    /// said to be of a package that doesn't have it, or of a remote one, whose manifest isn't here to read, is looked
+    /// for too: Xcode finds it by its name, and the package said can be left from before the product moved.
     func packagesUsed(by reach: XcodeTestReach.Reach) -> Set<FilePath> {
         let used = XcodeTestReach.productsUsed(by: reach.targets, in: projects)
         var packages: Set<FilePath> = []
@@ -63,17 +65,29 @@ extension XcodeTargetSources.Read {
         // One of a remote package's name, which is the folder's that the reference names, a link's rather than the one
         // it points to, stands in for that package, which something else can use.
         for (reference, folder) in packageReferences
-            where used.references.contains(reference) || remoteNames.contains(folder.lastPathComponent.lowercased()) {
+            where used.placed[reference] != nil || remoteNames.contains(folder.lastPathComponent.lowercased()) {
             packages.insert(folder)
         }
-        guard !used.unplaced.isEmpty else { return packages }
         let declarations = everyPackage.map { (path: $0, declared: PackageDeclarations(ofPackageIn: $0)) }
+        // One that computes its products' names may have a product in place of those that seem to.
+        let computing = declarations.filter { $0.declared?.computesAProduct ?? true }.map(\.path)
+        let declaring = { (product: String) in
+            declarations.filter { $0.declared?.declares(product: product) ?? false }.map(\.path)
+        }
         for product in used.unplaced {
-            let declaring = declarations.filter { $0.declared?.declares(product: product) ?? false }
-            guard !declaring.isEmpty else { return everyPackage }
-            // One that computes its products' names may have it in place of those that seem to.
-            let computing = declarations.filter { $0.declared?.computesAProduct ?? true }
-            packages.formUnion((declaring + computing).map(\.path))
+            let found = declaring(product)
+            guard !found.isEmpty else { return everyPackage }
+            packages.formUnion(found + computing)
+        }
+        for (reference, products) in used.placed {
+            guard let folder = packageReferences[reference] else {
+                packages.formUnion(products.flatMap(declaring))
+                continue
+            }
+            guard let declared = PackageDeclarations(ofPackageIn: folder), !declared.computesAProduct else { continue }
+            for product in products where !declared.declares(product: product) {
+                packages.formUnion(declaring(product) + computing)
+            }
         }
         return packages
     }
