@@ -14,7 +14,7 @@ extension ProjectTreeTests {
             dependencies: [.package(path: "../Core"), .package(path: "Packages/Util")]
             if useLocal { dependencies += [.package(path: "../Unused")] }
             """,
-            "Package@swift-5.9.swift": #".package(path: "../Core"), .package(path: "../Older")"#,
+            "Package@swift-5.9.swift": #"[.package(path: "../Core"), .package(path: "../Older")]"#,
             "Packages/Util/Package.swift": #".package(path: "../../../Gone")"#,
             "App.xcodeproj/project.pbxproj": "isa = XCLocalSwiftPackageReference; relativePath = ../Kit;",
         ])
@@ -134,11 +134,11 @@ extension ProjectTreeTests {
         let root = project
         project = "\(root)/App"
         try write([
-            "Package.swift": #".package(path: "../core"), .package(path: "packages/util")"#,
+            "Package.swift": #"[.package(path: "../core"), .package(path: "packages/util")]"#,
             "Packages/Util/Package.swift": #".package(path: "../../../CORE")"#,
         ])
         try write([
-            "Core/Package.swift": #".package(path: "../base"), .package(path: "../Unused")"#,
+            "Core/Package.swift": #"[.package(path: "../base"), .package(path: "../Unused")]"#,
             "Base/Package.swift": "base",
             "Unused/Package.swift": "unused",
         ], in: root)

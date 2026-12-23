@@ -258,13 +258,9 @@ enum LocalPackageDependencies {
             .joined(separator: "/")
     }
 
-    /// `.package(path: "…")`, and `.package(name: "…", path: "…")`.
-    private static let packagePath = #"\.package\s*\(\s*(?:name\s*:\s*"[^"]*"\s*,\s*)?path\s*:\s*"((?:[^"\\]|\\.)*)""#
     /// An Xcode project's local package reference: `relativePath = ../Core;`, or quoted.
     private static let xcodeReference =
         #"isa\s*=\s*XCLocalSwiftPackageReference\s*;\s*relativePath\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^;\s]+))\s*;"#
-    /// A block comment, or a line that is only a comment: a dependency commented out is no dependency.
-    private static let comment = #"(?m)/\*[\s\S]*?\*/|^[ \t]*//.*$"#
     private static let lineComment = #"(?m)^[ \t]*//.*$"#
     /// What a manifest reads files, its repository, its working folder, the time or another program's output with.
     private static let outsideLook = #"\b(?:FileManager|FileHandle|InputStream|UserDefaults|gitInformation"#
@@ -286,7 +282,7 @@ enum LocalPackageDependencies {
             : manifest.deletingLastPathComponent()
         let paths = isXcodeProject
             ? captures(of: xcodeReference, in: text)
-            : captures(of: packagePath, in: replacing(comment, in: text))
+            : ManifestVisitor.reading(text).packagePaths
         return paths.map { path in
             let expanded = path.expandingTildeInPath
             let isAbsolute = expanded.hasPrefix("/")
@@ -308,17 +304,14 @@ enum LocalPackageDependencies {
     }
 
     /// A package manifest at the top of `folder` that depends on a local package by a path that isn't a literal one,
-    /// as `.package(path: root + "/Core")`, which `localPackagePaths(namedBy:)` can't follow; nil if none does.
+    /// as `.package(path: root + "/Core")` or `.package(path: "../\(name)")`, which `localPackagePaths(namedBy:)`
+    /// can't follow; nil if none does.
     static func manifestWithAComputedPackagePath(in folder: URL) -> URL? {
         packageManifests(in: folder).first { manifest in
             guard let text = try? String(contentsOf: manifest, encoding: .utf8) else { return false }
-            let code = replacing(comment, in: text)
-            return captures(of: anyPackagePath, in: code).count > captures(of: packagePath, in: code).count
+            return ManifestVisitor.reading(text).computesAPackagePath
         }
     }
-
-    /// A `.package(…)` call that passes a `path:`, whatever its value.
-    private static let anyPackagePath = #"(\.package\s*\([^()]*?\bpath\s*:)"#
 
     /// The package manifests at the top of `folder`.
     private static func packageManifests(in folder: URL) -> [URL] {

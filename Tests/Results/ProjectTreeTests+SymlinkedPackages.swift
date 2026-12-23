@@ -40,7 +40,9 @@ extension ProjectTreeTests {
         let root = project
         project = "\(root)/work/App"
         try write([
-            "Package.swift": #".package(path: "../Around"), .package(path: "../../Above"), .package(path: "../Core")"#,
+            "Package.swift": """
+            [.package(path: "../Around"), .package(path: "../../Above"), .package(path: "../Core")]
+            """,
             "Example/Package.swift": #".package(path: "../../Itself")"#,
         ])
         try write([
@@ -72,12 +74,12 @@ extension ProjectTreeTests {
         let root = project
         project = "\(root)/App"
         try write([
-            "Package.swift": #".package(path: "Packages/Core"), .package(path: "Packages/Kit")"#,
-            "Packages/Kit/Package.swift": #".package(path: "../Linked"), .package(path: "../Inner")"#,
+            "Package.swift": #"[.package(path: "Packages/Core"), .package(path: "Packages/Kit")]"#,
+            "Packages/Kit/Package.swift": #"[.package(path: "../Linked"), .package(path: "../Inner")]"#,
             "Vendor/deep/Inner/Package.swift": #".package(path: "../../../Beside")"#,
         ])
         try write([
-            "shared/Core/Package.swift": #".package(path: "../Linked"), .package(path: "../../../Base")"#,
+            "shared/Core/Package.swift": #"[.package(path: "../Linked"), .package(path: "../../../Base")]"#,
             "shared/Linked/Package.swift": "linked",
             "Base/Package.swift": "base",
             "Beside/Package.swift": "beside",
@@ -151,7 +153,7 @@ extension ProjectTreeTests {
     func test_aPackageReachedByTwoLinks_isFollowedFromEach() async throws {
         let root = project
         project = "\(root)/App"
-        try write(["Package.swift": #".package(path: "../one/Core"), .package(path: "../Kit")"#])
+        try write(["Package.swift": #"[.package(path: "../one/Core"), .package(path: "../Kit")]"#])
         try write([
             "Kit/Package.swift": #".package(path: "../two/Core")"#,
             "shared/Core/Package.swift": #".package(path: "../Base")"#,
@@ -173,7 +175,7 @@ extension ProjectTreeTests {
         project = "\(root)/App"
         try write(["Package.swift": #".package(path: "../One")"#])
         try write([
-            "shared/Template/Package.swift": #".package(path: "../Middle"), .package(path: "../Leaf")"#,
+            "shared/Template/Package.swift": #"[.package(path: "../Middle"), .package(path: "../Leaf")]"#,
             "Middle/Package.swift": #".package(path: "../other/Two")"#,
             "other/Leaf/Package.swift": "leaf",
         ], in: root)
@@ -193,8 +195,8 @@ extension ProjectTreeTests {
         project = "\(root)/App"
         try write(["Package.swift": #".package(path: "../Core")"#])
         try write([
-            "Core/Package.swift": #".package(path: "../One/Base"), .package(path: "../Two/Base")"#,
-            "Base/Package.swift": #".package(path: "../One/Core"), .package(path: "../Two/Core")"#,
+            "Core/Package.swift": #"[.package(path: "../One/Base"), .package(path: "../Two/Base")]"#,
+            "Base/Package.swift": #"[.package(path: "../One/Core"), .package(path: "../Two/Core")]"#,
         ], in: root)
         try link("\(root)/One", to: ".")
         try link("\(root)/Two", to: ".")
@@ -212,7 +214,7 @@ extension ProjectTreeTests {
         try write([
             "Middle/Package.swift": #".package(path: "../Kit")"#,
             "Kit/Package.swift": #".package(path: "../two/Core")"#,
-            "shared/Core/Package.swift": #".package(path: "../Base"), .package(path: "../../Kit")"#,
+            "shared/Core/Package.swift": #"[.package(path: "../Base"), .package(path: "../../Kit")]"#,
             "one/Base/Package.swift": "one",
             "two/Base/Package.swift": "two",
         ], in: root)
@@ -220,7 +222,7 @@ extension ProjectTreeTests {
         try link("\(root)/two/Core", to: "../shared/Core")
 
         for names in [["../one/Core", "../Middle"], ["../Middle", "../one/Core"]] {
-            try write(["Package.swift": names.map { ".package(path: \"\($0)\")" }.joined(separator: ", ")])
+            try write(["Package.swift": "[\(names.map { ".package(path: \"\($0)\")" }.joined(separator: ", "))]"])
 
             let found = await localPackages()
 
@@ -237,7 +239,7 @@ extension ProjectTreeTests {
         try write(["Package.swift": #".package(path: "../Package1")"#])
         for name in names {
             let others = names.filter { $0 != name }.map { ".package(path: \"../\($0)\")" }
-            try write(["\(name)/Package.swift": others.joined(separator: ", ")], in: root)
+            try write(["\(name)/Package.swift": "[\(others.joined(separator: ", "))]"], in: root)
         }
 
         let found = await localPackages()

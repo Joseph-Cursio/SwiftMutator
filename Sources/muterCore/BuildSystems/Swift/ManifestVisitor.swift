@@ -1,9 +1,18 @@
+import SwiftParser
 import SwiftSyntax
 
 /// Collects what a package manifest declares: its targets, each a call such as `.target(name: "Kit", path: "Code")`,
-/// its products, as `.library(name: "Kit", targets: ["Kit"])`, and whether it depends on a remote package. A target
-/// named as a dependency, `.target(name: "Kit")`, is one the manifest declares too.
+/// its products, as `.library(name: "Kit", targets: ["Kit"])`, the paths of the local packages it depends on, and
+/// whether it depends on a remote one. A target named as a dependency, `.target(name: "Kit")`, is one the manifest
+/// declares too.
 final class ManifestVisitor: SyntaxVisitor {
+    /// What the manifest whose text is `text` declares.
+    static func reading(_ text: String) -> ManifestVisitor {
+        let visitor = ManifestVisitor(viewMode: .sourceAccurate)
+        visitor.walk(Parser.parse(source: text))
+        return visitor
+    }
+
     struct Target {
         let kind: TargetKind
         let name: String
@@ -28,15 +37,18 @@ final class ManifestVisitor: SyntaxVisitor {
     private(set) var products: Set<String> = []
     /// Whether a product's name isn't a literal.
     private(set) var computesAProduct = false
+    /// The paths of the local packages it depends on, each by `.package(path: "…")` or with a `name:` too, as written.
+    private(set) var packagePaths: [String] = []
+    /// Whether it gives a local package's path by anything but a literal, as `"../\(name)"` or `root + "/Core"`.
+    private(set) var computesAPackagePath = false
     private(set) var dependsOnARemotePackage = false
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         if let called = node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text {
             addTarget(calling: called, with: node.arguments)
             addProduct(calling: called, with: node.arguments)
-            // `.package(url:…)`, or `.package(id:…)` from a registry.
-            if called == "package", ["url", "id"].contains(where: { node.arguments.expression($0) != nil }) {
-                dependsOnARemotePackage = true
+            if called == "package" {
+                addPackage(with: node.arguments)
             }
         }
         return .visitChildren
@@ -51,6 +63,17 @@ final class ManifestVisitor: SyntaxVisitor {
             }
         }
         return .visitChildren
+    }
+
+    private func addPackage(with arguments: LabeledExprListSyntax) {
+        if let path = arguments.literal("path") {
+            packagePaths.append(path)
+        } else if arguments.expression("path") != nil {
+            computesAPackagePath = true
+        } else if ["url", "id"].contains(where: { arguments.expression($0) != nil }) {
+            // `.package(url:…)`, or `.package(id:…)` from a registry.
+            dependsOnARemotePackage = true
+        }
     }
 
     private func addTarget(calling called: String, with arguments: LabeledExprListSyntax) {

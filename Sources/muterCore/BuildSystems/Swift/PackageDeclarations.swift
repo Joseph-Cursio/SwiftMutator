@@ -1,5 +1,4 @@
 import Foundation
-import SwiftParser
 
 /// What the manifests of the package in a folder declare, from their text: by whichever manifest, and in whichever
 /// branch. For a package that `swift package describe` isn't asked about, as one xcodebuild builds.
@@ -18,11 +17,7 @@ struct PackageDeclarations {
         let texts = paths.compactMap { try? String(contentsOfFile: folder + "/" + $0, encoding: .utf8) }
         guard !paths.isEmpty, texts.count == paths.count else { return nil }
         self.folder = folder
-        manifests = texts.map { text in
-            let visitor = ManifestVisitor(viewMode: .sourceAccurate)
-            visitor.walk(Parser.parse(source: text))
-            return visitor
-        }
+        manifests = texts.map(ManifestVisitor.reading)
     }
 
     /// The folders of its targets, which SwiftPM compiles each from alone. Nil when a manifest's text doesn't say: it

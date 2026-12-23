@@ -47,7 +47,7 @@ extension SwiftPackageSourcesTests {
             try makePackage(in: "\(root)/\(folder)", manifest: "", files: [])
         }
         // No package is at `../Unused` from either link, as a build can go without one that no target uses.
-        try #".package(path: "../Base"), .package(path: "../Unused")"#
+        try #"[.package(path: "../Base"), .package(path: "../Unused")]"#
             .write(toFile: root + "/shared/Core/Package.swift", atomically: true, encoding: .utf8)
         for folder in ["one", "two"] {
             try FileManager.default.createSymbolicLink(
