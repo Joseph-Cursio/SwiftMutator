@@ -102,23 +102,27 @@ enum XcodeTestReach {
         let opened = (path: container.path, place: container.path.canonicalPath)
         let named = container.isWorkspace ? projects.keys.sorted().map { ($0, places[$0] ?? $0) } : []
         return ([opened] + named).compactMap { folder, place in
-            ["xcshareddata", "xcuserdata/\(NSUserName()).xcuserdatad"].lazy
-                .map { "\(folder)/\($0)/xcschemes/\(name).xcscheme" }
-                .compactMap { try? String(contentsOfFile: $0, encoding: .utf8) }
-                .first
-                .map { ($0, place.deletingLastPathComponent) }
+            schemeFile(named: name, in: folder).map { ($0, place.deletingLastPathComponent) }
         }
     }
 
-    /// The shared scheme files named `name` that `packages` hold, each with its package's folder, which its references
-    /// are relative to.
+    /// The scheme file named `name` in `folder`, a workspace, a project or a package's `.swiftpm/xcode`: the shared
+    /// one, or else the user's own.
+    private static func schemeFile(named name: String, in folder: FilePath) -> String? {
+        ["xcshareddata", "xcuserdata/\(NSUserName()).xcuserdatad"].lazy
+            .map { "\(folder)/\($0)/xcschemes/\(name).xcscheme" }
+            .compactMap { try? String(contentsOfFile: $0, encoding: .utf8) }
+            .first
+    }
+
+    /// The scheme files named `name`, shared or the user's, that `packages` hold, each with its package's folder, which
+    /// its references are relative to.
     private static func schemes(
         named name: String,
         heldBy packages: [FilePath]
     ) -> [(text: String, base: FilePath)] {
         packages.compactMap { package in
-            let path = "\(package)/.swiftpm/xcode/xcshareddata/xcschemes/\(name).xcscheme"
-            return (try? String(contentsOfFile: path, encoding: .utf8)).map { ($0, package) }
+            schemeFile(named: name, in: package + "/.swiftpm/xcode").map { ($0, package) }
         }
     }
 

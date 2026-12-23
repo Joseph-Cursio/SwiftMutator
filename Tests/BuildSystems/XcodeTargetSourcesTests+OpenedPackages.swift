@@ -121,19 +121,27 @@ extension XcodeTargetSourcesTests {
         }
     }
 
-    // The schemes of a package that a workspace opens are in its own folder, and name it by an empty path.
+    // The schemes of a package that a workspace opens are in its own folder, shared or the user's, and name it by an
+    // empty path. With another of the same name in the workspace, xcodebuild was seen to take either.
     func test_aSchemeAnOpenedPackageHolds_isRead() throws {
-        try writePackages("Core", "Unused")
-        try writeWorkspace(["group:Core", "group:Unused"])
-        try write(
-            """
-            <Scheme><TestAction><Testables><TestableReference><BuildableReference BlueprintIdentifier = "CoreTests" \
-            ReferencedContainer = "container:"/></TestableReference></Testables></TestAction></Scheme>
-            """,
-            to: "Core/.swiftpm/xcode/xcshareddata/xcschemes/App.xcscheme"
-        )
+        for folder in ["xcshareddata", "xcuserdata/\(NSUserName()).xcuserdatad"] {
+            try writePackages("Core", "Unused", "Other")
+            try writeWorkspace(["group:Core", "group:Unused", "group:Other"])
+            try write(
+                """
+                <Scheme><TestAction><Testables><TestableReference><BuildableReference \
+                BlueprintIdentifier = "CoreTests" ReferencedContainer = "container:"/></TestableReference></Testables>\
+                </TestAction></Scheme>
+                """,
+                to: "Core/.swiftpm/xcode/\(folder)/xcschemes/App.xcscheme"
+            )
+            XCTAssertEqual(try packagesListed(), ["Core"], folder)
 
-        XCTAssertEqual(try packagesListed(), ["Core"])
+            try writeWorkspaceScheme(containers: ["Other"])
+            XCTAssertEqual(try packagesListed(), ["Core", "Other", "Unused"], folder)
+            try FileManager.default.removeItem(atPath: root + "/App.xcworkspace/xcshareddata")
+            try FileManager.default.removeItem(atPath: root + "/Core")
+        }
     }
 
     // A package's own workspace opens it, however the command spells the path. One spelled with a `.` was once looked
