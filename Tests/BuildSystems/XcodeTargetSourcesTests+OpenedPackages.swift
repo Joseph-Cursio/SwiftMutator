@@ -1,0 +1,162 @@
+import Foundation
+@testable import muterCore
+import XCTest
+
+/// The local packages that a workspace, or a project's folder reference, opens: Xcode 27.3 was seen to build only those
+/// that something the scheme builds uses.
+extension XcodeTargetSourcesTests {
+    private static let workspaceTest = ["-workspace", "App.xcworkspace", "-scheme", "App", "test"]
+
+    // The smallest case: a workspace opens two packages, and the scheme builds and tests one of them.
+    func test_aPackageTheWorkspaceOpens_thatTheSchemeDoesntBuild_isLeftOut() throws {
+        try writePackages("Core", "Unused")
+        try writeWorkspace(["group:Core", "group:Unused"])
+        try writeWorkspaceScheme(containers: ["Core"])
+
+        XCTAssertEqual(try packagesListed(), ["Core"])
+    }
+
+    // Xcode writes that a scheme lets it make a test plan in every new one, but makes none when the scheme names a
+    // target to test, though that is a package's.
+    func test_aSchemeThatTestsAPackage_saysWhatItBuilds_thoughItLetsXcodeMakeATestPlan() throws {
+        try writePackages("Core", "Unused")
+        try writeWorkspace(["group:Core", "group:Unused"])
+        let testable = """
+        <Testables><TestableReference skipped = "NO"><BuildableReference BlueprintIdentifier = "CoreTests" \
+        ReferencedContainer = "container:Core"/></TestableReference></Testables>
+        """
+        for (testables, packages) in [(testable, ["Core"]), ("", ["Core", "Unused"])] {
+            try write(
+                #"<Scheme><TestAction shouldAutocreateTestPlan = "YES">\#(testables)</TestAction></Scheme>"#,
+                to: "App.xcworkspace/xcshareddata/xcschemes/App.xcscheme"
+            )
+
+            XCTAssertEqual(try packagesListed(), packages)
+        }
+    }
+
+    // The schemes of a package that a workspace opens are in its own folder, and name it by an empty path.
+    func test_aSchemeAnOpenedPackageHolds_isRead() throws {
+        try writePackages("Core", "Unused")
+        try writeWorkspace(["group:Core", "group:Unused"])
+        try write(
+            """
+            <Scheme><TestAction><Testables><TestableReference><BuildableReference BlueprintIdentifier = "CoreTests" \
+            ReferencedContainer = "container:"/></TestableReference></Testables></TestAction></Scheme>
+            """,
+            to: "Core/.swiftpm/xcode/xcshareddata/xcschemes/App.xcscheme"
+        )
+
+        XCTAssertEqual(try packagesListed(), ["Core"])
+    }
+
+    // Xcode writes no package beside a product of one that a workspace or folder opens, and looks for it by its name.
+    func test_onlyThePackageWithTheProductATargetUses_counts() throws {
+        for (product, packages) in [
+            ("Core", ["Computed", "Core"]),
+            ("plugin:Lint", ["Computed", "Lint"]),
+            // None declares it, so it may be of a package one of them depends on.
+            ("Elsewhere", ["Computed", "Core", "Lint", "Tool", "Unused"]),
+            ("Tool", ["Computed", "Tool"]),
+        ] {
+            try writePackages("Core", "Unused")
+            try writePackage("Lint", product: #".plugin(name: "Lint", targets: ["Lint"])"#)
+            try writePackage("Computed", product: #".library(name: prefix + "Kit", targets: ["Kit"])"#)
+            // An executable target is a product without being declared one.
+            try writePackage("Tool", product: #"]), print(.executableTarget(name: "Tool")), print(["#)
+            try writeApp(using: ["isa": "XCSwiftPackageProductDependency", "productName": product])
+
+            XCTAssertEqual(try packagesListed(), packages, product)
+        }
+    }
+
+    // A package that something built depends on counts, in place of another folder of its name.
+    func test_anOpenedPackageThatOneThatCountsDependsOn_counts() throws {
+        try writePackage("Core", naming: ["../elsewhere/base", "../linked/Kit"])
+        try writePackage("Base", naming: ["../Deeper"])
+        try writePackages("Deeper", "Kit", "Unused", "elsewhere/base")
+        try link("linked", to: ".")
+        try writeWorkspace(["group:Core", "group:Base", "group:Deeper", "group:Kit", "group:Unused"])
+        try writeWorkspaceScheme(containers: ["Core"])
+
+        XCTAssertEqual(try packagesListed(), ["Base", "Core", "Deeper", "Kit", "elsewhere/base"])
+    }
+
+    // An opened package stands in for a remote one of its name, which a remote package's own manifest can name, and
+    // that isn't here to read.
+    func test_everyOpenedPackage_counts_whenARemotePackageIsUsed() throws {
+        try writePackages("Unused")
+        try write(
+            #"let package = Package(name: "Core", dependencies: [.package(url: "https://a.com/R", from: "1.0.0")])"#,
+            to: "Core/Package.swift"
+        )
+        try writeWorkspace(["group:Core", "group:Unused"])
+        try writeWorkspaceScheme(containers: ["Core"])
+        XCTAssertEqual(try packagesListed(), ["Core", "Unused"])
+
+        try writePackages("Core", "Unused")
+        XCTAssertEqual(try packagesListed(), ["Core"])
+
+        try writeApp(using: ["isa": "XCSwiftPackageProductDependency", "productName": "Remote", "package": "REMOTE"])
+        XCTAssertEqual(try packagesListed(), ["Core", "Unused"])
+    }
+
+    // A project opens a package by a reference to its folder, or below a folder synced with a group.
+    func test_aPackageAProjectOpens_thatNothingUses_isLeftOut() throws {
+        try writePackages("Unused", "Synced/Unused2")
+        try writeProject(objects: [
+            "MAIN": group(children: ["UNUSED", "SYNCED", "APPFILE"]),
+            "UNUSED": [
+                "isa": "PBXFileReference", "lastKnownFileType": "wrapper", "path": "Unused", "sourceTree": "<group>",
+            ],
+            "SYNCED": ["isa": "PBXFileSystemSynchronizedRootGroup", "path": "Synced", "sourceTree": "<group>"],
+            "APPFILE": fileReference("App.swift"),
+            "APP": target("App", sources: ["APPFILE"]),
+        ])
+        try writeWorkspaceScheme(targets: [("APP", "App.xcodeproj")], in: root + "/App.xcodeproj")
+
+        let listing = try listing(arguments: ["-project", "App.xcodeproj", "-scheme", "App", "test"])
+
+        XCTAssertEqual(listing.packagePaths, [])
+        XCTAssertEqual(listing.files, [root + "/App.swift"])
+    }
+
+    /// The packages that count of a test command that opens App.xcworkspace with the scheme App, by their paths.
+    private func packagesListed() throws -> [String] {
+        try listing(arguments: Self.workspaceTest).packagePaths
+            .map { String($0.dropFirst(root.count + 1)) }
+            .filter { !$0.hasPrefix("linked/") }
+            .sorted()
+    }
+
+    private func writePackages(_ folders: String...) throws {
+        for folder in folders {
+            try writePackage(folder)
+        }
+    }
+
+    /// Writes a workspace of App.xcodeproj and every package at the top of the root, whose scheme builds the target
+    /// App, which uses the product `product`.
+    private func writeApp(using product: [String: Any]) throws {
+        try writeProject(objects: [
+            "MAIN": group(children: []),
+            "REMOTE": ["isa": "XCRemoteSwiftPackageReference", "repositoryURL": "https://example.com/Remote.git"],
+            "PRODUCT": product,
+            "APP": target("App").merging(["packageProductDependencies": ["PRODUCT"]]) { _, new in new },
+        ])
+        let packages = try FileManager.default.contentsOfDirectory(atPath: root).filter { name in
+            FileManager.default.fileExists(atPath: "\(root)/\(name)/Package.swift")
+        }
+        try writeWorkspace((packages + ["App.xcodeproj"]).map { "group:" + $0 })
+        try writeWorkspaceScheme(targets: [("APP", "App.xcodeproj")])
+    }
+
+    private func write(_ text: String, to path: String) throws {
+        let file = root + "/" + path
+        try FileManager.default.createDirectory(
+            atPath: file.deletingLastPathComponent,
+            withIntermediateDirectories: true
+        )
+        try text.write(toFile: file, atomically: true, encoding: .utf8)
+    }
+}

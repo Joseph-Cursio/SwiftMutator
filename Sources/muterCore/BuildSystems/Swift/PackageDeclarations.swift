@@ -32,6 +32,21 @@ struct PackageDeclarations {
         return Set(manifests.flatMap(\.targets).compactMap(targetFolder))
     }
 
+    /// Whether it depends on a package that isn't local, whose own manifest can't be read here.
+    var dependsOnARemotePackage: Bool {
+        manifests.contains(where: \.dependsOnARemotePackage)
+    }
+
+    /// Whether it declares the product `name`.
+    func declares(product name: String) -> Bool {
+        manifests.contains { $0.products.contains(name) }
+    }
+
+    /// Whether it computes a product's name, so that it may have any.
+    var computesAProduct: Bool {
+        manifests.contains(where: \.computesAProduct)
+    }
+
     /// Where the files of `target` are. One without a folder of its own in the folder SwiftPM looks in is taken to
     /// have that whole folder, as the only target of its kind has.
     private func targetFolder(of target: ManifestVisitor.Target) -> FilePath? {

@@ -24,6 +24,7 @@ private final class SchemeReader: NSObject, XMLParserDelegate {
     var targets: [XcodeScheme.TargetReference] = []
     var testPlans: [String] = []
     var autocreatesATestPlan = false
+    var hasATestable = false
     /// The names of the elements the parser is in, outermost first, and whether each counts: a build action entry
     /// counts when it builds for testing.
     private var path: [(name: String, counts: Bool)] = []
@@ -47,6 +48,10 @@ private final class SchemeReader: NSObject, XMLParserDelegate {
             if let reference = attributes["reference"], isInTheTestAction {
                 testPlans.append(XcodeScheme.withoutContainerPrefix(reference))
             }
+            path.append((elementName, true))
+
+        case "TestableReference":
+            hasATestable = true
             path.append((elementName, true))
 
         case "BuildableReference":
@@ -91,6 +96,8 @@ struct XcodeScheme: Equatable {
     /// Whether Xcode makes a test plan of the scheme's own when it names none: of every test target that depends on
     /// a target it builds, which the file doesn't list.
     var autocreatesATestPlan = false
+    /// Whether its test action names a target to test, of a project or a package, rather than leave it to test plans.
+    var hasATestable = false
 
     /// The scheme in `text`, an `.xcscheme` file's; nil if it doesn't parse.
     init?(_ text: String) {
@@ -101,6 +108,7 @@ struct XcodeScheme: Equatable {
         targets = reader.targets
         testPlans = reader.testPlans
         autocreatesATestPlan = reader.autocreatesATestPlan
+        hasATestable = reader.hasATestable
     }
 
     init(targets: [TargetReference], testPlans: [String] = [], autocreatesATestPlan: Bool = false) {

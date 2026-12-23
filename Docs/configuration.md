@@ -242,7 +242,10 @@ coverage, those the tests never ran.
   reference names it too. The targets it builds are those the scheme `-scheme` names builds
   for testing, tests, or tests in its test plans, and those they depend on, link, embed or are
   hosted by, at any depth, and the local packages those use; when the scheme can't say, as with
-  no shared or user scheme file, or a test plan Xcode makes itself, every target counts. Not a
+  no shared or user scheme file, or a test plan Xcode makes itself, every target counts, and
+  every local package. A package that the workspace or a project only opens doesn't count, unless
+  something the scheme builds uses a remote package: that one's manifest, which SwiftMutator
+  doesn't read, may name any opened package. Not a
   file only a test target compiles, which is a test file, unless a target under test compiles it
   too, nor one no such target compiles, as an example's, an unused tool's or a script's. That reads the workspace or project
   the test command opens, and the projects it references; when it can't tell, as for a target an

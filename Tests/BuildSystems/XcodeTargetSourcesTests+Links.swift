@@ -321,12 +321,15 @@ extension XcodeTargetSourcesTests {
         XCTAssertTrue(listing.contains(root + "/Forks/yams-fork/Sources/Yams/Yams.swift"))
     }
 
-    /// Writes a package manifest in `folder`, relative to the root, that depends on the local packages at `paths`.
-    func writePackage(_ folder: String, naming paths: [String] = []) throws {
+    /// Writes a package manifest in `folder`, relative to the root, that depends on the local packages at `paths` and
+    /// declares one product, `product` as Swift code, or else a library named after the folder.
+    func writePackage(_ folder: String, naming paths: [String] = [], product: String? = nil) throws {
         let path = root + (folder.hasPrefix("/") ? "" : "/") + folder
         try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
         let dependencies = paths.map { #".package(path: "\#($0)")"# }.joined(separator: ", ")
-        try #"let package = Package(name: "\#(path.lastPathComponent)", dependencies: [\#(dependencies)])"#
+        let name = path.lastPathComponent
+        let declared = product ?? #".library(name: "\#(name)", targets: ["\#(name)"])"#
+        try #"let package = Package(name: "\#(name)", products: [\#(declared)], dependencies: [\#(dependencies)])"#
             .write(toFile: path + "/Package.swift", atomically: true, encoding: .utf8)
     }
 

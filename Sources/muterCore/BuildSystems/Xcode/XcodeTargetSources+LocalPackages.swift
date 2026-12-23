@@ -86,8 +86,7 @@ extension XcodeTargetSources {
                 let manifestPath = relative(manifest.path, to: root.canonicalPath)
                 throw Failure(reason: "\(manifestPath) depends on a local package by a path it can't read")
             }
-            let packages = LocalPackageDependencies.localPackageFolders(namedBy: url)
-                .map(\.path)
+            let packages = LocalPackageDependencies.localPackagePaths(namedBy: path)
                 .filter { roots.contains($0) || !rootFolders.contains($0.canonicalPath) }
                 .filter { fileManager.fileExists(atPath: $0 + "/Package.swift") }
                 .map { NamedPackage(path: $0, identity: FollowedPackages.identity(of: $0)) }

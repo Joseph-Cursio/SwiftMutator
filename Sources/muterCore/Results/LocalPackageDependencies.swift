@@ -301,12 +301,6 @@ enum LocalPackageDependencies {
         URL(fileURLWithPath: XcodeBuildConditions.lexicallyNormalized(path)).standardizedFileURL
     }
 
-    /// The local packages' folders the package manifests at the top of `folder` name with `.package(path:)`,
-    /// standardized.
-    static func localPackageFolders(namedBy folder: URL) -> [URL] {
-        packageManifests(in: folder).flatMap(packageFolders(namedIn:)).map(\.url)
-    }
-
     /// The paths of the local packages the package manifests at the top of the folder at `path` name with
     /// `.package(path:)`, in the manifests' order, with their `..` taken off by name.
     static func localPackagePaths(namedBy path: FilePath) -> [FilePath] {
@@ -314,7 +308,7 @@ enum LocalPackageDependencies {
     }
 
     /// A package manifest at the top of `folder` that depends on a local package by a path that isn't a literal one,
-    /// as `.package(path: root + "/Core")`, which `localPackageFolders(namedBy:)` can't follow; nil if none does.
+    /// as `.package(path: root + "/Core")`, which `localPackagePaths(namedBy:)` can't follow; nil if none does.
     static func manifestWithAComputedPackagePath(in folder: URL) -> URL? {
         packageManifests(in: folder).first { manifest in
             guard let text = try? String(contentsOf: manifest, encoding: .utf8) else { return false }

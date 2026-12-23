@@ -5,9 +5,9 @@ import Foundation
 /// The targets the scheme's test action builds count (`XcodeTestReach`), or every target when SwiftMutator can't tell
 /// which those are, but a test target and an aggregate one: a file only a test target compiles is a test file, as
 /// coverage takes it (`ProjectSourceFiles`). A file of a non-test target that a test target the scheme builds compiles
-/// itself counts too. A local Swift package's folder counts whole: its own manifest says what
-/// it compiles. It reads the workspace or project the test command opens, with `-workspace` or `-project` or else as
-/// xcodebuild finds one, and the projects those reference.
+/// itself counts too. A local Swift package that something built uses counts whole, its folder's every file: its own
+/// manifest says what it compiles. It reads the workspace or project the test command opens, with `-workspace` or
+/// `-project` or else as xcodebuild finds one, and the projects those reference.
 ///
 /// Links are followed as Xcode follows them. A package's manifest is read by the path the package was reached by, so
 /// that what one reached through a link names is looked for from the link, and a project's paths go from where
@@ -72,15 +72,13 @@ enum XcodeTargetSources {
         fileManager: FileSystemManager
     ) -> Result<Listing, Failure> {
         let arguments = configuration.testCommandArguments
-        let opened: Opened
+        var opened: Opened
         switch openedProjects(inProjectAt: root, arguments: arguments, fileManager: fileManager) {
         case let .success(found): opened = found
         case let .failure(failure): return .failure(failure)
         }
         var read = Read()
-        for package in opened.packages {
-            read.packages.addPackage(at: package)
-        }
+        read.openedPackages = Set(opened.packages)
         var toRead = opened.projects
         while let project = toRead.popLast() {
             let resolved = project.canonicalPath
@@ -101,22 +99,25 @@ enum XcodeTargetSources {
             }
         }
 
+        opened.packages = read.openedPackages.sorted()
         let reached = XcodeTestReach.reached(
             in: read.projects,
             readFrom: read.places,
-            container: opened.container,
+            opened: opened,
             arguments: arguments,
             fileManager: fileManager
         )
         var listing = read.listing(of: reached)
-        if let failure = addLocalPackagesTheyDependOn(
-            to: &listing,
-            roots: read.packages.packagePaths,
-            fileManager: fileManager,
-            root: root
-        ) {
-            return .failure(failure)
-        }
+        repeat {
+            if let failure = addLocalPackagesTheyDependOn(
+                to: &listing,
+                roots: read.openedPackages,
+                fileManager: fileManager,
+                root: root
+            ) {
+                return .failure(failure)
+            }
+        } while reached.map { read.addOpenedPackages(usedBy: &listing, of: $0) } ?? false
         addWhatLinksInTheFoldersLeadTo(to: &listing, fileManager: fileManager)
         return .success(listing)
     }
@@ -172,14 +173,12 @@ enum XcodeTargetSources {
     ) -> Failure? {
         let object = file.objects[id] ?? [:]
         guard object["isa"] as? String == "PBXNativeTarget" else {
-            for package in file.location(of: id).map(packages(below:)) ?? [] {
-                read.packages.addPackage(at: package)
-            }
+            read.openedPackages.formUnion(file.location(of: id).map(packages(below:)) ?? [])
             switch exceptionsAdding(from: id, of: file, named: named) {
             case let .success(added):
                 for (target, listing) in added {
                     guard let target else {
-                        read.packages.merge(listing)
+                        read.ofNoTarget.merge(listing)
                         continue
                     }
                     let key = XcodeTargetKey(project: project, id: target)
