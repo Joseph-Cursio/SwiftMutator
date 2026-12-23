@@ -1,6 +1,5 @@
 import Foundation
 @testable import muterCore
-import TestingExtensions
 import XCTest
 
 /// Whether the targets of a SwiftPM package narrow what a reuse tests again.
