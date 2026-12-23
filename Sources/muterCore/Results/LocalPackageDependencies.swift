@@ -71,6 +71,9 @@ enum LocalPackageDependencies {
         private var followed = FollowedPackages()
         /// What `inUse` said of each folder asked about: a package with several manifests is asked about once.
         private var answers: [URL: Set<FilePath>?] = [:]
+        /// The packages in use, by the paths they were named by: asking takes seconds, and isn't needed of a package
+        /// that names no others.
+        private var knownInUse: Set<FilePath> = []
         /// The packages each manifest read names: one followed again needn't be read again.
         private var named: [URL: [NamedPackage]] = [:]
 
@@ -96,9 +99,12 @@ enum LocalPackageDependencies {
                         toFollow.append(package)
                     }
                 }
-                guard !toFollow.isEmpty else { continue }
-                let used = await packagesUsed(by: manifest)
-                for package in toFollow where used?.contains(package.url.path.canonicalPath) ?? true {
+                if !toFollow.allSatisfy({ knownInUse.contains($0.url.path) }) {
+                    let used = await packagesUsed(by: manifest)
+                    toFollow = toFollow.filter { used?.contains($0.url.path.canonicalPath) ?? true }
+                    knownInUse.formUnion(toFollow.map(\.url.path))
+                }
+                for package in toFollow {
                     list(package)
                     let stops = await follow(package.manifests, within: within.union([package.identity]))
                         .subtracting([package.identity])

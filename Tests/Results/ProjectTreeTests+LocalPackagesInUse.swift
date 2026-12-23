@@ -2,6 +2,33 @@
 import XCTest
 
 extension ProjectTreeTests {
+    // Asking SwiftPM which packages one uses takes seconds, so it isn't asked of one that names only packages already
+    // known to be in use.
+    func test_aPackageThatNamesOnlyPackagesInUse_isntAskedAbout() async throws {
+        let root = project
+        project = "\(root)/App"
+        let names = (1...5).map { "Package\($0)" }
+        let list = { (names: [String]) in "[\(names.map { ".package(path: \"../\($0)\")" }.joined(separator: ", "))]" }
+        try write(["Package.swift": list(names)])
+        for (index, name) in names.enumerated() {
+            try write(["\(name)/Package.swift": list(Array(names[(index + 1)...].prefix(1)))], in: root)
+        }
+        let asked = Locked<[String]>([])
+        let inUse = Set(names.map { "\(root)/\($0)".canonicalPath })
+
+        let found = await LocalPackageDependencies.outside(
+            projectURL,
+            manifests: ["Package.swift"],
+            readIn: projectURL
+        ) { folder in
+            asked.change { $0.append(folder.lastPathComponent) }
+            return inUse
+        }
+
+        XCTAssertEqual(found.map(\.relativePath), names.map { "../\($0)" })
+        XCTAssertEqual(asked.value, ["App"])
+    }
+
     // A manifest's text doesn't say which of the packages it names are in effect, so each package that names one
     // outside the project is asked about, once for all its manifests. One it doesn't use is left out, with what that
     // one names. When a package can't tell, as Core can't here, all it names counts. An Xcode project has no branches,
