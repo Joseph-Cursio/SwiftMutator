@@ -109,9 +109,7 @@ Feature: FlipBooleanLiteral turns true into false, and false into true
         | while true, a { g() }             |
         | x = if true { 1 } else { 2 }      |
 
-    # The compiler sees through these markers too, so these should be left alone as well. Today they are flipped:
-    # https://github.com/Joseph-Cursio/SwiftMutator/issues/457. An await does the same.
-    @wip
+    # The compiler sees through these markers too, with a warning that the literal doesn't need one.
     Scenario Outline: <code> is left alone, whatever marker is in front of the literal
       Given the Swift file:
         """swift
@@ -124,6 +122,7 @@ Feature: FlipBooleanLiteral turns true into false, and false into true
         | code                               |
         | while unsafe true { g() }          |
         | while try true { g() }             |
+        | if a, await true { g() }           |
         | repeat { g() } while unsafe (true) |
 
     Scenario Outline: The literal in <code> is only part of a condition, so it is flipped

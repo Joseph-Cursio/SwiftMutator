@@ -72,6 +72,33 @@ final class FlipBooleanLiteralOperatorTests: MuterTestCase {
         }
     }
 
+    // A `try`, `await` or `unsafe` in front changes nothing for the compiler, beyond a warning that it isn't needed.
+    func test_aWholeConditionBehindAMarker_isLeftAlone() throws {
+        for marker in ["try", "try!", "await", "unsafe", "try await", "try await unsafe"] {
+            for code in [
+                "if \(marker) true {}",
+                "if a, \(marker) true {}",
+                "guard \(marker) true else { return }",
+                "while \(marker) true {}",
+                "while \(marker) (true) {}",
+                "while (\(marker) true) {}",
+                "repeat {} while \(marker) true",
+                "_ = if \(marker) true { 1 } else { 2 }",
+            ] {
+                XCTAssertEqual(try mutants(of: "func f() { \(code) }"), [], code)
+            }
+        }
+    }
+
+    // Here the marker covers more than the literal, or isn't in a condition.
+    func test_aLiteralBehindAMarkerElsewhere_isFlipped() throws {
+        XCTAssertEqual(try mutants(of: "func f() { while try true && a {} }"), ["while try false && a {}"])
+        XCTAssertEqual(try mutants(of: "func f() { while unsafe !true {} }"), ["while unsafe !false {}"])
+        XCTAssertEqual(try mutants(of: "func f() { if try g(true) {} }"), ["if try g(false) {}"])
+        XCTAssertEqual(try mutants(of: "func f() { _ = unsafe true }"), ["_ = unsafe false"])
+        XCTAssertEqual(try mutants(of: "func f() { return try true }"), ["return try false"])
+    }
+
     // The compiler sees through these too, to a loop that never ends or a branch always taken, so a flip can fail to
     // build and be left out as a build error. But none is a whole condition, so each gets its mutant.
     func test_aLiteralTheCompilerSeesThrough_isFlipped() throws {

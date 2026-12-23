@@ -48,14 +48,20 @@ enum FlipBooleanLiteralOperator {
 private extension BooleanLiteralExprSyntax {
     /// `while true` is an endless loop to the compiler, and `if true` a branch it always takes, which lets the code
     /// after them go without a `return` or a value it needs. Flipped, neither compiles. Nor does either test anything.
-    /// A clause of a list counts too, as `if a, true` runs as `if a` does, but a literal under a `!` doesn't.
+    /// A clause of a list counts too, as `if a, true` runs as `if a` does, but a literal under a `!` doesn't. The
+    /// compiler sees through parentheses, and through a `try`, `await` or `unsafe` the literal doesn't need.
     var isAWholeCondition: Bool {
         var parent = parent
-        while let tuple = parent?.as(LabeledExprSyntax.self)?.parent?.parent?.as(TupleExprSyntax.self),
-              tuple.elements.count == 1 {
-            parent = tuple.parent
+        while true {
+            if let tuple = parent?.as(LabeledExprSyntax.self)?.parent?.parent?.as(TupleExprSyntax.self),
+               tuple.elements.count == 1 {
+                parent = tuple.parent
+            } else if let marker = parent?.as(ExprSyntax.self), marker.isAnEffectMarker {
+                parent = marker.parent
+            } else {
+                return parent?.is(ConditionElementSyntax.self) == true || parent?.is(RepeatStmtSyntax.self) == true
+            }
         }
-        return parent?.is(ConditionElementSyntax.self) == true || parent?.is(RepeatStmtSyntax.self) == true
     }
 
     /// Flipping `case true:` leaves two `case false:` and a `switch` that isn't exhaustive, and so does
