@@ -139,7 +139,7 @@ struct ScoreDropCheck: Equatable, Sendable {
     static func notChecked(of outcome: MutationTestOutcome, progress: ScoreGate.Progress?) -> NotChecked? {
         if outcome.mutant != nil { return .oneMutant }
         if outcome.shards != nil { return .shard }
-        if outcome.sample != nil { return .sample }
+        if outcome.sampleLeftSomeOut { return .sample }
         if outcome.since != nil { return .since }
         if !outcome.filesToMutate.isEmpty { return .filesToMutate }
         if progress != nil || outcome.sampleIsCutShort { return .unfinished }

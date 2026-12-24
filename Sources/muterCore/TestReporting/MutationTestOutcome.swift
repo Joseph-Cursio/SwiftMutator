@@ -13,7 +13,7 @@ struct MutationTestOutcome: Equatable {
     /// merged when some are missing; nil for a whole run.
     let shards: ShardScope?
     /// What `--sample` took; nil without it.
-    let sample: SampleSelection?
+    var sample: SampleSelection?
     /// Whether the results of `sample` are cut short: a run, or a shard's, stopped before every mutant it set out to
     /// test had a result. They are then its first files', not a random part of the sample, so the score has no margin.
     /// A shard's results are a random part of it, as its hash doesn't depend on the seed.
@@ -120,11 +120,16 @@ struct MutationTestOutcome: Equatable {
         self.run = run
     }
 
+    /// Whether a sample left any mutant out. One that held them all is the whole run, whatever `--sample` was given.
+    var sampleLeftSomeOut: Bool {
+        sample?.isPartial == true
+    }
+
     /// Whether a file's mutants may be missing from these results although the code is there: `--mutant`, `--shard`,
     /// `--sample` and `--since --changed-lines` test some of a file's mutants, and a run that stopped has tested only
     /// some. A plain `--since` tests whole files. `sampleIsCutShort` is set for any run that stopped, sampled or not.
     var leavesOutSomeMutants: Bool {
-        mutant != nil || shards != nil || sample != nil || since?.changedLines == true || sampleIsCutShort
+        mutant != nil || shards != nil || sampleLeftSomeOut || since?.changedLines == true || sampleIsCutShort
     }
 
     /// Why results whose `uncoveredMutants` aren't known make no baseline file, in a clause.
@@ -136,7 +141,8 @@ struct MutationTestOutcome: Equatable {
     /// file is then compared only at its own key (`BaselineMatches`), as one for a mutant left out could take an
     /// identical one tested.
     var leavesOutUnknownMutants: Bool {
-        unselectedMutants == nil && (shards != nil || sample != nil || since?.changedLines == true || sampleIsCutShort)
+        let leftSomeOut = shards != nil || sampleLeftSomeOut || since?.changedLines == true || sampleIsCutShort
+        return unselectedMutants == nil && leftSomeOut
     }
 
     /// Why these results make no baseline file, which holds a whole run's survivors, in a clause: "the run tested
@@ -147,7 +153,7 @@ struct MutationTestOutcome: Equatable {
     var whyNoBaselineFile: String? {
         if mutant != nil { return "the run tested one mutant (--mutant)" }
         if let shards { return "the results are only \(shards.named)'s" }
-        if sample != nil { return "the run tested a sample (--sample)" }
+        if sampleLeftSomeOut { return "the run tested a sample (--sample)" }
         if since != nil { return "the run tested only the code --since chose" }
         if !filesToMutate.isEmpty { return "the run tested only the files --files-to-mutate chose" }
         if sampleIsCutShort { return "the run didn't test every mutant it discovered" }

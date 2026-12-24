@@ -37,6 +37,7 @@ extension BaselineFileTests {
         since.baselineScope = scope
         var files = whole
         files.filesToMutate = ["Sources/A.swift"]
+        let sample = SampleSelection(size: 1, seed: 1, mutantsSampledFrom: 4, mutantsSampled: 1)
         let cases: [(MutationTestOutcome, String)] = [
             (MutationTestOutcome(mutations: whole.mutations, mutant: "A.swift:1:9 SwapTernary"), "(--mutant)"),
             (
@@ -46,6 +47,7 @@ extension BaselineFileTests {
                 ),
                 "the results are only shard 1 of 2's"
             ),
+            (MutationTestOutcome(mutations: whole.mutations, sample: sample), "(--sample)"),
             (since, "the code --since chose"),
             (files, "--files-to-mutate"),
             (MutationTestOutcome(mutations: whole.mutations, sampleIsCutShort: true), "didn't test every mutant"),
@@ -66,6 +68,21 @@ extension BaselineFileTests {
             stopped.plainLine,
             "No baseline file was saved to \(target): the run didn't finish, and a baseline file holds a whole run's "
                 + "survivors."
+        )
+    }
+
+    // `--sample` with a number past the project's mutants holds them all, so it's a whole run.
+    func test_aSampleThatHeldEveryMutant_makesABaselineFile() {
+        var sampled = MutationTestOutcome(
+            mutations: [.make(testSuiteOutcome: .passed, key: key("A.swift", 1))],
+            sample: SampleSelection(size: 9, seed: 1, mutantsSampledFrom: 1, mutantsSampled: 1)
+        )
+        sampled.baselineScope = scope
+        let target = "\(directory)/b.yml"
+
+        XCTAssertEqual(
+            BaselineFileSaving.save(sampled, to: target, version: "0.1.0", using: FileManager.default),
+            .saved(path: target)
         )
     }
 

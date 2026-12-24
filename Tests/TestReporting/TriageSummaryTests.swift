@@ -179,6 +179,10 @@ final class TriageSummaryTests: MuterTestCase {
             MutationTestOutcome(shards: ShardScope(indices: [0], count: 2, mutantsInAllShards: 9)).leavesOutSomeMutants
         )
         XCTAssertTrue(MutationTestOutcome(sampleIsCutShort: true).leavesOutSomeMutants, "a run that stopped")
+        for (discovered, leavesSomeOut) in [(9, true), (2, false)] {
+            let sample = SampleSelection(size: 2, seed: 1, mutantsSampledFrom: discovered, mutantsSampled: 2)
+            XCTAssertEqual(MutationTestOutcome(sample: sample).leavesOutSomeMutants, leavesSomeOut)
+        }
     }
 
     func test_aMutantThatsNotNamedByAKey_isntLabelled() {

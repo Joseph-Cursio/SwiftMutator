@@ -206,7 +206,8 @@ symmetric margin, gave 5.0 points. Every one of the 200 verdicts was the whole r
   after a small change mostly the same one, so a trend line moves with the tests rather than with
   the sample. Give `--seed S` to keep it; without one, SwiftMutator chooses one and says which.
 - **About N:** a place's repeats are in the sample or out of it together, so it can hold a few more
-  than N. With no more than N mutants, it holds them all, and is the whole run.
+  than N. With no more than N mutants, it holds them all, and is the whole run: the
+  checks against a baseline file judge it as one, and `report --write-baseline` makes a file of it.
 - **The reports say how close the score is.** The plain and HTML reports say the score is from a
   sample of N of M mutants, and give the range a whole run's score is in at 95% confidence: "a
   whole run's score is from 72.4% to 79.3%". The JSON report gives them as `sample`, the range as

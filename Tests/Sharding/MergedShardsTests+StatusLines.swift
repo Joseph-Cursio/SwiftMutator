@@ -35,6 +35,24 @@ extension MergedShardsTests {
         )
     }
 
+    // Both sampled the same 3 mutants, but one shard's run discovered more, as its tests ran more code. The merge is of
+    // a sample whichever shard is first, so it isn't taken for a whole run's results.
+    func test_shardsOfOneSample_whichOnlySomeRunsHeldWhole_areASample() throws {
+        let whole = SampleSelection(size: 3, seed: 7, mutantsSampledFrom: 3, mutantsSampled: 3)
+        let partial = SampleSelection(size: 3, seed: 7, mutantsSampledFrom: 5, mutantsSampled: 3)
+        for (first, second, expected) in [
+            (whole, partial, partial), (partial, whole, partial), (whole, whole, whole),
+        ] {
+            let outcome = try merge(
+                file("/a/results.jsonl", header(1, sample: first), sum3, sum9, end()),
+                file("/b/results.jsonl", header(2, sample: second), alpha5, end())
+            ).mutationTestOutcome()
+
+            XCTAssertEqual(outcome.sample, expected)
+            XCTAssertEqual(outcome.sampleLeftSomeOut, expected == partial)
+        }
+    }
+
     // A shard's hash doesn't depend on the seed, so the shards given are a random part of the sample, whichever are
     // missing; one given with fewer results than mutants tested its first files only.
     func test_theShardsOfASample_haveAMargin_unlessOneGivenIsCutShort() throws {

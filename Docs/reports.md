@@ -313,7 +313,8 @@ swift-mutator triage 'Sources/Lint/Rules.swift:42:17 RelationalBoundary' --remov
   JSON report lists them all.
 - **Results of part of a project.** Results that leave out some of a file's mutants say nothing about
   those, so no label follows its code in them, and a label whose mutant isn't in them matches nothing.
-  That goes for `--mutant`, `--shard`, `--sample`, `--since --changed-lines` and a run that stopped.
+  That goes for `--mutant`, `--shard`, a `--sample` that left mutants out, `--since --changed-lines`
+  and a run that stopped.
   A plain `--since` tests whole files, so its labels in those files follow as usual.
 - **Removing a label.** `--remove` with `--results` removes the label on the mutant at the place those
   results show, or a label matching no mutant in them. Without `--results` it takes the key the file
