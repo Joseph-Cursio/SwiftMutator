@@ -274,8 +274,9 @@ swift-mutator triage 'Sources/Lint/Rules.swift:42:17 RelationalBoundary' --remov
 - **The labels.** `missing-test`, `equivalent`, `out-of-scope` and `tool-limitation`.
 - **Which mutants take one.** Those that survived, timed out or no test reached in the run `--results` names, its
   results file or a log folder. The mutant is named as `--mutant` names one, and a name that fits
-  several lists them. Labelling a mutant again replaces its label, and keeps every other, saving
-  those that followed their code at their new places.
+  several lists them, quoted, ready to paste, and says which take no label. Labelling a mutant again
+  replaces its label, and keeps every other, saving those that followed their code at their new
+  places.
 - **It changes no score.** Not the headline score, not `--fail-under`, not `summary.json`. A label
   is someone's word, which a CI job's threshold shouldn't rest on, and `equivalent` is often wrong.
 - **What the reports show.** The plain text, HTML and JSON reports mark each labelled survivor, and

@@ -192,7 +192,8 @@ struct Triage: ParsableCommand {
             throw MuterError.literal(reason: "There is no triage file at \(triagePath).")
         }
 
-        let named: [TriageEntry]
+        // Each label, by the key that names it here.
+        let named: [(key: MutantKey, entry: TriageEntry)]
         if let run {
             let wanted = Self.relative(reference, in: run.outcome)
             let matches = TriageMatches(
@@ -200,25 +201,32 @@ struct Triage: ParsableCommand {
                 against: run.mutants,
                 following: !run.outcome.leavesOutSomeMutants
             )
-            let onMutants = matches.matches
-                .filter { match in
-                    run.mutants[match.index].key.flatMap(MutantKey.init(wholeDescription:)).map(wanted.matches) ?? false
-                }
-                .map(\.entry)
-            named = onMutants.isEmpty ? matches.unmatched.filter { wanted.matches($0.mutant) } : onMutants
+            let keys = run.mutants.map { $0.key.flatMap(MutantKey.init(wholeDescription:)) }
+            // Named among every mutant and every label, so that the whole key of one never names another's label.
+            let known = keys.compactMap(\.self) + triage.entries.map(\.mutant)
+            let wantedKeys = Set(wanted.named(among: known) { $0 })
+            let onMutants = matches.matches.compactMap { match in
+                keys[match.index].flatMap { wantedKeys.contains($0) ? (key: $0, entry: match.entry) : nil }
+            }
+            named = onMutants.isEmpty
+                ? matches.unmatched.filter { wantedKeys.contains($0.mutant) }.map { (key: $0.mutant, entry: $0) }
+                : onMutants
         } else {
             let wanted = reference.relative(
                 toFirstOf: [URL(fileURLWithPath: fileManager.currentDirectoryPath, isDirectory: true)]
             )
-            named = triage.entries.filter { wanted.matches($0.mutant) }
+            named = wanted.named(among: triage.entries, by: \.mutant).map { (key: $0.mutant, entry: $0) }
         }
 
-        guard let entry = named.first else {
+        guard let entry = named.first?.entry else {
             throw MuterError.literal(reason: "\(triagePath) has no label for \(reference).")
         }
         guard named.count == 1 else {
-            let keys = named.map { "  \($0.mutant)" }.joined(separator: "\n")
-            throw MuterError.literal(reason: "\(reference) names \(named.count) labelled mutants:\n\(keys)")
+            // Quoted for a shell, as each key has a space before its operator.
+            let keys = named.map { "  " + Logger.shellQuoted($0.key.description) }.joined(separator: "\n")
+            throw MuterError.literal(
+                reason: "\(reference) names \(named.count) labelled mutants; give one of:\n\(keys)"
+            )
         }
         triage.entries.removeAll { $0.mutant == entry.mutant }
         try triage.save(using: fileManager)
@@ -244,21 +252,27 @@ struct Triage: ParsableCommand {
         )
     }
 
-    /// The one mutant in `run` that `reference` names, or why there isn't one.
+    /// The one mutant in `run` that `reference` names, or why there isn't one. When it names several, each is listed,
+    /// quoted for a shell, and one that takes no label says so, as it isn't one to give.
     private static func oneMutant(
         _ reference: MutantReference,
         in run: Results
     ) throws -> AppliedMutationOperator {
         let wanted = relative(reference, in: run.outcome)
-        let named = run.mutants.filter { mutant in
-            mutant.key.flatMap(MutantKey.init(wholeDescription:)).map(wanted.matches) ?? false
-        }
+        let named = wanted.named(among: run.mutants) { $0.key.flatMap(MutantKey.init(wholeDescription:)) }
         guard let first = named.first else {
             throw MuterError.literal(reason: "These results have no mutant at \(reference).")
         }
         guard named.count == 1 else {
-            let keys = named.compactMap(\.key).map { "  \($0)" }.joined(separator: "\n")
-            throw MuterError.literal(reason: "\(reference) names \(named.count) mutants; give one of:\n\(keys)")
+            let listed = named.map { mutant in
+                "  " + Logger.shellQuoted(mutant.key ?? "") + (mutant.takesATriageLabel
+                    ? ""
+                    : ": \(MutantVerdict(mutant.testSuiteOutcome).words(1)), so it takes no label")
+            }
+            let offer = named.contains(where: \.takesATriageLabel) ? "give one of" : "none of them takes a label"
+            throw MuterError.literal(
+                reason: "\(reference) names \(named.count) mutants; \(offer):\n" + listed.joined(separator: "\n")
+            )
         }
         return first
     }
