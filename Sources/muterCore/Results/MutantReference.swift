@@ -4,7 +4,7 @@ import Foundation
 /// A mutant as a person names it: a place, `path:line[:column]`, then optionally its operator and its repeat, as
 /// `MutantKey.description` prints a key. The path may be the end of the key's, down to the file name, as the progress
 /// lines give it (`Bar.swift:12:9`), and the column may be left out, as the plain-text report does (`Bar.swift:12`).
-/// What isn't given matches anything.
+/// What isn't given matches anything. An absolute path is whole, so it names that file alone.
 struct MutantReference: Hashable, CustomStringConvertible {
     /// As given, without a leading `./`: relative to the mutated project's root, the end of such a path, or absolute.
     let path: String
@@ -14,19 +14,25 @@ struct MutantReference: Hashable, CustomStringConvertible {
     /// Which of the mutants at one place with one operator, counting from 0 as a key does: ` (#3)` gives 2. Nil when
     /// none is given.
     let occurrence: Int?
+    /// The paths this looks for in a key, each whole, once `relative(toFirstOf:)` has made an absolute
+    /// path relative: `path`, and also that with the links in its folders resolved, when that differs. Empty when
+    /// `path` may be the end of a key's.
+    let wholePaths: [String]
 
     init(
         path: String,
         line: Int,
         column: Int? = nil,
         mutationOperatorId: MutationOperator.Id? = nil,
-        occurrence: Int? = nil
+        occurrence: Int? = nil,
+        wholePaths: [String] = []
     ) {
         self.path = path
         self.line = line
         self.column = column
         self.mutationOperatorId = mutationOperatorId
         self.occurrence = occurrence
+        self.wholePaths = wholePaths
     }
 
     /// `path:line[:column]`, then ` Operator` and ` (#n)` when they were given: the text a key's description gives
@@ -124,7 +130,7 @@ struct MutantReference: Hashable, CustomStringConvertible {
 
     /// Whether this is all of `key`, which has no repeat when it is the first at its place.
     private func isWhole(_ key: MutantKey) -> Bool {
-        path == key.path
+        (key.path == path || wholePaths.contains(key.path))
             && line == key.line
             && column == key.column
             && mutationOperatorId == key.mutationOperatorId
@@ -132,25 +138,44 @@ struct MutantReference: Hashable, CustomStringConvertible {
     }
 
     /// Whether `keyPath`, a key's path, is this reference's or ends with it after a `/`: `Bar.swift` names
-    /// `Sources/Foo/Bar.swift`, and `ar.swift` doesn't.
+    /// `Sources/Foo/Bar.swift`, and `ar.swift` doesn't. An absolute path names only its file.
     func matchesPath(_ keyPath: String) -> Bool {
-        keyPath == path || keyPath.hasSuffix("/" + path)
+        wholePaths.isEmpty
+            ? keyPath == path || keyPath.hasSuffix("/" + path)
+            : wholePaths.contains(keyPath)
     }
 
     /// This reference with its path made relative to the first of `roots` it is inside, as a key's is, so that an
-    /// absolute path in the project or in its copy matches the key; otherwise as it is. A path spelled through a
-    /// symbolic link, as `/tmp` is `/private/tmp`, is inside a root when its folder, resolved, is inside the root,
-    /// resolved: `getcwd()` gives the project's path resolved, and a shell's `$PWD` often doesn't. The file's own name
-    /// isn't resolved, so a mutated file that is itself a link still names the link, as its key does.
+    /// absolute path in the project or in its copy matches the keys of that file and no other; otherwise as it is.
+    ///
+    /// The path may go through a link to the project, as `/tmp` is `/private/tmp`: `getcwd()` gives the project's path
+    /// resolved, and a shell's `$PWD` often doesn't. It may also go through a linked folder in the project, which a
+    /// package's keys have resolved, and `--files-to-mutate` keeps as spelled, so the part of it in the project is
+    /// taken both ways. A link is known only while it is on disk. The real path of a file whose key is spelled through
+    /// a link isn't found. The file's own name isn't resolved, so a mutated file that is itself a link still names the
+    /// link, as its key does.
     func relative(toFirstOf roots: [URL]) -> Self {
         guard path.hasPrefix("/") else { return self }
-        if let relative = Self.relative(path, toFirstOf: roots) {
-            return with(path: relative)
-        }
         let resolvedPath = ProjectTree.resolved(path.deletingLastPathComponent)
             .appendingPathComponent(path.lastPathComponent)
         let resolvedRoots = roots.map { URL(fileURLWithPath: ProjectTree.resolved($0.path)) }
-        return Self.relative(resolvedPath, toFirstOf: resolvedRoots).map(with(path:)) ?? self
+        let spelled = resolvedRoots.lazy.compactMap { Self.rest(of: path, below: $0.path) }.first
+        let resolved = Self.relative(resolvedPath, toFirstOf: resolvedRoots)
+        let found = [spelled, resolved == spelled ? nil : resolved].compactMap(\.self)
+        return found.first.map { with(path: $0, wholePaths: found) } ?? self
+    }
+
+    /// The part of `path` below the nearest of its folders that is `root`, a path with its links resolved, whatever
+    /// link leads there, or nil when none is.
+    private static func rest(of path: String, below root: String) -> String? {
+        var folder = URL(fileURLWithPath: path).standardizedFileURL
+        var rest: [String] = []
+        while folder.path != "/" {
+            rest.insert(folder.lastPathComponent, at: 0)
+            folder.deleteLastPathComponent()
+            if ProjectTree.resolved(folder.path) == root { return rest.joined(separator: "/") }
+        }
+        return nil
     }
 
     /// `path` relative to the first of `roots` it is inside, or nil when it is inside none.
@@ -160,14 +185,15 @@ struct MutantReference: Hashable, CustomStringConvertible {
             .first { $0 != path }
     }
 
-    /// This reference with `path` in place of its own.
-    private func with(path: String) -> Self {
+    /// This reference with `path` in place of its own, and `wholePaths`.
+    private func with(path: String, wholePaths: [String]) -> Self {
         Self(
             path: path,
             line: line,
             column: column,
             mutationOperatorId: mutationOperatorId,
-            occurrence: occurrence
+            occurrence: occurrence,
+            wholePaths: wholePaths
         )
     }
 
