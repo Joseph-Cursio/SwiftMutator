@@ -162,9 +162,7 @@ Feature: How the mutation score is counted
         | file                | line |
         | Sources/Stock.swift | 1    |
 
-    # The HTML report lists it by its path, among the others (#498).
-    @wip
-    Scenario: Every report lists a file no test ran after the files with mutants
+    Scenario: A file no test ran is listed after the files with mutants
       Given mutants with these results:
         | file                | outcome                      |
         | Sources/Price.swift | mutant killed (test failure) |

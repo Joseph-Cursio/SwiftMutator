@@ -157,7 +157,8 @@ struct MuterTestReport: Equatable, Codable {
     }
 
     /// Each file's report, by path, with each kill only `suspects` were recorded failing for marked, and each mutant's
-    /// line from `sources`.
+    /// line from `sources`. The files no test ran come last, by path too, and every report made from this one
+    /// keeps the order.
     private static func fileReports(
         from outcome: MutationTestOutcome,
         suspects: Set<FailedTestLine.TestIdentity>,
@@ -211,7 +212,7 @@ struct MuterTestReport: Equatable, Codable {
             )
         }
 
-        return scoreOfFiles + scoreOfFilesWithoutCoverage
+        return scoreOfFiles + scoreOfFilesWithoutCoverage.sorted()
     }
 
     enum CodingKeys: String, CodingKey {
