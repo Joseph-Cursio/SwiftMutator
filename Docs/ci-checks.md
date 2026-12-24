@@ -251,7 +251,8 @@ is read as the run starts, and replaced at the end.
   `baseline` refuses them, and `maxNewSurvivors` and `maxScoreDrop`, as a configuration error, 255.
   A run that stops writes none, and says so in a warning, as for a report that
   couldn't be saved; that changes no exit status. So does a run whose every mutant was a build error,
-  which tested none. `report --write-baseline` writes one from a results file of a run that
+  or one with `--baseline` that found only mutants of code no test ran, as neither tested any; without
+  a file to compare with, such a run finds nothing to mutate, and exits with 255. `report --write-baseline` writes one from a results file of a run that
   finished, or from every shard of a split, merged, when the shards discovered the same mutants;
   not from results that don't record the mutants of code no test ran, as an older SwiftMutator's,
   with coverage on, don't, and `report --baseline` of those says new code no test ran isn't seen.
