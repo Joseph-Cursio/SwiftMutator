@@ -107,11 +107,15 @@ extension RunCommandTests {
         ]
     }
 
-    /// Test plans refused for being of a newer format, or for a missing copy.
+    /// Test plans refused for being of a newer format, or for a copy that is missing or an older SwiftMutator's.
     static var refusedTestPlans: [TestPlanRefused] {
         [
             TestPlanRefused(path: "/code/x/muter-mappings.json", reason: .newerFormat(found: 3)),
             TestPlanRefused(path: "/code/x/muter-mappings.json", reason: .copyMissing(path: "/code/x_mutated")),
+            TestPlanRefused(
+                path: "/code/x/muter-mappings.json",
+                reason: .codeTooOld(mutatedProject: "/code/x_mutated")
+            ),
         ]
     }
 

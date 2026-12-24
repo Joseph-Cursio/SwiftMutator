@@ -41,7 +41,8 @@
 - **7** when `run-without-mutating` refuses a test plan that might not describe the project, or
   can't be tested as it is: one in a newer format, run in another folder than its project's that
   has a configuration, one whose mutated files changed in the project since it was made, or whose
-  copy of the project isn't there (see [The test plan](test-plan.md#when-a-plan-is-refused)).
+  copy of the project isn't there, is an older SwiftMutator's or has lost a mutant's switch
+  (see [The test plan](test-plan.md#when-a-plan-is-refused)).
   Nothing was tested. `mutate-without-running` exits with 7 too when it won't make the plan again
   over a copy fixed by hand (see [Making the plan again](test-plan.md#making-the-plan-again)). The message says what would let it through, such as `--plan-ignoring`. A
   folder without `muter.conf.yml`, and no `--configuration`, stops on that first, with 255.

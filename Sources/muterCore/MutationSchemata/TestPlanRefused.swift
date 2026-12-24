@@ -14,6 +14,11 @@ enum TestPlanRefusal: Equatable, CustomStringConvertible {
     /// The plan's copy of the project, at this absolute path, isn't there: it was removed, or moved, or the project
     /// was moved without it.
     case copyMissing(path: String)
+    /// The mutated code in the plan's copy, at this absolute path, was made by a SwiftMutator from before the
+    /// active-mutant file, which a `swift test` run names its mutant in.
+    case codeTooOld(mutatedProject: String)
+    /// Files of the plan's copy whose code lacks the switches of some of their mutants, or can't be read.
+    case switchesMissing([CheckMutantSwitches.Gap])
 
     var description: String {
         switch self {
@@ -34,7 +39,34 @@ enum TestPlanRefusal: Equatable, CustomStringConvertible {
         case let .copyMissing(path):
             return "its copy of the project isn't at \(path). If the copy was moved, or the project without it, move "
                 + "the copy there. Otherwise make the plan again with `swift-mutator mutate-without-running`."
+
+        case let .codeTooOld(mutatedProject):
+            return "its copy of the project, \(mutatedProject), was made by an older SwiftMutator. The copy's code "
+                + "never reads the file this one names each `swift test` run's mutant in, so every mutant would "
+                + "survive. Make the plan again with `swift-mutator mutate-without-running`."
+
+        case let .switchesMissing(gaps):
+            return Self.describe(gaps)
         }
+    }
+
+    /// The mutants without a switch, or the files that can't be read, and what to do. A copy whose code changed isn't
+    /// made again without `--discard-fixes` (`CheckPlanCopyForFixes`), as the change may be a fix made by hand.
+    private static func describe(_ gaps: [CheckMutantSwitches.Gap]) -> String {
+        let onlyUnreadable = gaps.allSatisfy(\.unreadable)
+        let opening = onlyUnreadable
+            ? "its copy of the project can't be checked."
+            : "its copy of the project no longer holds the code it was made with."
+        let remedy = onlyUnreadable
+            ? "Make the files readable"
+            : "The copy may have been edited, a build step may have rewritten it, or another SwiftMutator may have "
+                + "made it again. Put the files back as they were"
+        return """
+        \(opening) \(CheckMutantSwitches.description(of: gaps))
+
+        \(remedy), or make the plan again with `swift-mutator mutate-without-running --discard-fixes`, which removes \
+        any fix made by hand in the copy: keep those elsewhere first.
+        """
     }
 
     /// The changed files, up to `ResumeRefusal.changedFilesNamed` of them by name, and the flags that would let those

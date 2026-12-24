@@ -201,7 +201,7 @@ struct CompileRecovery {
         let missing = CheckMutantSwitches.mutantsWithoutASwitch(in: code, of: mapping)
         guard missing.isEmpty else {
             let gap = CheckMutantSwitches.Gap(mapping: mapping, missing: missing, unreadable: false)
-            throw MuterError.literal(reason: CheckMutantSwitches.reason(for: [gap], usingTestPlan: false))
+            throw MuterError.literal(reason: CheckMutantSwitches.reason(for: [gap]))
         }
         do {
             try writeFile(code, mapping.filePath)

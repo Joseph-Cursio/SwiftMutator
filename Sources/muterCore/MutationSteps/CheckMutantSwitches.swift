@@ -1,10 +1,10 @@
 import Foundation
 
-/// Stops the run when a mutant's switch isn't in the mutated project's code. Such a mutant's tests would run the
-/// original code, pass, and record a survivor: twice before, a rewrite that silently inserted no switch turned every
-/// mutant into one (see `CodeBlockKey` and `MuterRewriter.visit(_:)` on nested blocks). It reads the files back from
-/// disk after `ApplySchemata`, and before a test plan's mutants are tested, as its code may have been edited by hand
-/// since the plan was made, so it comes after `LockMutatedProject`.
+/// Stops the run, or refuses the test plan, when a mutant's switch isn't in the mutated project's code. Such a mutant's
+/// tests would run the original code, pass, and record a survivor: twice before, a rewrite that silently inserted no
+/// switch turned every mutant into one (see `CodeBlockKey` and `MuterRewriter.visit(_:)` on nested blocks). It reads
+/// the files back from disk after `ApplySchemata`, and before a test plan's mutants are tested, as its code may have
+/// been edited by hand since the plan was made, so it comes after `LockMutatedProject`.
 ///
 /// A switch is found by its mutant's ID as a quoted string, which is all a switch made by any SwiftMutator has in
 /// common. The environment cache a switch reads isn't checked: a switch without it fails the build every mutant
@@ -31,14 +31,15 @@ struct CheckMutantSwitches: MutationStep {
                 gaps.append(Gap(mapping: mapping, missing: missing, unreadable: false))
             }
         }
-        guard gaps.isEmpty else {
-            throw MuterError.literal(reason: Self.reason(for: gaps, usingTestPlan: state.runOptions.isUsingTestPlan))
+        guard !gaps.isEmpty else { return [] }
+        if let plan = state.runOptions.testPlanURL {
+            throw TestPlanRefused(path: plan.path, reason: .switchesMissing(gaps))
         }
-        return []
+        throw MuterError.literal(reason: Self.reason(for: gaps))
     }
 
     /// A file whose code lacks some of its mutants' switches, or can't be read.
-    struct Gap {
+    struct Gap: Equatable {
         let mapping: SchemataMutationMapping
         let missing: MutationSchemata
         let unreadable: Bool
@@ -52,34 +53,42 @@ struct CheckMutantSwitches: MutationStep {
         return mapping.mutationSchemata.filter { !betweenQuotes.contains($0.id) }
     }
 
-    /// Why the run stopped: each file and the mutants it lacks, and what to do.
-    static func reason(for gaps: [Gap], usingTestPlan: Bool) -> String {
-        let missing = gaps.map(\.missing.count).reduce(0, +)
+    /// Why a run that rewrote the code itself stopped, and what to do. A test plan is refused instead, in the words of
+    /// `TestPlanRefusal`.
+    static func reason(for gaps: [Gap]) -> String {
+        """
+        SwiftMutator stopped before testing: \(description(of: gaps))
+
+        This is a bug in SwiftMutator's rewriting: please report it with the files and mutants named here.
+        """
+    }
+
+    /// How many mutants have no switch, what would come of them, and each file with the mutants it lacks. A file that
+    /// can't be read may hold its switches, so its mutants aren't counted among those without one.
+    static func description(of gaps: [Gap]) -> String {
+        let missing = gaps.filter { !$0.unreadable }.map(\.missing.count).reduce(0, +)
+        let summary = switch missing {
+        case 0:
+            "Files with mutants can't be read, so whether their code has every mutant's switch can't be checked."
+
+        case 1:
+            "1 mutant has no switch in the mutated project's code. Its tests would run the original code, and it "
+                + "would survive."
+
+        default:
+            "\(missing) mutants have no switch in the mutated project's code. Their tests would run the original "
+                + "code, and every one would survive."
+        }
         let files = gaps.map { gap in
-            let total = gap.mapping.mutationSchemata.count
+            let count = gap.missing.count
+            let switches = count == 1 ? "this mutant's switch" : "these mutants' switches"
             let what = gap.unreadable
-                ? "could not be read, so none of its \(total) mutants' switches could be found"
-                : "lacks the switches of \(gap.missing.count) of its \(total) mutants"
+                ? "can't be read, so \(switches) can't be checked"
+                : "lacks the \(count == 1 ? "switch of 1 mutant" : "switches of \(count) mutants")"
             let named = gap.missing.prefix(namedPerFile).map { "    \($0.id)" }
             let more = gap.missing.count > namedPerFile ? ["    and \(gap.missing.count - namedPerFile) more"] : []
             return (["  \(gap.mapping.filePath) \(what):"] + named + more).joined(separator: "\n")
         }
-        let cause = usingTestPlan
-            ? """
-            The test plan's mutated project no longer holds the code the plan was made with: it may have been edited, \
-            or made again by another SwiftMutator. Make the test plan again with \
-            `swift-mutator mutate-without-running`.
-            """
-            : """
-            This is a bug in SwiftMutator's rewriting: please report it with the files and mutants named here.
-            """
-        return """
-        SwiftMutator stopped before testing: \(missing) \(missing == 1 ? "mutant has" : "mutants have") no switch in \
-        the mutated project's code. Their tests would run the original code, and every one would survive.
-
-        \(files.joined(separator: "\n"))
-
-        \(cause)
-        """
+        return "\(summary)\n\n\(files.joined(separator: "\n"))"
     }
 }

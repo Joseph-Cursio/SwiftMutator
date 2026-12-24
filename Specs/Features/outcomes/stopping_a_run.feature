@@ -249,7 +249,6 @@ Feature: What stops a run by itself, and the status it exits with
         | a control run couldn't switch mutants off | 4      |
         | a worker's simulator is gone              | 4      |
 
-      # A plan whose code an older SwiftMutator made is refused with 255: #525.
       Examples: Refused before anything was tested
         | why                                     | status |
         | --resume was refused                    | 5      |

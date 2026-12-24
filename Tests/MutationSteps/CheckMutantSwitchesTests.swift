@@ -39,12 +39,12 @@ final class CheckMutantSwitchesTests: MuterTestCase {
 
         try await assertThrowsMuterError(
             sut.run(with: state),
-            .literal(reason: CheckMutantSwitches.reason(for: [gap], usingTestPlan: false))
+            .literal(reason: CheckMutantSwitches.reason(for: [gap]))
         )
-        let reason = CheckMutantSwitches.reason(for: [gap], usingTestPlan: false)
+        let reason = CheckMutantSwitches.reason(for: [gap])
         let count = file.mapping.mutationSchemata.count
         XCTAssertTrue(reason.contains("\(count) mutants have no switch"), reason)
-        XCTAssertTrue(reason.contains("/path/to/muted/Sources/Check.swift lacks the switches of \(count) of"), reason)
+        XCTAssertTrue(reason.contains("/muted/Sources/Check.swift lacks the switches of \(count) mutants:"), reason)
         for schema in file.mapping.mutationSchemata {
             XCTAssertTrue(reason.contains("    \(schema.id)\n"), reason)
         }
@@ -60,9 +60,8 @@ final class CheckMutantSwitchesTests: MuterTestCase {
 
         try await assertThrowsMuterError(sut.run(with: state)) { error in
             guard case let .literal(reason) = error else { return XCTFail("\(error)") }
-            let count = file.mapping.mutationSchemata.count
             XCTAssertTrue(reason.contains("1 mutant has no switch"), reason)
-            XCTAssertTrue(reason.contains("lacks the switches of 1 of its \(count) mutants:\n    \(lost.id)\n"), reason)
+            XCTAssertTrue(reason.contains("Check.swift lacks the switch of 1 mutant:\n    \(lost.id)\n"), reason)
             XCTAssertEqual(reason.components(separatedBy: "\n    ").count, 2, reason)
         }
     }
@@ -83,21 +82,66 @@ final class CheckMutantSwitchesTests: MuterTestCase {
 
         try await assertThrowsMuterError(sut.run(with: state)) { error in
             guard case let .literal(reason) = error else { return XCTFail("\(error)") }
-            XCTAssertTrue(reason.contains("/path/to/muted/Sources/Check.swift could not be read"), reason)
+            XCTAssertTrue(reason.contains("Check.swift can't be read, so these mutants' switches can't be"), reason)
+            // They may well be there.
+            XCTAssertFalse(reason.contains("no switch"), reason)
         }
     }
 
+    // A file that can't be read may hold every switch, so only the other file's mutants are said to have none.
+    func test_whenATestPlansFilesLackSwitchesOrCannotBeRead_thenTheRefusalTellsThemApart() throws {
+        let edited = try mutatedFile(named: "Edited")
+        let locked = try mutatedFile(named: "Locked")
+        let lost = try XCTUnwrap(edited.mapping.mutationSchemata.last)
+        let kept = try XCTUnwrap(locked.mapping.mutationSchemata.last)
+        let gap = CheckMutantSwitches.Gap(mapping: edited.mapping, missing: [lost], unreadable: false)
+        let unreadable = CheckMutantSwitches.Gap(mapping: locked.mapping, missing: [kept], unreadable: true)
+
+        XCTAssertEqual("\(TestPlanRefusal.switchesMissing([unreadable]))", """
+        its copy of the project can't be checked. Files with mutants can't be read, so whether their code has every \
+        mutant's switch can't be checked.
+
+          /path/to/muted/Sources/Locked.swift can't be read, so this mutant's switch can't be checked:
+            \(kept.id)
+
+        Make the files readable, or make the plan again with `swift-mutator mutate-without-running --discard-fixes`, \
+        which removes any fix made by hand in the copy: keep those elsewhere first.
+        """)
+        let both = "\(TestPlanRefusal.switchesMissing([gap, unreadable]))"
+        XCTAssertTrue(both.hasPrefix("its copy of the project no longer holds the code it was made with. 1 "), both)
+        XCTAssertTrue(both.contains("Locked.swift can't be read"), both)
+    }
+
     // run-without-mutating: the plan's code may have been edited by hand since it was made.
-    func test_whenATestPlansCodeLacksASwitch_thenSayToMakeThePlanAgain() async throws {
+    func test_whenATestPlansCodeLacksASwitch_thenThePlanIsRefused() async throws {
         let file = try mutatedFile(named: "Check")
+        let lost = try XCTUnwrap(file.mapping.mutationSchemata.last)
         state.runOptions = .make(testPlanURL: URL(fileURLWithPath: "/project/muter-mappings.json"))
         state.mutationMapping = [file.mapping]
-        queueCode(file.original)
+        queueCode(file.rewritten.replacingOccurrences(of: "\"\(lost.id)\"", with: "\"\""))
 
-        try await assertThrowsMuterError(sut.run(with: state)) { error in
-            guard case let .literal(reason) = error else { return XCTFail("\(error)") }
-            XCTAssertTrue(reason.contains("`swift-mutator mutate-without-running`"), reason)
-            XCTAssertFalse(reason.contains("bug"), reason)
+        await AssertThrowsError(try sut.run(with: state)) { error in
+            XCTAssertEqual(
+                error as? TestPlanRefused,
+                TestPlanRefused(
+                    path: "/project/muter-mappings.json",
+                    reason: .switchesMissing([.init(mapping: file.mapping, missing: [lost], unreadable: false)])
+                )
+            )
+            XCTAssertEqual("\(error)", """
+            SwiftMutator won't test the plan '/project/muter-mappings.json': its copy of the project no longer holds \
+            the code it was made with. 1 mutant has no switch in the mutated project's code. Its tests would run the \
+            original code, and it would survive.
+
+              /path/to/muted/Sources/Check.swift lacks the switch of 1 mutant:
+                \(lost.id)
+
+            The copy may have been edited, a build step may have rewritten it, or another SwiftMutator may have made \
+            it again. Put the files back as they were, or make the plan again with \
+            `swift-mutator mutate-without-running --discard-fixes`, which removes any fix made by hand in the copy: \
+            keep those elsewhere first.
+            Nothing was tested.
+            """)
         }
     }
 
@@ -135,8 +179,7 @@ final class CheckMutantSwitchesTests: MuterTestCase {
         XCTAssertGreaterThan(missing.count, CheckMutantSwitches.namedPerFile)
 
         let reason = CheckMutantSwitches.reason(
-            for: [.init(mapping: file.mapping, missing: missing, unreadable: false)],
-            usingTestPlan: false
+            for: [.init(mapping: file.mapping, missing: missing, unreadable: false)]
         )
 
         XCTAssertEqual(reason.components(separatedBy: "\n    ").count - 1, CheckMutantSwitches.namedPerFile + 1, reason)

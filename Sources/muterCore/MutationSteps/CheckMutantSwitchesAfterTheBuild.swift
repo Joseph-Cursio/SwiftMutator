@@ -29,6 +29,8 @@ struct CheckMutantSwitchesAfterTheBuild: MutationStep {
             }
         }
         guard gaps.isEmpty else {
+            // Not a `TestPlanRefused` for a test plan's run: the build would rewrite a new plan's copy too, until the
+            // configuration or the build step changes, so a script mustn't just make the plan again.
             throw MuterError.literal(reason: Self.reason(
                 for: gaps,
                 inCopy: state.mutatedProjectDirectoryURL,
@@ -59,7 +61,8 @@ struct CheckMutantSwitchesAfterTheBuild: MutationStep {
         // A leading `/` anchors the entry at a folder: `Strings.swift` alone would leave out `LocalizedStrings.swift`.
         let entries = paths.map { "\"/\($0)\"" }.joined(separator: ", ")
         let again = usingTestPlan
-            ? " Then make the test plan again with `swift-mutator mutate-without-running`: the build rewrote its copy."
+            ? " Then make the test plan again with `swift-mutator mutate-without-running --discard-fixes`, as the "
+                + "build rewrote its copy. That removes any fix made by hand in the copy: keep those elsewhere first."
             : ""
         return """
         SwiftMutator stopped before testing: the build rewrote \(one ? "a file" : "\(gaps.count) files") SwiftMutator \
