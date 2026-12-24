@@ -48,6 +48,12 @@ extension MutatorSteps {
             let others = limits.filter { $0 != expected }.map { $0.map { "\($0) s" } ?? "none" }
             try expect(others.isEmpty, "Expected that limit for each of \(limits.count) runs, but some have \(others).")
         }
+        try registry.define("nothing the run prints contains {string}") { world, context in
+            let words = context.arguments[0].text
+            try expect(!words.isEmpty, "The step must say what the run doesn't print.")
+            let lines = try world.run.requireFinished().printed.filter { $0.contains(words) }
+            try expect(lines.isEmpty, "Expected no line with \"\(words)\", but the run printed:\n\(lines)")
+        }
         try registry.define("the run prints {string}") { world, context in
             let expected = context.arguments[0].text
             let printed = try world.run.requireFinished().printed

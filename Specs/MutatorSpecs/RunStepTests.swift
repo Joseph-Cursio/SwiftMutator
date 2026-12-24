@@ -28,6 +28,8 @@ struct RunStepTests {
         Case("    Then the most mutants tested again at once is 2\n", "Expected 2 at once at most, but there are 1"),
         Case("    Then every test run is stopped after 24 seconds\n", "for each of 4 runs, but some have [\"20.0 s\""),
         Case("    Then the run prints \"🔁 Ran 1 timeout\"\n", "  🔁 Ran 1 timeout again, and 1 changed: 1 survived."),
+        Case("    Then nothing the run prints contains \"Ran 1 timeout\"\n", "but the run printed"),
+        Case("    Then nothing the run prints contains \"\"\n", "must say what the run doesn't print"),
         Case("    Then the counts by outcome are \"1 timed out\"\n", "\"3 survived\""),
     ]
 
@@ -41,6 +43,24 @@ struct RunStepTests {
         Case(ends("4 | time out |") + ends("4 | time out |"), "needs a line of its own"),
         Case(step("| line | outcome |"), "not outcome"),
         Case(step("| line | first run | code ran first |", "| 4 | time out | maybe |"), "not \"maybe\""),
+        Case(step("| line | first run | third run |", "| 4 | time out | time out |"), "a third run, but no second"),
+        Case(
+            step("| line | first run | code ran again |", "| 4 | time out | no |"),
+            "\"code ran again\", but no \"run again\""
+        ),
+        Case(
+            step("| line | first run | run again | code ran third |", "| 4 | time out | time out | nope |"),
+            "\"code ran third\", but no \"third run\""
+        ),
+        Case(
+            ends("4 | mutant survived | time out") + tested,
+            "2 runs of the mutant on line 4 have an end, but it had 1"
+        ),
+        Case(
+            twoWorkers + step("| line | first run | run again | third run |", "| 4 | time out | time out | time out |")
+                + tested,
+            "3 runs of the mutant on line 4 have an end, but it had 2"
+        ),
         Case(run + "    And the reports are made\n", "There are no results"),
         Case("    Given no mutant has a result\n" + run, "this run has its own"),
     ]
@@ -75,6 +95,20 @@ struct RunStepTests {
         try await expectFailure(of: steps + "    Then no mutant is tested again\n", "those on lines [4] are")
         try await expectFailure(
             of: steps + "    Then the counts by outcome are \"\"\n",
+            "\"2 survived, 1 build error\""
+        )
+    }
+
+    // As above, for the third run a kill can have.
+    @Test
+    func aMutantTestedAThirdTimeThatShouldNotBeIsABuildError() async throws {
+        let ends = Self.step(
+            "| line | first run | code ran first | run again | code ran again |",
+            "| 4 | time out | no | mutant killed (test failure) | no |"
+        )
+
+        try await expectFailure(
+            of: Self.twoWorkers + ends + Self.tested + "    Then the counts by outcome are \"\"\n",
             "\"2 survived, 1 build error\""
         )
     }

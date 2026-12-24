@@ -10,15 +10,16 @@ final class ScriptedTestRuns: MutationTestingIODelegate, @unchecked Sendable {
         let activated: MutantActivation
     }
 
-    /// The mutant on `line`, how its first run ends, and how the next one does, nil if there should be none.
+    /// The mutant on `line`, and how each of its runs ends, in order. There should be no more of them.
     struct Mutant {
         let line: Int
-        let first: Ending
-        let again: Ending?
+        let runs: [Ending]
     }
 
     /// What the run asked for.
     struct Record {
+        /// How many runs the mutant on each line had.
+        var runs: [Int: Int] = [:]
         /// The lines of the mutants tested again, in the order those runs started.
         var linesTestedAgain: [Int] = []
         /// The most of those that ran at once.
@@ -32,7 +33,6 @@ final class ScriptedTestRuns: MutationTestingIODelegate, @unchecked Sendable {
     private let mutants: [Int: Mutant]
     private let lock = NSLock()
     private var kept = Record()
-    private var started: [Int: Int] = [:]
     private var firstRunsEnded = 0
     private var runningAgain = 0
     /// How many the run says it tests again at once.
@@ -57,10 +57,11 @@ final class ScriptedTestRuns: MutationTestingIODelegate, @unchecked Sendable {
         savingResultsIntoFileNamed _: String
     ) async -> TestRun {
         let line = schemata.position.line
-        let isFirst = start(line, limit: configuration.testSuiteTimeout)
-        if isFirst, mutants[line]?.first.outcome == .timeout {
+        let number = start(line, limit: configuration.testSuiteTimeout)
+        let isFirst = number == 1
+        if isFirst, mutants[line]?.runs.first?.outcome == .timeout {
             // The earlier the mutant, the longer, so that the timeouts of runs at once don't end in the mutants' order.
-            let later = mutants.values.count { $0.line > line && $0.first.outcome == .timeout }
+            let later = mutants.values.count { $0.line > line && $0.runs.first?.outcome == .timeout }
             await Self.wait(milliseconds: 5 * later)
         } else if !isFirst {
             // As long as it takes the others to start, but not for ever, so that a run with too few at once shows it.
@@ -71,7 +72,7 @@ final class ScriptedTestRuns: MutationTestingIODelegate, @unchecked Sendable {
             await Self.wait(milliseconds: 20)
         }
         end(isFirst: isFirst)
-        guard let ending = isFirst ? mutants[line]?.first : mutants[line]?.again else {
+        guard let runs = mutants[line]?.runs, let ending = runs.dropFirst(number - 1).first else {
             return TestRun(outcome: .buildError, testLog: "The scenario doesn't say how this run ends.")
         }
         return TestRun(
@@ -131,17 +132,18 @@ final class ScriptedTestRuns: MutationTestingIODelegate, @unchecked Sendable {
         try? await Task.sleep(nanoseconds: UInt64(milliseconds) * 1_000_000)
     }
 
-    /// Whether this is the first run of the mutant on `line`.
-    private func start(_ line: Int, limit: Double?) -> Bool {
+    /// Which run of the mutant on `line` this is, from 1.
+    private func start(_ line: Int, limit: Double?) -> Int {
         lock.withLock {
-            started[line, default: 0] += 1
+            let number = kept.runs[line, default: 0] + 1
+            kept.runs[line] = number
             kept.timeLimits.append(limit)
-            guard started[line] != 1 else { return true }
+            guard number > 1 else { return number }
             kept.linesTestedAgain.append(line)
             kept.startedTooEarly = kept.startedTooEarly || firstRunsEnded < mutants.count
             runningAgain += 1
             kept.mostAtOnce = max(kept.mostAtOnce, runningAgain)
-            return false
+            return number
         }
     }
 

@@ -44,7 +44,7 @@ A phrase is literal text with four parameters: `{int}`, `{float}`, `{word}` (any
 | `Given maxScoreDrop in muter.conf.yml is {word}` | The configuration's own limit, which `--max-score-drop` replaces. | `MuterConfiguration.gates`, read from the file's text. |
 | `Given mutationTestWorkers is {int}` | How many mutants the run tests at once, if it has as many. Without it, 1. | `MuterConfiguration.mutationTestWorkers`. |
 | `Given mutationTestTimeout is {int}` | The time limit of each mutant's test run, in seconds. Without it, 20. | `MuterConfiguration.testSuiteTimeout`. |
-| `Given the tests end like this for the mutant on each line:` and a table with `line` and `first run` columns and, if wanted, `run again`, `code ran first` and `code ran again` | How each mutant's test runs end, in the words `Then the outcome is` takes. A blank `run again` says that there is no second run: one there is all the same ends as a build error. Its code ran unless `code ran` is `no`. The mutants are in `Sources/File.swift`, and each table goes on after the lines before it. | The runs `ScriptedTestRuns` gives. No process starts. |
+| `Given the tests end like this for the mutant on each line:` and a table with `line` and `first run` columns and, if wanted, `run again`, `third run`, `code ran first`, `code ran again` and `code ran third` | How each mutant's test runs end, in the words `Then the outcome is` takes. A blank `run again` or `third run` says that there is no such run: one there is all the same ends as a build error. A run the table describes that never happens fails the `When` step. The mutant's code ran unless its column says `no`, or `not known`, for a run that couldn't show it. That column must be blank for a run there isn't. The mutants are in `Sources/File.swift`, and each table goes on after the lines before it. | The runs `ScriptedTestRuns` gives. No process starts. |
 | `Given {int} mutants loop forever` | That many more mutants, a line each, whose every run times out. | As the table. |
 | `Given {int} other mutants survive` | That many more, whose tests pass. | As the table. |
 
@@ -104,11 +104,12 @@ The tables list every mutant, in the order of the file (by line, then column), u
 | `Then --max-doubtful-kills and maxDoubtfulKills both take it` | As for `--fail-under`, with the limit the `When` step gave. | As above. |
 | `Then --max-doubtful-kills and maxDoubtfulKills both refuse it` | As for `--fail-under`. | As above. |
 | `Then --max-score-drop and maxScoreDrop both need a baseline file` | A run with neither `--baseline` nor `baseline` refuses each with a configuration error. | `RunGates.overridden(by:in:)`. |
-| `Then once every mutant is tested, those on these lines are tested again, in order:` and a one-column table | The mutants with a second run, by line, in the order those runs start, which is certain only when one runs at a time. It fails too if one starts before the last first run ends. | What `ScriptedTestRuns` was asked to run. |
+| `Then once every mutant is tested, those on these lines are tested again, in order:` and a one-column table | The mutants with a second run, by line, and again for a third, in the order those runs start, which is certain only when one runs at a time. It fails too if one starts before the last first run ends. | What `ScriptedTestRuns` was asked to run. |
 | `Then no mutant is tested again` | None has a second run. | As above. |
 | `Then the most mutants tested again at once is {int}` | How many of those runs overlap. Each goes on until as many run as the run said would, for 5 seconds at most, and then a moment more, so that too many overlap as well. | As above. |
 | `Then every test run is stopped after {int} seconds` | The time limit of every run with a mutant on, a second one too. | `MuterConfiguration.testSuiteTimeout`, as each run is given it. |
 | `Then the run prints {string}` | A whole line it prints, once. | What the `Logger` prints, without colour codes. |
+| `Then nothing the run prints contains {string}` | No line it prints has these words. Another scenario should show the run printing them, or a change of wording would pass unnoticed. | As above. |
 
 ### Tags
 

@@ -152,7 +152,15 @@ Checked on 2026-12-24, for timeouts run again, and now pinned in Specs/Features/
 - Docs/configuration.md said that a run on one worker runs nothing again. It does run a timeout whose code never ran, as Docs/running.md says. It also didn't say that five build errors in a row don't stop the run while it tests timeouts again. It says both now. **(run)**
 - Open question 5's third part, on a timeout that comes to a build error when run again, is `@undecided` in the feature. **(run)**
 - These scenarios run SwiftMutator's own mutation testing, from the baseline to the report, with only the test command scripted. The features still to come under outcomes/ can use the same steps.
-- Left to the unit tests: what the results file and the logs keep of both runs, a stop while timeouts are tested again, `--resume` with a longer `--timeout`, and the third run of a timeout that fails when tested again with its code run neither time, which goes with the reruns of kills.
+- Left to the unit tests: what the results file and the logs keep of both runs, a stop while timeouts are tested again, and `--resume` with a longer `--timeout`. The third run of a timeout that fails when tested again, with its code run neither time, is in outcomes/code_that_never_ran.feature.
+
+Checked on 2026-12-24, for mutants whose code never ran, and now pinned in Specs/Features/outcomes/code_that_never_ran.feature:
+
+- The plan's behaviours all hold: a survivor whose code never ran is "not covered" and counts against the score, and a kill whose code never ran is tested again, and kept with a warning if its code runs neither time. **(run)**
+- A kill tested again can come to anything a first run can, and a build error then takes the mutant out of the score, as for a timeout (open question 5). The feature marks it `@undecided`. **(run)**
+- A run that shows nothing, in a session whose others show whether code ran, is read in two ways: a kill's, a timeout's or a second run's as not having run its code, and a survivor's first run as not known, so it stays a survivor. A new part of open question 5, `@undecided` in the feature. **(run)**
+- Left to the unit tests: that the results line of a mutant not covered still says `passed`, what the results file and the logs keep of both runs, a stop before these kills are tested again, and `--mutant`, which tests nothing again.
+- Left to outcomes/stopping_a_run.feature: the stop once the first five `swift test` runs show nothing, though coverage says the tests reach the mutants.
 
 ## Where the docs and the code disagree
 
@@ -225,7 +233,8 @@ Checked on 2026-12-24, for timeouts run again, and now pinned in Specs/Features/
 5. Outcomes:
    - Should any non-zero exit with no failure count as a kill (TestSuiteOutcome.swift:79-81)?
    - Should "Command failed with exit code 1." printed by a test turn a real failure into a build error (TestSuiteOutcome.swift:168-174)?
-   - Should a timeout rerun that comes to a build error take the mutant out of the score (TimeoutReruns.swift:36-47)?
+   - Should a timeout rerun that comes to a build error take the mutant out of the score (TimeoutReruns.swift:36-47)? And the rerun of a kill whose code never ran?
+   - Should a survivor whose run showed nothing be "not covered" in a session whose other runs show whether code ran, as a kill's rerun is (PerformMutationTesting+Activation.swift:66)?
    - ~~All-build-error runs: 0% or "none"?~~ **Settled on 2026-12-23: "none", as nothing was measured.**
 6. Should a config exclude entry of `!` alone be refused (SourceFileExcludes.swift:52-57)?
 7. With coverage on, should no-switch-place mutants in unrun code be counted anywhere (MuterVisitor.swift:228-241, vs README.md:809-821)?
@@ -295,7 +304,7 @@ Checked on 2026-12-24, for timeouts run again, and now pinned in Specs/Features/
 | `outcomes/code_that_never_ran.feature` | Activation markers | A survivor whose code never ran is "not covered" (results line still says passed); not covered counts against the score; a kill with no activation is retested and kept with a warning |
 | `outcomes/mutation_score.feature` | Headline, per-file, counts | Formula and truncation; all build errors, and no results ("none", never 0% or -1); counts by outcome and their order; score line when nothing was tested; survivors to act on vs. not covered |
 | `outcomes/timeouts_run_again.feature` | Timeout reruns | When, on how many workers, which verdict replaces which; summary line |
-| `outcomes/stopping_a_run.feature` | Aborts and exit statuses | Five build errors in a row (and what doesn't count); baseline failure → 3; the exit-status table |
+| `outcomes/stopping_a_run.feature` | Aborts and exit statuses | Five build errors in a row (and what doesn't count); five `swift test` runs that show no mutant switched on; baseline failure → 3; the exit-status table |
 | `outcomes/flaky_and_suspect_tests.feature` | Control runs and suspect-only kills | A failed control run marks a test flaky; score without suspect-only kills |
 | `checks/fail_under.feature` | --fail-under | Exact comparison; with-others build errors count as not killed; nothing scored; verdict line decimals; not checked for --mutant / shard; accepted values |
 | `checks/max_score_drop.feature` | --max-score-drop | Exact comparison; how the drop is shown |

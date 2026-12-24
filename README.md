@@ -396,6 +396,8 @@ Of what a run makes of its results:
   when there is none, each file's score, and which mutants a report lists to act on.
 - [Timeouts run again](Specs/Features/outcomes/timeouts_run_again.feature): when a run tests its timeouts
   a second time, how many at once, and which of the two results stands.
+- [Mutants whose code never ran](Specs/Features/outcomes/code_that_never_ran.feature): which survivors are
+  "not covered", which kills are tested again, and what happens when no run can show whether code ran.
 
 Of the checks that can fail a run:
 
