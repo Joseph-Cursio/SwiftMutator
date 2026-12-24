@@ -33,7 +33,11 @@ run: build
 
 test:
 	@swift test --filter 'muterTests'
-	
+
+# Lint, the unit tests, the specs and the analyzer rules, as before a pull request.
+check:
+	@./Scripts/check.sh
+
 acceptance-test: build
 	@./AcceptanceTests/runAcceptanceTests.sh
 
@@ -62,4 +66,4 @@ slow-acceptance-selftest:
 mutation-test:
 	swift-mutator
 
-.PHONY: build clean test run install uninstall release slow-acceptance-test slow-acceptance-test-all slow-acceptance-reference slow-acceptance-selftest
+.PHONY: build clean test check run install uninstall release slow-acceptance-test slow-acceptance-test-all slow-acceptance-reference slow-acceptance-selftest

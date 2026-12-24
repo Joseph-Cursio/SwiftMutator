@@ -47,7 +47,7 @@ final class DispatchSignalObserver: SignalObserving {
         #if canImport(Darwin)
         let handler = action.__sigaction_u.__sa_handler
         #else
-        let handler = action.__sigaction_handler.sa_handler // untested: CI runs on macOS only
+        let handler = action.__sigaction_handler.sa_handler
         #endif
         return handler.map { unsafeBitCast($0, to: Int.self) } ?? 0
     }
