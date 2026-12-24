@@ -7,10 +7,11 @@ import FoundationNetworking
 import Foundation
 
 /// SwiftMutator's dependencies. Steps, signal handlers, time limits and GCD queues read them from any thread, so they
-/// are behind a lock. Only tests replace them, so only a debug build can.
+/// are behind a lock. Only tests replace them, so only a debug build can: for the whole process here, or for one task
+/// with `World.run(_:)`.
 #if DEBUG
 var current: World {
-    get { worldBox.world }
+    get { World.ofThisTask ?? worldBox.world }
     set { worldBox.world = newValue }
 }
 #else
@@ -36,7 +37,10 @@ private final class WorldBox: @unchecked Sendable { // `stored` is behind `lock`
 
 /// `current[keyPath: keyPath]`, read under the world's lock.
 func dependency<T>(_ keyPath: KeyPath<World, T>) -> T {
-    worldBox.read(keyPath)
+    #if DEBUG
+    if let world = World.ofThisTask { return world[keyPath: keyPath] }
+    #endif
+    return worldBox.read(keyPath)
 }
 
 typealias PreparedSourceCode = (
