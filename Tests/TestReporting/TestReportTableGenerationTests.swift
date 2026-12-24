@@ -1,4 +1,5 @@
 @testable import muterCore
+@preconcurrency import Rainbow
 import XCTest
 
 final class TestReportTableGenerationTests: MuterTestCase {
@@ -173,18 +174,37 @@ final class TestReportTableGenerationTests: MuterTestCase {
         XCTAssertEqual(generatedCLITable, expectedCLITable)
     }
 
-    func test_coloringTestResults() {
-        let rows = [
-            CLITable.Row(value: "passed"),
-            CLITable.Row(value: "failed"),
-        ]
-
-        let coloredRows = CLITable.applyMutationTestResultsColor(to: rows)
-
-        XCTAssertEqual(coloredRows.count, rows.count)
-        for (colored, row) in zip(coloredRows, rows) {
-            XCTAssertTrue(colored.value.contains(row.value), colored.value)
+    // Only a kill is green. A timeout is a survivor in the score, and a file no test ran has no mutant to color.
+    func test_aResultsColor_saysWhetherTheMutantWasKilled() {
+        let key = "Sum.swift:3:5 RelationalOperatorReplacement"
+        let color = { (outcome: TestSuiteOutcome, key: String?) in
+            CLITable.color(ofResult: AppliedMutationOperator.make(testSuiteOutcome: outcome, key: key).outcomeWords)
         }
+
+        XCTAssertEqual(color(.failed, key), .green)
+        XCTAssertEqual(color(.runtimeError, key), .green)
+        XCTAssertEqual(color(.passed, key), .red)
+        XCTAssertEqual(color(.timeout, key), .red)
+        XCTAssertEqual(color(.buildError, key), .red)
+        XCTAssertEqual(color(.noCoverage, key), .red)
+        XCTAssertNil(color(.noCoverage, nil))
+    }
+
+    // Rainbow adds no color when standard output isn't a terminal, as in most test runs, so it is told that it is one.
+    func test_coloringTestResults() {
+        let (outputTarget, enabled) = (Rainbow.outputTarget, Rainbow.enabled)
+        Rainbow.outputTarget = .console
+        Rainbow.enabled = true
+        defer { (Rainbow.outputTarget, Rainbow.enabled) = (outputTarget, enabled) }
+        let words = ["mutant killed (test failure)", "time out", "skipped (no coverage)"]
+
+        let coloredRows = CLITable.applyMutationTestResultsColor(to: words.map { CLITable.Row(value: $0) })
+
+        XCTAssertEqual(coloredRows.map(\.value), [
+            "\u{1B}[32m\(words[0])\u{1B}[0m",
+            "\u{1B}[31m\(words[1])\u{1B}[0m",
+            words[2],
+        ])
     }
 
     func test_coloringTestScore() {
