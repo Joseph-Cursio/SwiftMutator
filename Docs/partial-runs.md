@@ -122,7 +122,8 @@ swift-mutator run --shard 1/2
     the merged report fails as one that checked every shard would. Earlier SwiftMutators exited
     with 255 here.
   - **`--fail-under`** checks the merged score, the whole run's (see
-    [Failing on a low score](ci-checks.md#failing-on-a-low-score)). A shard's own run doesn't check it.
+    [Failing on a low score](ci-checks.md#failing-on-a-low-score)). A shard's own run doesn't check it,
+    unless no other shard holds a mutant.
   - **`--baseline` and `--write-baseline`** compare the merged survivors with a baseline file's, and
     save them as one (see [Failing on new survivors](ci-checks.md#failing-on-new-survivors)). A shard's own run
     compares only its own mutants, and can't write one. A merge that lacks results compares nothing,
