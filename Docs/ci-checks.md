@@ -28,8 +28,10 @@
   tested. The message lists the tests the baseline failed, up to 20, before its log. A clone that
   fails, or runs past its limit, with the default count of workers makes the run test one mutant at
   a time instead.
-- **4** when an error stopped mutation testing partway, such as 5 build errors in a row, or a
-  simulator that went away. The results so far are kept, and the run can be resumed.
+- **4** when an error stopped mutation testing partway, such as 5 build errors in a row, 5
+  `swift test` runs that [switched on no mutant](running.md#whether-a-mutants-code-ran), or a
+  simulator that went away. The results so far are kept, and the run can be resumed,
+  which tests again the mutants of a run that switched on none.
 - **5** when a `--resume` or `--reuse` is refused, as the results might not hold for this run
   (see [When a resume is refused](partial-runs.md#when-a-resume-is-refused)). Nothing was tested. The message says
   what would let it through, such as a flag; a new run without `--resume` or `--reuse` isn't

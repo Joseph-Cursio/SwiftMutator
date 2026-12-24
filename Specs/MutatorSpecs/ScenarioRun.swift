@@ -14,36 +14,65 @@ struct ScenarioRun {
         static let runs: [(ends: Self, ran: Self)] = [(.first, .ranFirst), (.again, .ranAgain), (.third, .ranThird)]
     }
 
-    /// What the run did and said.
-    struct Finished {
-        let outcome: MutationTestOutcome
-        let tests: ScriptedTestRuns.Record
-        /// Every line it printed, without colour codes.
-        let printed: [String]
-    }
-
     private var mutants: [ScriptedTestRuns.Mutant] = []
     /// The lines of the mutants from a table, each of whose runs must happen.
     private var linesInTables: Set<Int> = []
     private var workers = 1
     private var timeLimit = 20
-    private(set) var finished: Finished?
+    private var baseline = ScriptedTestRuns.passed
+    private var baselineInCopy: TestRun?
+    private var buildTimeout: Int?
+    private var measuresCoverage = false
+    private(set) var ended: Ended?
+    /// Whether a `Given` step said something of the run.
+    private var isDescribed = false
 
     /// `Given mutationTestWorkers is {int}`.
     mutating func setWorkers(_ count: Int) throws {
-        try requireNotRun()
+        try describe()
         workers = count
     }
 
     /// `Given mutationTestTimeout is {int}`.
     mutating func setTimeLimit(_ seconds: Int) throws {
-        try requireNotRun()
+        try describe()
         timeLimit = seconds
+    }
+
+    /// `Given buildTimeout is {int}`.
+    mutating func setBuildTimeout(_ seconds: Int) throws {
+        try describe()
+        buildTimeout = seconds
+    }
+
+    /// `Given the run measured coverage`: its mutants are all in code the tests ran.
+    mutating func measureCoverage() throws {
+        try describe()
+        measuresCoverage = true
+    }
+
+    /// `Given the baseline run comes to {string}`, and `… in the second worker's copy`.
+    mutating func endBaseline(as words: String, inSecondWorkersCopy: Bool = false) throws {
+        try describe()
+        let outcomes: [String: TestSuiteOutcome] = [
+            "a failed test": .failed, "a crash": .runtimeError, "a build error": .buildError, "a time out": .timeout,
+        ]
+        guard let outcome = outcomes[words] else {
+            let known = outcomes.keys.sorted().map { "\"\($0)\"" }.joined(separator: ", ")
+            throw StepFailure("The baseline run can come to \(known), not \"\(words)\".")
+        }
+        try expect(outcome != .timeout || buildTimeout != nil, "Without buildTimeout, no baseline run times out.")
+        let run = TestRun(outcome: outcome, testLog: "", ending: outcome == .timeout ? .timedOut : .exited)
+        guard inSecondWorkersCopy else {
+            baseline = run
+            return
+        }
+        baselineInCopy = run
     }
 
     /// `Given the tests end like this for the mutant on each line:`.
     mutating func add(_ table: DataTable) throws {
-        try requireNotRun()
+        try describe()
         let unknown = (table.header ?? []).filter { Column(rawValue: $0) == nil }
         let columns = Column.allCases.map(\.rawValue).joined(separator: ", ")
         try expect(
@@ -74,7 +103,7 @@ struct ScenarioRun {
 
     /// `Given {int} mutants loop forever`: every run of theirs times out.
     mutating func addEndlessLoops(_ count: Int) throws {
-        try requireNotRun()
+        try describe()
         let timeout = ScriptedTestRuns.Ending(outcome: .timeout, activated: .ran)
         for _ in 0 ..< count {
             mutants.append(.init(line: (mutants.last?.line ?? 0) + 1, runs: [timeout, timeout]))
@@ -83,35 +112,59 @@ struct ScenarioRun {
 
     /// `Given {int} other mutants survive`.
     mutating func addSurvivors(_ count: Int) throws {
-        try requireNotRun()
+        try describe()
         for _ in 0 ..< count {
             let survivor = ScriptedTestRuns.Ending(outcome: .passed, activated: .ran)
             mutants.append(.init(line: (mutants.last?.line ?? 0) + 1, runs: [survivor]))
         }
     }
 
-    /// `When the mutants are tested`.
-    mutating func testMutants() async throws {
+    /// `When the mutants are tested`, and `When the run stops itself`, which it must do only then.
+    mutating func testMutants(untilItStops: Bool = false) async throws {
         try requireNotRun()
         try expect(!mutants.isEmpty, "There are no mutants: say how the tests end for each.")
+        try expect(
+            baselineInCopy == nil || min(workers, mutants.count) > 1,
+            "No copy is made for a second worker: the run needs two workers, and two mutants."
+        )
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("muterSpecs-\(UUID().uuidString)")
         let project = folder.appendingPathComponent("project", isDirectory: true)
         try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
 
-        let tests = ScriptedTestRuns(mutants)
+        let tests = ScriptedTestRuns(
+            mutants,
+            baseline: baseline,
+            inSecondWorkersCopy: baselineInCopy ?? ScriptedTestRuns.passed
+        )
         let printed = PrintedLines()
         let world = Self.world(runningTestsWith: tests, printingTo: printed, in: project)
+        let partial = PartialOutcome()
         let watching = world.events.observe { event in
             if case let .timeoutRerunsStarted(reruns) = event { tests.expect(atOnce: reruns.workers) }
+            if case let .mutationTestingEndedEarly(early) = event { partial.keep(early.outcome) }
         }
         defer { watching.cancel() }
-        let outcome = try await world.run { [self] in try await run(in: project) }
-        try expectEveryRun(in: tests.record)
-        finished = Finished(outcome: outcome, tests: tests.record, printed: printed.lines)
+        do {
+            let outcome = try await world.run { [self] in try await run(in: project) }
+            try expect(!untilItStops, "The run doesn't stop: it tested every mutant.")
+            try expectEveryRun(in: tests.record)
+            ended = Ended(outcome: outcome, error: nil, tests: tests.record, printed: printed.lines)
+        } catch MuterError.mutationTestingAborted(let reason) where untilItStops {
+            let error = MuterError.mutationTestingAborted(reason: reason)
+            ended = Ended(outcome: partial.outcome, error: error, tests: tests.record, printed: printed.lines)
+        }
     }
 
-    /// Fails if a table says how a run ends that never happened, as a reader would think it had.
+    /// `When the run ends because {string}`: with that error, and nothing is run.
+    mutating func end(because ending: RunEnding) throws {
+        try requireNotRun()
+        try expect(!isDescribed, "An earlier step describes the run, but this step runs nothing.")
+        ended = Ended(outcome: nil, error: ending.error, tests: nil, printed: [])
+    }
+
+    /// Fails if a table says how a run ends that never happened, as a reader would think it had. Only for a run that
+    /// finished: one that stops leaves mutants untested, and a step says which it tested.
     private func expectEveryRun(in record: ScriptedTestRuns.Record) throws {
         for mutant in mutants where linesInTables.contains(mutant.line) {
             let (told, had) = (mutant.runs.count, record.runs[mutant.line, default: 0])
@@ -120,11 +173,19 @@ struct ScenarioRun {
     }
 
     /// What the `When` step did, or a failure saying that none came first.
-    func requireFinished() throws -> Finished {
-        guard let finished else {
+    func requireEnded() throws -> Ended {
+        guard let ended else {
             throw StepFailure("No mutant is tested: a When step must come before this.")
         }
-        return finished
+        return ended
+    }
+
+    /// The test runs the `When` step's run asked for, or a failure saying that there were none to ask for.
+    func requireTests() throws -> ScriptedTestRuns.Record {
+        guard let tests = try requireEnded().tests else {
+            throw StepFailure("Nothing was run: only the exit status can be asked about.")
+        }
+        return tests
     }
 
     /// Tests the mutants as a run does once they are found, with an observer that reports it.
@@ -136,8 +197,10 @@ struct ScenarioRun {
             executable: "/usr/bin/swift",
             arguments: ["test"],
             testSuiteTimeOut: Double(timeLimit),
-            mutationTestWorkers: workers
+            mutationTestWorkers: workers,
+            buildTimeout: buildTimeout.map(Double.init)
         )
+        state.projectCoverage = measuresCoverage ? Coverage(percent: 80, filesWithoutCoverage: []) : .null
         state.mutationMapping = [mapping(in: state.mutatedProjectDirectoryURL)]
         let observer = MutationTestObserver(runOptions: state.runOptions)
         try observer.start()
@@ -212,8 +275,14 @@ struct ScenarioRun {
         return .init(outcome: outcome, activated: activated)
     }
 
+    /// A `Given` step about the run begins with this.
+    private mutating func describe() throws {
+        try requireNotRun()
+        isDescribed = true
+    }
+
     /// A step after the `When` would change nothing, and a reader would think it had.
     private func requireNotRun() throws {
-        try expect(finished == nil, "The mutants are already tested: this must come before the When step.")
+        try expect(ended == nil, "The mutants are already tested: this must come before the When step.")
     }
 }

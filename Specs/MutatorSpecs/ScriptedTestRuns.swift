@@ -1,8 +1,8 @@
 import Foundation
 @testable import muterCore
 
-/// The test command of a scenario's run. Each run of a mutant's tests ends as the scenario says, within moments, and
-/// those with no mutant on pass. A run's workers use it at the same time, so what it keeps is behind `lock`.
+/// The test command of a scenario's run. Each run of a mutant's tests ends as the scenario says, within moments, and so
+/// does the baseline. A run's workers use it at the same time, so what it keeps is behind `lock`.
 final class ScriptedTestRuns: MutationTestingIODelegate, @unchecked Sendable {
     /// How a test run ends, and whether the mutant's code ran in it.
     struct Ending {
@@ -31,6 +31,9 @@ final class ScriptedTestRuns: MutationTestingIODelegate, @unchecked Sendable {
     }
 
     private let mutants: [Int: Mutant]
+    private let baseline: TestRun
+    /// The second worker's, in the first of the copies made for the workers after the first.
+    private let baselineInCopy: TestRun
     private let lock = NSLock()
     private var kept = Record()
     private var firstRunsEnded = 0
@@ -41,7 +44,9 @@ final class ScriptedTestRuns: MutationTestingIODelegate, @unchecked Sendable {
     var record: Record { lock.withLock { kept } }
     private var asManyAtOnceAsExpected: Bool { lock.withLock { kept.mostAtOnce >= expectedAtOnce } }
 
-    init(_ mutants: [Mutant]) {
+    init(_ mutants: [Mutant], baseline: TestRun, inSecondWorkersCopy baselineInCopy: TestRun) {
+        self.baseline = baseline
+        self.baselineInCopy = baselineInCopy
         self.mutants = Dictionary(uniqueKeysWithValues: mutants.map { ($0.line, $0) })
     }
 
@@ -93,15 +98,15 @@ final class ScriptedTestRuns: MutationTestingIODelegate, @unchecked Sendable {
     }
 
     func benchmarkTests(using _: MuterConfiguration, savingResultsIntoFileNamed _: String) -> TestRun {
-        Self.passed
+        baseline
     }
 
     func benchmarkTests(
         using _: MuterConfiguration,
         savingResultsIntoFileNamed _: String,
-        workingDirectory _: URL
+        workingDirectory: URL
     ) -> TestRun {
-        Self.passed
+        workingDirectory.lastPathComponent.hasSuffix("_worker1.noindex") ? baselineInCopy : Self.passed
     }
 
     func runTestsWithoutBuilding(
@@ -153,5 +158,5 @@ final class ScriptedTestRuns: MutationTestingIODelegate, @unchecked Sendable {
         }
     }
 
-    private static var passed: TestRun { TestRun(outcome: .passed, testLog: "") }
+    static var passed: TestRun { TestRun(outcome: .passed, testLog: "") }
 }

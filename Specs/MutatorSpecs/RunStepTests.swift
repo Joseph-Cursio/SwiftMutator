@@ -22,6 +22,11 @@ struct RunStepTests {
     static let twoWorkers = "    Given mutationTestWorkers is 2\n    And 2 other mutants survive\n"
     static let run = twoWorkers + ends("4 | time out | mutant survived") + tested
 
+    /// A run whose baseline fails.
+    static let stopped = baseline("a crash") + "    And 2 other mutants survive\n    When the run stops itself\n"
+    static let baselineFailed = "    When the run ends because \"the baseline failed\"\n"
+    static let copyFails = baseline("a crash", " in the second worker's copy")
+
     static let falseThens: [Case] = [
         Case(testedAgain("5"), "The mutants tested again"),
         Case("    Then no mutant is tested again\n", "but those on lines [4] are"),
@@ -31,6 +36,20 @@ struct RunStepTests {
         Case("    Then nothing the run prints contains \"Ran 1 timeout\"\n", "but the run printed"),
         Case("    Then nothing the run prints contains \"\"\n", "must say what the run doesn't print"),
         Case("    Then the counts by outcome are \"1 timed out\"\n", "\"3 survived\""),
+        Case("    Then no mutant is tested\n", "but those on lines [1, 2, 4] are"),
+        Case(testedOnly("1", "2"), "The mutants tested"),
+        Case("    Then the run exits with status 4\n", "exit status"),
+    ]
+
+    /// Of a run whose baseline fails.
+    static let falseThensOfAStoppedRun: [Case] = [
+        Case(testedOnly("1"), "The mutants tested"),
+        Case("    Then the run exits with status 4\n", "exit status"),
+        Case("    Then every test run is stopped after 20 seconds\n", "No mutant is tested"),
+        Case("    Then the run was stopped because \"5 build errors came in a row\"\n", "is baselineTestFailed"),
+        Case("    Then the run was stopped because \"--resume was refused\"\n", "is baselineTestFailed"),
+        Case("    Then the run prints \"⏹ Stopped\"\n", "Expected the run to print this once"),
+        Case("    Then the counts by outcome are \"1 survived\"\n", "When step"),
     ]
 
     static let impossibleRuns: [Case] = [
@@ -63,16 +82,43 @@ struct RunStepTests {
         ),
         Case(run + "    And the reports are made\n", "There are no results"),
         Case("    Given no mutant has a result\n" + run, "this run has its own"),
+        Case(twoWorkers + "    When the run stops itself\n", "The run doesn't stop"),
+        Case(baseline("a time out"), "Without buildTimeout"),
+        Case(baseline("a survivor"), "not \"a survivor\""),
+        Case(copyFails + "    And 2 other mutants survive\n" + tested, "No copy is made"),
+        Case(
+            "    Given mutationTestWorkers is 2\n" + copyFails + "    And 1 other mutants survive\n" + tested,
+            "No copy is made"
+        ),
+        Case(twoWorkers + baselineFailed, "An earlier step describes the run"),
+        Case("    Given --fail-under is 90\n" + baselineFailed, "this run has its own"),
+        Case("    Given --fail-under is 90\n" + stopped, "this run has its own"),
+        Case(baselineFailed + "    Then no mutant is tested\n", "Nothing was run"),
+        Case("    When the run ends because \"of rain\"\n", "No run ends because of rain"),
     ]
 
     static let givens: [String] = [
         "    Given mutationTestWorkers is 4\n", "    Given mutationTestTimeout is 24\n",
         "    Given 2 mutants loop forever\n", "    Given 2 other mutants survive\n", ends("9 | time out |"), tested,
+        "    Given buildTimeout is 600\n", "    Given the run measured coverage\n", baseline("a crash"),
+        "    When the run stops itself\n", "    When the run ends because \"the baseline failed\"\n",
     ]
 
     @Test(arguments: falseThens)
     func aFalseThenFails(_ glue: Case) async throws {
         try await expectFailure(of: Self.run + glue.steps, glue.words)
+    }
+
+    @Test(arguments: falseThensOfAStoppedRun)
+    func aFalseThenOfAStoppedRunFails(_ glue: Case) async throws {
+        try await expectFailure(of: Self.stopped + glue.steps, glue.words)
+    }
+
+    // Only the step that says it stops lets it: a run that stops where none should fails its scenario.
+    @Test
+    func aRunThatStopsWhenItShouldNotFails() async throws {
+        let steps = Self.baseline("a crash") + "    And 2 other mutants survive\n" + Self.tested
+        try await expectFailure(of: steps, "It threw SwiftMutator noticed that your test suite initially failed")
     }
 
     @Test(arguments: impossibleRuns)
@@ -115,6 +161,14 @@ struct RunStepTests {
 
     private static func testedAgain(_ line: String) -> String {
         "    Then once every mutant is tested, those on these lines are tested again, in order:\n      | \(line) |\n"
+    }
+
+    private static func testedOnly(_ lines: String...) -> String {
+        "    Then only the mutants on these lines are tested:\n" + lines.map { "      | \($0) |\n" }.joined()
+    }
+
+    private static func baseline(_ words: String, _ place: String = "") -> String {
+        "    Given the baseline run comes to \"\(words)\"\(place)\n"
     }
 
     /// The step for one mutant, with `row` as its line, its first run and the next.

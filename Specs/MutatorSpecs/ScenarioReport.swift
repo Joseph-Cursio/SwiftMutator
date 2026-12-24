@@ -66,11 +66,16 @@ struct ScenarioReport {
 
     /// `When the mutants are tested`: the reports of `outcome`, which a run of them came to.
     mutating func show(_ outcome: MutationTestOutcome) throws {
+        try requireNothingDescribed()
+        let summary = RunSummary(of: outcome, ended: .finished, report: nil, checks: RunChecks())
+        made = try Self.reports(of: outcome, summary)
+    }
+
+    /// A step whose run has its own results, or none, begins with this.
+    func requireNothingDescribed() throws {
         try requireNotMade()
         let isDescribed = results.mutants != nil || !filesNoTestRan.isEmpty || check.isDescribed
         try expect(!isDescribed, "An earlier step describes results, or a check of them, but this run has its own.")
-        let summary = RunSummary(of: outcome, ended: .finished, report: nil, checks: RunChecks())
-        made = try Self.reports(of: outcome, summary)
     }
 
     private static func reports(of outcome: MutationTestOutcome, _ summary: RunSummary) throws -> MadeReports {

@@ -152,7 +152,7 @@ Feature: Mutants whose code never ran
 
     # The build error isn't one of the 4, as no test ran. A test host in a sandbox can't leave the marks that show it.
     # Nor can a test command that drops the variable they depend on: with coverage, a run of `swift test` then stops once
-    # its first five mutants show nothing, as Docs/running.md says.
+    # its first five mutants show nothing: outcomes/stopping_a_run.feature.
     # Several workers still test every timeout again: outcomes/timeouts_run_again.feature.
     Scenario: On one worker, the run tests nothing again, calls no survivor not covered, and says so
       Given mutationTestWorkers is 1
