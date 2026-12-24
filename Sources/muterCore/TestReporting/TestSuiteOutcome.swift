@@ -1,11 +1,3 @@
-import Foundation
-
-private enum TestingBuildSystem {
-    case xcodebuild
-    case buck
-    case swift
-}
-
 enum TestSuiteOutcome: String, Codable, CaseIterable {
     /// Mutant survived
     case passed
@@ -54,7 +46,7 @@ enum TestSuiteOutcome: String, Codable, CaseIterable {
         signsPrintedWhilePassing: Set<FailureSign> = []
     ) -> Self {
         // Stopped because a test failed (stopAtFirstFailure): the mutant is killed, whatever the log shows. The
-        // log ends where the run was killed, with no summary for testFailureRegEx, and the exit status is our SIGKILL.
+        // log ends where the run was killed, with no summary to count it, and the exit status is our SIGKILL.
         if timeoutExecution == .stoppedAtFirstFailure {
             return .failed
         }
@@ -70,10 +62,14 @@ enum TestSuiteOutcome: String, Codable, CaseIterable {
             return outcomeOfStoppedRun(testLog, ignoring: signsPrintedWhilePassing)
         }
 
-        if logContainsBuildError(testLog) {
+        // The baseline passed, so a failed test that is counted is the mutant's, whatever else the log holds.
+        if TestCommandReport.countsAFailure(in: testLog) {
+            return .failed
+        }
+        if TestCommandReport.showsABuildError(in: testLog) {
             return .buildError
         }
-        if logContainsTestFailure(testLog) {
+        if TestCommandReport.saysTheTestsFailed(in: testLog) {
             return .failed
         }
         if !terminationStatusIsSuccess(terminationStatus) {
@@ -89,7 +85,7 @@ enum TestSuiteOutcome: String, Codable, CaseIterable {
     /// after one, xcodebuild collects diagnostics and relaunches the runner for each remaining test, which can take
     /// several times as long as the baseline run the limit is derived from.
     private static func outcomeOfStoppedRun(_ testLog: String, ignoring printed: Set<FailureSign>) -> Self {
-        if logContainsTestFailure(testLog) {
+        if TestCommandReport.countsAFailure(in: testLog) || TestCommandReport.saysTheTestsFailed(in: testLog) {
             return .failed
         }
         let signs = FailureSign.all(in: testLog).subtracting(printed)
@@ -99,40 +95,7 @@ enum TestSuiteOutcome: String, Codable, CaseIterable {
         return signs.isEmpty ? .timeout : .runtimeError
     }
 
-    private static func logContainsTestFailure(_ testLog: String) -> Bool {
-        let entireTestLog = NSRange(testLog.startIndex..., in: testLog)
-        let numberOfFailureMessages = testFailureRegEx.numberOfMatches(in: testLog, options: [], range: entireTestLog)
-        return numberOfFailureMessages > 0 ||
-            testLog.contains(testFailedMessage(from: .xcodebuild)) ||
-            testLog.contains(testFailedMessage(from: .buck))
-    }
-
-    private static func testFailedMessage(from testingBuildSystem: TestingBuildSystem) -> String {
-        switch testingBuildSystem {
-        case .xcodebuild: return "** TEST FAILED **"
-        case .buck: return "TESTS FAILED: "
-        case .swift: return " failures "
-        }
-    }
-
-    /// A summary that counts a failure. XCTest's names its skipped tests first, as `Executed 85 tests, with 3 tests
-    /// skipped and 1 failure (0 unexpected)`, so its failures can follow `and` as well as `with`.
-    private static var testFailureRegEx: NSRegularExpression {
-        NSRegularExpression.regexWithPattern(
-            #"test\(s\)? failed|with ([1-9][0-9]*) (failure|issue)|with ([1-9][0-9]*) tests? failed"#
-                + #"|skipped and ([1-9][0-9]*) failure"#
-        )
-    }
-
     private static func terminationStatusIsSuccess(_ terminationStatus: Int32) -> Bool {
         terminationStatus == 0
-    }
-
-    private static func logContainsBuildError(_ testLog: String) -> Bool {
-        testLog.contains("xcodebuild: error:") ||
-            testLog.contains("error: terminated") ||
-            testLog.contains("failed with a nonzero exit code") ||
-            testLog.contains("Testing cancelled because the build failed") ||
-            testLog.contains("Command failed with exit code 1.")
     }
 }

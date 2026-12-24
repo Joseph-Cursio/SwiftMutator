@@ -58,14 +58,16 @@ final class TestSuiteResultParsingTests: MuterTestCase {
         XCTAssertEqual(TestSuiteOutcome.from(testLog: contents, terminationStatus: 0), .buildError)
     }
 
-    // The rules for a run that ended by itself, in order, as Docs/results-and-logs.md gives them: a build error's
-    // marker, then a counted failure, then the exit status, whatever else the log says.
+    // The rules for a run that ended by itself, in order, as Docs/results-and-logs.md gives them: a counted failure, a
+    // build error's marker, `** TEST FAILED **`, then the exit status, whatever else the log says.
     func test_aFinishedRun_isClassifiedByTheFirstRuleThatApplies() {
         let buildError = "Testing cancelled because the build failed.\n"
         let failure = "Executed 3 tests, with 1 failure (0 unexpected) in 0.1 (0.1) seconds\n"
         let noFailure = "Executed 3 tests, with 0 failures (0 unexpected) in 0.1 (0.1) seconds\n"
         let crash = "Example/Sum.swift:3: Fatal error: Index out of range\n"
-        assertOutcome(.buildError, of: buildError + failure + "** TEST FAILED **", exitStatus: 65)
+        assertOutcome(.failed, of: buildError + failure + "** TEST FAILED **", exitStatus: 65)
+        assertOutcome(.buildError, of: buildError + noFailure + "** TEST FAILED **", exitStatus: 65)
+        assertOutcome(.failed, of: noFailure + "** TEST FAILED **", exitStatus: 65)
         assertOutcome(.buildError, of: buildError, exitStatus: 0)
         assertOutcome(.failed, of: failure, exitStatus: 1)
         assertOutcome(.failed, of: failure, exitStatus: 0)
@@ -197,6 +199,13 @@ final class TestSuiteResultParsingTests: MuterTestCase {
         )
 
         contents = loadLogFile(named: "testRunWithFailures_swiftTesting.log")
+        XCTAssertEqual(
+            TestSuiteOutcome.from(testLog: contents, terminationStatus: 9, timeoutExecution: .timeout),
+            .failed
+        )
+
+        // The end of a run that then hung.
+        contents = "Testing started\n** TEST FAILED **\n"
         XCTAssertEqual(
             TestSuiteOutcome.from(testLog: contents, terminationStatus: 9, timeoutExecution: .timeout),
             .failed

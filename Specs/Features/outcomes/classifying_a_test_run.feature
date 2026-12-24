@@ -7,7 +7,7 @@ Feature: What a mutant's test run says of the mutant
   The outcomes are named here as reports name them. A failed test and a crash (a runtime error) both kill the mutant.
   The logs hold only the lines that matter. The tests run with SwiftPM, unless a scenario says otherwise.
 
-  Rule: A run that ends by itself is judged by the first of these to apply: a build error, a failure counted, its status
+  Rule: A run that ends by itself is judged by the first of these to apply: a failure counted, a build error, its status
 
     Scenario Outline: A log that counts <what> is a kill by a failed test
       Given a mutant's test run logs:
@@ -141,15 +141,31 @@ Feature: What a mutant's test run says of the mutant
       When the run is classified
       Then the outcome is "mutant survived"
 
-    # The words count anywhere in the log. Should they, outside a summary? #493.
-    @undecided
-    Scenario: A passing test that prints a failure's words makes the run a kill
+    Scenario Outline: A passing test that prints <what> doesn't make the run a kill
       Given a mutant's test run logs:
         """
-        done with 1 failure
+        <line>
         ✔ Test run with 6 tests in 1 suite passed after 0.001 seconds.
         """
       And it exits with status 0
+      When the run is classified
+      Then the outcome is "mutant survived"
+
+      Examples:
+        | what                         | line                                                       |
+        | a failure's words            | done with 1 failure                                        |
+        | an issue's words             | closed with 2 issues                                       |
+        | xcodebuild's words in a line | log: ** TEST FAILED ** was printed                         |
+        | the words in its name        | ✔ Test "ends with 1 failure" passed after 0.001 seconds.   |
+
+    # Swift Testing doesn't start a new line first.
+    Scenario: A summary that follows a test's own output on its line still counts
+      Given stopAtFirstFailure is off
+      And a mutant's test run logs:
+        """
+        ......✘ Test run with 6 tests in 1 suite failed after 0.001 seconds with 1 issue.
+        """
+      And it exits with status 1
       When the run is classified
       Then the outcome is "mutant killed (test failure)"
 
@@ -181,17 +197,48 @@ Feature: What a mutant's test run says of the mutant
       When the run is classified
       Then the outcome is "build error"
 
-    # The markers count anywhere in the log. The score leaves build errors out, so this kill is lost: #493.
-    @undecided
-    Scenario: A failed test whose message holds a build error's marker is a build error
+    # No build that failed counts a failed test, and with no mutant on, none fails.
+    Scenario Outline: A failed test that is counted makes the run a kill, though <where> holds a build error's marker
       Given stopAtFirstFailure is off
       And a mutant's test run logs:
         """
-        XCTAssertEqual failed: ("Command failed with exit code 1.") is not equal to ("Done")
-        Test Case '-[LibTests.LibTests testSum]' failed (0.095 seconds).
+        <line>
+        Command failed with exit code 1.
         Executed 3 tests, with 1 failure (0 unexpected) in 0.095 (0.096) seconds
         """
       And it exits with status 1
+      When the run is classified
+      Then the outcome is "mutant killed (test failure)"
+
+      Examples:
+        | where                    | line                                                                           |
+        | its message              | SumTests.swift:5: error: -[LibTests.LibTests testSum] : failed - The output is |
+        | what another test prints | Test Case '-[LibTests.LibTests testPrint]' started.                            |
+
+    Scenario Outline: A build error's marker inside <what> decides nothing
+      Given a mutant's test run logs:
+        """
+        <line>
+        ✔ Test run with 6 tests in 1 suite passed after 0.001 seconds.
+        """
+      And it exits with status 0
+      When the run is classified
+      Then the outcome is "mutant survived"
+
+      Examples:
+        | what                      | line                                  |
+        | a line that a test prints | log: Command failed with exit code 1. |
+        | a known issue's comment   | ↳ Command failed with exit code 1.    |
+
+    # The line can't be told from the test command's own. Should a passing summary outrank it, as a failing one does?
+    @undecided
+    Scenario: A passing test that prints a build error's marker on a line of its own makes the run a build error
+      Given a mutant's test run logs:
+        """
+        Command failed with exit code 1.
+        ✔ Test run with 6 tests in 1 suite passed after 0.001 seconds.
+        """
+      And it exits with status 0
       When the run is classified
       Then the outcome is "build error"
 

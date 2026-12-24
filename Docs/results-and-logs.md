@@ -149,8 +149,9 @@ first of these that applies decides:
 
 | What the run shows | Verdict |
 |---|---|
-| Its log has a build error's marker: `xcodebuild: error:`, `error: terminated`, `failed with a nonzero exit code`, `Testing cancelled because the build failed` or `Command failed with exit code 1.` | Build error, even when the log also counts failed tests or ends with `** TEST FAILED **` |
-| Its log counts a failed test or an issue, as in `with 1 failure` or `with 2 issues`, or says `** TEST FAILED **` | Killed by a failed test, whatever the exit status |
+| Its log counts a failed test or an issue in a whole summary, or in Swift Testing's line for a failed test or suite | Killed by a failed test, whatever the exit status |
+| A line of its log starts with a build error's marker: `xcodebuild: error:`, `error: terminated(`, `error: … failed with a nonzero exit code`, `Command … failed with a nonzero exit code`, `Testing cancelled because the build failed` or `Command failed with exit code 1.` | Build error, even when the log ends with `** TEST FAILED **` |
+| Its log says `** TEST FAILED **` | Killed by a failed test, whatever the exit status |
 | It exits with a status other than 0 | Killed by a crash, even when the log shows no crash, or nothing at all |
 | It exits with 0 | Survived, whatever else the log shows, or not covered when [its code never ran](running.md#whether-a-mutants-code-ran) |
 
@@ -162,11 +163,14 @@ first of these that applies decides:
 - **A test command that exits with another status for its own reasons** counts as a crash: a wrapper
   script that fails after the tests pass, for example, seems to kill the mutant. If it does so with no
   mutant on, the baseline fails and the run stops.
-- **The markers, and the words that count a failure, are looked for anywhere in the log.** A test that
-  always prints them fails the baseline, and the run stops. In a run that goes to its end, one that
-  prints them only with a mutant on decides that mutant's verdict: a marker, as in a failure's message,
-  makes it a build error, which the score leaves out, and words such as `with 1 failure` make it a kill,
-  even if every test passed.
+- **Only the test command's own text counts.** A whole summary is one such as `Executed 3 tests, with 1
+  failure (0 unexpected) in 0.1 (0.1) seconds` or `Test run with 3 tests failed after 0.1 seconds with 1
+  issue.`, at the end of a line. So a passing test that prints `done with 1 failure` doesn't kill its
+  mutant. A marker can also follow SwiftPM's progress, as in `[7 / 88] Lib`, or what xcbeautify puts
+  before an error, such as a cross.
+- **A counted failure outranks a build error's marker**, as a failed test's message can hold one. A
+  passing test whose output has a marker at the start of a line, printed or in the message of a failure
+  it expects, still makes its mutant's run a build error, which the score leaves out.
 - **`** TEST FAILED **` is what `xcodebuild test` prints.** SwiftMutator runs mutants with
   `test-without-building`, which prints `** TEST EXECUTE FAILED **` for a failed test and for a crash. So
   there the count decides. With parallel testing there is no count, and a failed test is reported as a
