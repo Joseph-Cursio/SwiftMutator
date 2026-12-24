@@ -122,6 +122,11 @@ Checked on 2026-12-23, for how the score is counted, and now pinned in Specs/Fea
 - Left to other features: the score without suspect tests, the exact score `--fail-under` compares, and how a survivor's code is found never to have run. Open question 5's third part, on a timeout that comes to a build error when run again, belongs to outcomes/timeouts_run_again.feature.
 - Fixed since: in a terminal, the plain report shows a timeout in red, as it does a survivor (#497), and a file no test ran without a color.
 
+Checked on 2026-12-23, for `--fail-under`, and now pinned in Specs/Features/checks/fail_under.feature:
+
+- The plan's behaviours all hold, for a run's own results: the exact score is compared, a mutant taken out of the build with others counts as not killed, a run whose every mutant was a build error fails, the verdict shows as many decimals as the threshold, one mutant's run and a shard's aren't checked, and the same values are taken by the flag and the key. Real runs of small packages did the same. **(run)**
+- Left to the unit tests: `report --fail-under`, for a results file, one of a run that didn't finish, or several shards'.
+
 ## Where the docs and the code disagree
 
 **Operators**

@@ -23,6 +23,16 @@ final class MutatorWorld {
     var testRun = ScenarioTestRun()
     /// The mutants' results a scenario about the reports describes, and the reports made of them.
     var report = ScenarioReport()
+    /// What `When {word} is given as the threshold` gives.
+    var givenThreshold: String?
+
+    /// The threshold the `When` step gave, or a failure saying that none came first.
+    func requireGivenThreshold() throws -> String {
+        guard let givenThreshold else {
+            throw StepFailure("There is no threshold: a When step must come before this.")
+        }
+        return givenThreshold
+    }
 
     /// `Given the Swift file:`.
     func write(_ text: String) {
