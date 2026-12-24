@@ -89,6 +89,9 @@ struct MergedShards {
     /// whose file isn't given, leaves the others a random part of the sample, as a shard's hash doesn't depend on the
     /// seed.
     ///
+    /// Shards that discovered different mutants can still have sampled the same ones, all of one's and only some of
+    /// another's. The sample is then the one that left some out, as the results do.
+    ///
     /// A file that differs between the shards (`--merge-ignoring`) was tested as more than one version, so no
     /// report shows a mutant's line from it: the reference shard's hash says nothing of the others' mutants.
     func mutationTestOutcome() -> MutationTestOutcome {
@@ -112,6 +115,9 @@ struct MergedShards {
         )
         outcome.run = RunDetails(of: parts.map { ($0.path, $0.recorded.headers) })
         outcome.uncoveredMutants = uncoveredMutants
+        if let partial = parts.compactMap(\.header.sample).first(where: \.isPartial) {
+            outcome.sample = partial
+        }
         guard !waived.isEmpty else { return outcome }
         var digests = outcome.sourceDigests ?? [:]
         for path in waived {

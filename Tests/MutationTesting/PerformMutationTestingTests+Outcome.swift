@@ -98,6 +98,8 @@ extension PerformMutationTestingTests {
         let since = ChangeSelection(ref: "main", commit: "c", mergeBase: "m", changedLines: true, files: [])
         let selections: [(changes: [MutationTestState.Change], known: Bool)] = [
             ([.sampleSelected(SampleSelection(size: 1, seed: 7, mutantsSampledFrom: 9, mutantsSampled: 1))], false),
+            // It left none out.
+            ([.sampleSelected(SampleSelection(size: 9, seed: 7, mutantsSampledFrom: 1, mutantsSampled: 1))], true),
             ([.changesSelected(since)], false),
             ([], true),
         ]

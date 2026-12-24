@@ -173,6 +173,19 @@ final class ScoreDropCheckTests: XCTestCase {
         )
     }
 
+    // One given more mutants than the project has holds them all, so its score is the whole project's.
+    func test_aSampleThatHeldEveryMutant_isChecked() {
+        let whole = MutationTestOutcome(
+            mutations: outcome(killed: 1, of: 2).mutations,
+            sample: SampleSelection(size: 1_000, seed: 9, mutantsSampledFrom: 2, mutantsSampled: 2)
+        )
+
+        let verdict = ScoreDropCheck(baseline: baseline(killed: 1, of: 1), maxScoreDrop: 2, judging: whole)
+
+        XCTAssertEqual(verdict.result, .failed)
+        XCTAssertEqual(verdict.drop, 50)
+    }
+
     // A run that stopped says why itself; `report` says a stopped run's and a merge that lacks results aren't checked.
     func test_aRunThatStopped_isNotChecked() {
         let tested = outcome(killed: 1, of: 2)

@@ -24,7 +24,8 @@ struct ScenarioCheck {
     private var key: String?
     var baseline = ScenarioBaseline()
     private var part: Part?
-    private var noOtherShardHoldsAMutant = false
+    /// Whether the shard or the sample holds every mutant, and so is the whole run.
+    private var partHoldsEveryMutant = false
     /// Set by the `When` step of a run that ends; nil when only the reports were made.
     var checks: RunChecks?
     var wasStopped = false
@@ -71,7 +72,13 @@ struct ScenarioCheck {
     /// `Given no other shard holds a mutant`.
     mutating func emptyOtherShards() throws {
         try expect(part == .shard, "An earlier step must give the run --shard.")
-        noOtherShardHoldsAMutant = true
+        partHoldsEveryMutant = true
+    }
+
+    /// `Given the sample holds every mutant`.
+    mutating func sampleEveryMutant() throws {
+        try expect(part == .sample, "An earlier step must give the run --sample.")
+        partHoldsEveryMutant = true
     }
 
     /// The outcome of a run of `mutants`, with the part of a whole run they are, each as a run records it.
@@ -83,13 +90,14 @@ struct ScenarioCheck {
     ) throws -> MutationTestOutcome {
         let isPossible = part != .mutant || mutants.count == 1
         try expect(isPossible, "A run given --mutant tests one mutant, not \(mutants.count).")
-        // Two more than it tested, which are in the other shard, or which the sample left out.
-        let discovered = mutants.count + 2
+        // Two more than it tested are in the other shard, or were left out of the sample, unless it holds them all.
+        let others = partHoldsEveryMutant ? 0 : 2
+        let discovered = mutants.count + others
         let shard = ShardSelection(
             index: 1,
             count: 2,
-            mutantsInAllShards: noOtherShardHoldsAMutant ? mutants.count : discovered,
-            mutantsPerShard: [mutants.count, noOtherShardHoldsAMutant ? 0 : 2],
+            mutantsInAllShards: discovered,
+            mutantsPerShard: [mutants.count, others],
             allKeysSHA256: ""
         )
         let sample = SampleSelection(

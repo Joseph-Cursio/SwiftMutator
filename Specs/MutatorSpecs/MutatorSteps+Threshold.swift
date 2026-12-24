@@ -18,6 +18,9 @@ extension MutatorSteps {
         try registry.define("no other shard holds a mutant") { world, _ in
             try world.describeCheck { try $0.emptyOtherShards() }
         }
+        try registry.define("the sample holds every mutant") { world, _ in
+            try world.describeCheck { try $0.sampleEveryMutant() }
+        }
         try registry.define("the run finishes") { world, _ in
             try world.report.make(checked: true)
         }

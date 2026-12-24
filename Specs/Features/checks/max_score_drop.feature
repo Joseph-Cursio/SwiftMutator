@@ -188,6 +188,19 @@ Feature: Failing a run whose score fell too far
       Then the verdict on the score drop is "❌ Mutation score 0.0% is 80.0 points below the baseline file muter.baseline.yml's 80.0%, more than the 2 allowed."
       And the run exits with status 2
 
+    # As when --sample is given more mutants than the project has.
+    Scenario: A sample's score is compared when it holds every mutant, as it is the whole run's
+      Given mutants with these results:
+        | outcome         |
+        | mutant survived |
+      And the run was given --sample
+      And the sample holds every mutant
+      And the baseline file records 4 of 5 mutants killed
+      And --max-score-drop is 2
+      When the run finishes
+      Then the verdict on the score drop is "❌ Mutation score 0.0% is 80.0 points below the baseline file muter.baseline.yml's 80.0%, more than the 2 allowed."
+      And the run exits with status 2
+
     # A person copies the command, and the shell splits a path with a space in two. #504
     @wip
     Scenario: The command a shard suggests quotes the baseline file's path

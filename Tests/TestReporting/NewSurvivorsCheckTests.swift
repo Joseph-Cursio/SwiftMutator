@@ -157,6 +157,24 @@ final class NewSurvivorsCheckTests: XCTestCase {
         XCTAssertEqual(fromTheRun.result, .passed)
     }
 
+    // It left none out, so `report` of it follows a survivor that moved, as for a whole run.
+    func test_aSampleThatHeldEveryMutant_leavesOutNone() {
+        let sampled = MutationTestOutcome(
+            mutations: [.make(testSuiteOutcome: .passed, snapshot: .make(before: "<", after: "<="), key: key(5))],
+            sample: SampleSelection(size: 9, seed: 7, mutantsSampledFrom: 1, mutantsSampled: 1)
+        )
+        XCTAssertFalse(sampled.leavesOutUnknownMutants)
+
+        let moved = NewSurvivorsCheck(
+            baseline: baseline([key(1)]),
+            maxNewSurvivors: 0,
+            judging: sampled,
+            version: "0.1.0"
+        ) { _ in nil }
+
+        XCTAssertEqual(moved.result, .passed)
+    }
+
     // As `--fail-under` says it, of `report` of a run that didn't finish.
     func test_anUnfinishedRun_saysHowManyMutantsHaveResults() {
         let verdict = NewSurvivorsCheck(

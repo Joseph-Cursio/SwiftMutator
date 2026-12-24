@@ -218,9 +218,9 @@ is read as the run starts, and replaced at the end.
 - **Runs that test only some mutants** are compared on the mutants they tested: a shard, `--since`,
   `--sample` and `--files-to-mutate`. An entry for code the run didn't test is not tested, never
   fixed, and never matches an identical survivor the run did test, which would hide it: the run
-  knows the mutants it left out, and matches their entries with them. `report` of a sample's, a
-  `--changed-lines` run's or an unfinished run's results doesn't know them, so it matches an entry
-  only at its own key, and a survivor that moved is new there. A run of one mutant (`--mutant`) says the survivors aren't compared, and a run that a
+  knows the mutants it left out, and matches their entries with them. `report` of the
+  results of a sample that left mutants out, a `--changed-lines` run or an unfinished run doesn't
+  know them, so it matches an entry only at its own key, and a survivor that moved is new there. A run of one mutant (`--mutant`) says the survivors aren't compared, and a run that a
   signal or an error stopped exits for that, and says nothing of them.
 - **The scope must be the same.** A run of other operators, or with or without `--skip-coverage`
   where the file's run differed (its `scope.skipCoverage`), or with another `arguments`, `buildSystem`,
@@ -339,9 +339,9 @@ usage error.
   `80.00% is 2.09 points below … 82.09%`. `summary.json`'s `drop` is exact, so it is above
   `maxScoreDrop` just when the check failed.
 - **What isn't checked.** The file holds a whole run's score, so only a whole run's compares with it:
-  a run of one mutant (`--mutant`), a shard, a `--sample`, a `--since` run, with or without
-  `--changed-lines`, and a `--files-to-mutate` run say in their line that the score isn't compared,
-  and pass; so does a run, or a file, that scored no mutant, and a run that ends in discovery with
+  a run of one mutant (`--mutant`), a shard, a `--sample` that left mutants out, a `--since` run,
+  with or without `--changed-lines`, and a `--files-to-mutate` run say in their line that the score
+  isn't compared, and pass; so does a run, or a file, that scored no mutant, and a run that ends in discovery with
   only mutants of code no test ran (see
   [When only such code changed](#failing-on-new-survivors)), which tested none. A shard is compared
   if no other holds a mutant, as its score is then the whole run's. Otherwise, check the

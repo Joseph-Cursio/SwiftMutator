@@ -78,6 +78,7 @@ struct ThresholdStepTests {
         Case(flag + given("80"), "An earlier step is about a run"),
         Case(results + "    And the run was given --mutant\n" + finishes, "tests one mutant, not 2"),
         Case(results + "    And no other shard holds a mutant\n", "must give the run --shard"),
+        Case(results + "    And the sample holds every mutant\n", "must give the run --sample"),
         Case("    Given no mutant has a result\n" + finishes, "A run with nothing to test ends before this"),
         Case(results + finishes + stops, "a run ends once"),
     ]

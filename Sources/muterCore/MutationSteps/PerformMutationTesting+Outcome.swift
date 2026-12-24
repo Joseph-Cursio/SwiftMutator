@@ -82,7 +82,7 @@ extension PerformMutationTesting {
             // A test plan doesn't record the mutants its `--sample` or `--changed-lines` left out, so a run of it
             // doesn't know them, as `report` of a results file doesn't (`MutationTestOutcome.leavesOutUnknownMutants`).
             let planLeftSomeOut = state.testPlan != nil
-                && (state.sampleSelection != nil || state.changeSelection?.changedLines == true)
+                && (state.sampleSelection?.isPartial == true || state.changeSelection?.changedLines == true)
             outcome.unselectedMutants = planLeftSomeOut ? nil : state.unselectedMutants
         }
         // With `--skip-coverage` every mutant is made, so none is left for not being covered.
