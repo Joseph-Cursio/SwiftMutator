@@ -113,6 +113,24 @@ struct MutantReference: Hashable, CustomStringConvertible {
             && (occurrence.map { $0 == key.occurrence } ?? true)
     }
 
+    /// Those of `items` this names, each by its `key`: every one it matches, but that one alone whose whole key it is,
+    /// as reports and refusals print it. Otherwise the key of `Sources/A.swift` would also name the mutant at the same
+    /// place in `Other/Sources/A.swift`, and one without a repeat every repeat, with no way to name the first alone.
+    func named<Item>(among items: [Item], by key: (Item) -> MutantKey?) -> [Item] {
+        let matching = items.filter { key($0).map(matches) ?? false }
+        let whole = matching.filter { key($0).map(isWhole) ?? false }
+        return whole.isEmpty ? matching : whole
+    }
+
+    /// Whether this is all of `key`, which has no repeat when it is the first at its place.
+    private func isWhole(_ key: MutantKey) -> Bool {
+        path == key.path
+            && line == key.line
+            && column == key.column
+            && mutationOperatorId == key.mutationOperatorId
+            && (occurrence ?? 0) == key.occurrence
+    }
+
     /// Whether `keyPath`, a key's path, is this reference's or ends with it after a `/`: `Bar.swift` names
     /// `Sources/Foo/Bar.swift`, and `ar.swift` doesn't.
     func matchesPath(_ keyPath: String) -> Bool {

@@ -159,7 +159,8 @@ To run its tests with it on:
   `--fail-under` isn't checked: one mutant's score isn't the project's. A reference that
   doesn't read as a mutant is a usage error, 64. One that names no mutant exits with 255 and lists
   the mutants near it, ready to paste, whatever operator it names, and one that names several lists
-  them. One of several mutants an operator makes at the same place is refused too: they share one
+  them. A mutant's whole name, as those lists give it, names it alone, though another file's path may
+  end with its path. One of several mutants an operator makes at the same place is refused too: they share one
   switch, so none can be tested on its own, and the lists name such a place without a `--mutant`
   to paste. An absolute path may be spelled through a link, as `/tmp` is `/private/tmp`.
 - **`run --mutant`** skips coverage, finds every mutant, and puts only that mutant's switch into a

@@ -163,6 +163,18 @@ final class SelectMutantTests: MuterTestCase {
         }
     }
 
+    // `Sources/A.swift` is the end of the other's path too, so a shorter reference would name both.
+    func test_aWholeKey_namesItsMutantAlone() throws {
+        let keys = ["Sources/A.swift", "Other/Sources/A.swift"].map { path in
+            MutantKey(path: path, mutationOperatorId: .ror, line: 2, column: 2, occurrence: 0)
+        }
+
+        for key in keys {
+            XCTAssertEqual(try SelectMutant.select(try .parse(key.description), among: keys, roots: []), key)
+        }
+        XCTAssertThrowsError(try SelectMutant.select(try .parse("Sources/A.swift:2:2"), among: keys, roots: []))
+    }
+
     // Two mutants one operator makes at one place share one switch ID, so neither can be switched on alone.
     func test_aPlaceWithRepeats_isRefused_forEveryOccurrence() async throws {
         let first = "Sources/Sum.swift:3:4 RelationalOperatorReplacement"
