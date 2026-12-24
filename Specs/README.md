@@ -41,10 +41,11 @@ Specs/
     checks/          what fails a run that finished, so far:
       fail_under.feature                       which score --fail-under compares, and when it fails a run
       max_score_drop.feature                   how far a score may fall below the baseline file's
+      max_doubtful_kills.feature               which kills are in doubt, and how many --max-doubtful-kills allows
   MutatorSpecs/      the muterSpecs target: the step definitions, their own tests, and the tests that run every feature
 ```
 
-Planned, from a mapping of the whole tool: `shared/` (how operators split the work, and where a report places each mutant), the rest of `exclusions/` (coverage, file excludes, choosing operators), `schemata/`, the rest of `outcomes/` (timeouts run again, and what stops a run) and of `checks/` (`--max-doubtful-kills`).
+Planned, from a mapping of the whole tool: `shared/` (how operators split the work, and where a report places each mutant), the rest of `exclusions/` (coverage, file excludes, choosing operators), `schemata/`, and the rest of `outcomes/` (timeouts run again, and what stops a run).
 
 The parser and runner are [SwiftGherkin](https://github.com/Joseph-Cursio/SwiftGherkin)'s, not Cucumber's: a package with no dependencies of its own, which only the muterSpecs target uses, so the specs run in Swift Testing wherever the unit tests do. The features need little of Gherkin, so it reads English keywords only, and its step phrases are a subset of Cucumber Expressions (STEPS.md says which). It is stricter than Cucumber wherever a slip would let a scenario pass having checked nothing: a scenario with no steps fails, an outline needs at least one example row, and a line under a Scenario, Background or Examples that looks like a step or keyword written wrongly (`then` in lower case, `Scenario` without its colon) is a parse error, not description.
 

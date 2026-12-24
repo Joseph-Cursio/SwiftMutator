@@ -4,10 +4,10 @@ import Gherkin
 extension MutatorSteps {
     static func defineStepsAboutTheReports(in registry: inout StepRegistry<MutatorWorld>) throws {
         try registry.define("mutants with these results:") { world, context in
-            try world.report.add(context.dataTable())
+            try world.report.describeResults { try $0.add(context.dataTable()) }
         }
         try registry.define("no mutant has a result") { world, _ in
-            try world.report.haveNoResults()
+            try world.report.describeResults { try $0.haveNone() }
         }
         try registry.define("no test ran the file {word}") { world, context in
             try world.report.leaveOut(context.arguments[0].text)

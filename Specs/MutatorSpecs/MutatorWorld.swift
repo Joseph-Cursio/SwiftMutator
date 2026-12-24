@@ -23,7 +23,7 @@ final class MutatorWorld {
     var testRun = ScenarioTestRun()
     /// The mutants' results a scenario about the reports describes, and the reports made of them.
     var report = ScenarioReport()
-    /// What `When {word} is given as the threshold`, or as the limit on the score drop, gives.
+    /// What `When {word} is given as the threshold`, or as a limit, gives.
     private var given: (setting: ScenarioSetting, text: String)?
 
     /// A `When` step that gives `text` for `setting`, to no run.

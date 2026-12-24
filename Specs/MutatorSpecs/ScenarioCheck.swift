@@ -23,6 +23,7 @@ struct ScenarioCheck {
     private var flag: String?
     private var key: String?
     var baseline = ScenarioBaseline()
+    var doubt = ScenarioDoubt()
     private var part: Part?
     /// Whether the shard or the sample holds every mutant, and so is the whole run.
     private var partHoldsEveryMutant = false
@@ -32,7 +33,7 @@ struct ScenarioCheck {
 
     /// Whether a `Given` step said something of the check, which only a run that ends makes.
     var isDescribed: Bool {
-        flag != nil || key != nil || part != nil || baseline.isDescribed
+        flag != nil || key != nil || part != nil || baseline.isDescribed || doubt.isDescribed
     }
 
     /// The threshold the run checks: the configuration's, with the flag's in its place, as `run` works it out.
@@ -114,10 +115,12 @@ struct ScenarioCheck {
             sample: part == .sample ? sample : nil,
             mutant: part == .mutant ? mutants.first?.key?.description : nil,
             failUnder: try failUnder,
+            controlRuns: doubt.controlRuns,
             projectPath: project.path,
             mutatedProjectPath: copy.path
         )
         outcome.filesToMutate = part == .filesToMutate ? Set(mutants.map(\.relativePath)).sorted() : []
+        outcome.maxDoubtfulKills = try doubt.limit(in: project)
         try baseline.apply(to: &outcome, in: project)
         return outcome
     }

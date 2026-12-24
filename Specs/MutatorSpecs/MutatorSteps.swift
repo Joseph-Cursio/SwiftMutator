@@ -53,6 +53,7 @@ enum MutatorSteps {
         try defineStepsAboutTheReports(in: &registry)
         try defineStepsAboutTheThreshold(in: &registry)
         try defineStepsAboutTheScoreDrop(in: &registry)
+        try defineStepsAboutDoubtfulKills(in: &registry)
         return registry
     }
 
