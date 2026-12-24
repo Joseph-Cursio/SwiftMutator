@@ -142,21 +142,22 @@ struct SchemataMutationMapping: Sendable, Codable, Equatable, CustomStringConver
         return schemata.count
     }
 
-    /// Drops the mutants of every block nested inside a mutated opaque-typed, non-builder body.
+    /// Drops the mutants nested in a mutated body of an opaque type that isn't a result builder, where their switch
+    /// could change the type of what the body gives.
     ///
-    /// That body's switch compiles as an `if` expression, whose branches must share one type. A
-    /// nested switch inside a builder closure (a SwiftUI `label:`, say) turns the default branch's
-    /// view into `_ConditionalContent<…>` while the mutant branches keep the original type, and the
-    /// shared build of every mutant fails. The nested mutants go rather than being misreported; the
-    /// body's own mutants stay. `source` must be the tree the mappings were discovered in. It returns those it drops.
+    /// The branches of that body's own switch must share one type. A nested switch inside a builder closure (a SwiftUI
+    /// `label:`, say) turns the default branch's view into `_ConditionalContent<…>` while the mutant branches keep the
+    /// original type, and the shared build of every mutant fails. The nested mutants go rather than being misreported;
+    /// the body's own mutants stay. `source` must be the tree the mappings were discovered in. It returns those it
+    /// drops.
     @discardableResult
     mutating func dropNestedSchemataInOpaqueBodies(of source: SourceFileSyntax) -> MutationSchemata {
         var dropped: MutationSchemata = []
         let lists = CodeBlockListCollector.lists(in: source)
-        let opaqueBodies = lists.filter { mappings[CodeBlockKey($0)] != nil && $0.isOpaqueNonBuilderBody }
+        let opaqueBodies = lists.filter { mappings[CodeBlockKey($0)] != nil && $0.isInAnOpaqueNonBuilderBody }
 
         for body in opaqueBodies {
-            for nested in lists where nested.isNested(inside: body) {
+            for nested in lists where nested.canChangeTheType(of: body) {
                 let key = CodeBlockKey(nested)
                 dropped += mappings[key] ?? []
                 mappings[key] = nil

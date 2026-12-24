@@ -44,9 +44,25 @@ Some code still has nowhere to put a switch, and its mutants are dropped:
 - the default of a parameter of a non-escaping function type, which a closure's result can't convert to;
 - the code of a closure with a postfix `#if` in its capture list, after a value it captures, as swift-syntax misreads
   where such a closure starts;
-- a block nested in a `some` body that has mutants of its own, and a closure passed to what looks like a type's
-  initializer, `VStack { … }`, in a value that has mutants of its own and no type of its own named. In each, a nested
-  switch could give one branch of the `if` expression around it another type.
+- a closure in a body of a `some` type that has mutants of its own, and a closure passed to what looks like a type's
+  initializer, `VStack { … }`, in a value that has mutants of its own and a type left open. The closure may be a result
+  builder's, and a nested switch in one gives a branch of the `if` expression around it another type. SwiftMutator goes
+  by the shape of the code:
+  - A builder's own body takes nested switches, so nothing is dropped there. That is one marked `@…Builder`, a `body`
+    that isn't a widget's, and, in a type or extension that names the protocol, a `ViewModifier`'s `body(content:)`, a
+    `PreviewProvider`'s `previews` and the `makeBody(configuration:)` of one of SwiftUI's styles. A style protocol of
+    your own counts only if you mark the function. A `return` turns the builder off, so then they are dropped.
+  - A closure that can't change the type keeps its mutants: one that returns its value with a `return` or has its result
+    type written; one in an `AnyView` or a condition; one passed to a call that is a statement by itself; and one that
+    is run for what it does. SwiftMutator knows those by SwiftUI's names, such as a `Button`'s, a `task`, an `onAppear`
+    or an `onDismiss:`. If a view builder of your own has one of these names, its mutants can become build errors.
+  - A closure is dropped after all when what it's passed to must have the type of something else, as in a ternary, an
+    array or an assignment.
+  - In a closure with a `return` of its own, as a `GeometryReader`'s can have, only the closures passed to a type or to
+    one of SwiftUI's builder methods, such as `overlay`, are dropped.
+  - A value's type is left open when none is named, or it is a `some` type, a generic parameter, or a type named by the
+    initializer's name alone, as in `let row: VStack = VStack { … }`. The code doesn't show whether that is generic, so
+    with one that isn't the mutants are dropped as well.
 
 Discovery ends with how many it dropped, `--verbose` lists each one, and the results file's header records the count as
 [`mutantsDropped`](results-file.md#header). With `--changed-lines`, only those on changed lines count. A `--mutant`
@@ -191,6 +207,10 @@ mutant can be blamed, or 20 builds have failed:
 
   A closure of more than one expression, or one that reads `$0`, can't be switched that way, so its
   mutants are taken out.
+- **Generic code that names no `some` type.** A switch in a builder's closure changes the type of what it builds, and
+  the code doesn't always show that this matters: a function that returns `Button<Text>`, or a value made by a generic
+  function, `let row = stack { … }`. Such a mutant is taken out, at times with those of the code around it. Returning
+  `some View` instead of `Button<Text>` avoids it.
 - **Copies in closures that don't compile.** What the code can't show, such as a value a call sends to
   another isolation domain from a closure, is a compile error in the closures that hold a list's copies
   (see [When the baseline crashes](running.md#when-the-baseline-crashes)). An error in the closure that holds the
