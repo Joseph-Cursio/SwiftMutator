@@ -117,7 +117,7 @@ Confirmed by running on 2026-12-23, for how a test run is classified, and now pi
 Checked on 2026-12-23, for how the score is counted, and now pinned in Specs/Features/outcomes/mutation_score.feature:
 
 - The plan's behaviours all hold: given the same results, the plain, HTML, Markdown, Xcode and JSON reports and summary.json show one score and the same counts. A real run of a sample package, with mutants of every outcome, did too. A comment in a unit test still called truncating undecided, though #89 settled it. **(run)**
-- Bug found, and `@wip` in the feature: the HTML report lists a file no test ran by its path, where the others list it last (#498). One that no step shows: in a terminal, the plain report shows a timeout in green, as if it were a kill (#497). **(run)**
+- Bug found, and since fixed: the HTML report listed a file no test ran by its path, where the others list it last (#498). The feature pins that they agree. One that no step shows: in a terminal, the plain report shows a timeout in green, as if it were a kill (#497). **(run)**
 - Docs/test_report_json_example.md's sample plain report is an older version's, with no counts by outcome and no list of survivors, and now says so.
 - Left to other features: the score without suspect tests, the exact score `--fail-under` compares, and how a survivor's code is found never to have run. Open question 5's third part, on a timeout that comes to a build error when run again, belongs to outcomes/timeouts_run_again.feature.
 

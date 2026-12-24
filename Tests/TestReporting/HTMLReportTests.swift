@@ -123,6 +123,27 @@ final class HTMLReportTests: MuterTestCase {
         XCTAssertFalse(html.contains("suspect only"))
     }
 
+    // Both tables that name every file have them in the order the other reports do, whatever their paths.
+    func test_filesNoTestRan_comeAfterThoseWithMutants() {
+        let mutant = MutationTestOutcome.Mutation.make(
+            testSuiteOutcome: .failed,
+            point: .make(filePath: "/p/Sources/Price.swift", position: 3),
+            mutatedProjectDirectoryURL: URL(fileURLWithPath: "/p", isDirectory: true)
+        )
+        let html = HTMLReporter().report(from: MutationTestOutcome(
+            mutations: [mutant],
+            coverage: .make(percent: 64, filesWithoutCoverage: ["/p/Sources/Tax.swift", "/p/Sources/Cart.swift"]),
+            mutatedProjectPath: "/p"
+        ))
+
+        for table in ["mutation-operators-per-file", "applied-operators"] {
+            let start = html.range(of: "<table id=\"\(table)\">")?.upperBound ?? html.endIndex
+            let end = html.range(of: "</table>", range: start ..< html.endIndex)?.lowerBound ?? html.endIndex
+            let files = html[start ..< end].matches(of: #/<tr><td class="left-aligned">[^<]*?(\w+\.swift)/#)
+            XCTAssertEqual(files.map(\.output.1), ["Price.swift", "Cart.swift", "Tax.swift"], table)
+        }
+    }
+
     // Its tests ran, so nothing says it was skipped, and it is listed apart from the survivors.
     func test_aMutantNotCovered_isListedApart_andSaidToBeNotCovered() {
         let notCovered = MutationTestOutcome.Mutation.make(

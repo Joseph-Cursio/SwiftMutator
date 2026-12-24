@@ -85,8 +85,8 @@ final class ReadableReportTests: MuterTestCase {
         XCTAssertEqual(sarif.originalUriBaseIds?["%SRCROOT%"]?.uri, "file:///work/Foo/")
     }
 
-    // A file without coverage is named by its path in the copy, or in the project.
-    func test_aFileWithoutCoverage_isNamedByItsPathInTheProject() {
+    // A file without coverage is named by its path in the copy, or in the project, and they are listed by that path.
+    func test_filesWithoutCoverage_areNamedAndListedByTheirPathsInTheProject() {
         let outcome = MutationTestOutcome(
             coverage: .make(
                 percent: 50,
@@ -96,7 +96,7 @@ final class ReadableReportTests: MuterTestCase {
             mutatedProjectPath: mutatedCopy.path
         )
 
-        XCTAssertEqual(MuterTestReport(from: outcome).fileReports.map(\.relativePath), ["Sources/A.swift", "B.swift"])
+        XCTAssertEqual(MuterTestReport(from: outcome).fileReports.map(\.relativePath), ["B.swift", "Sources/A.swift"])
     }
 
     // The line comes from the original file, never the copy, whose code holds every switch.

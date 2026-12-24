@@ -53,8 +53,9 @@ Sources/Lint/Rules.swift:42:17 survived: RelationalOperatorReplacement (changed 
   never made, so no report, count, `--verbose` list or results file has it, and the score leaves it
   out. A file no test ran shows as one `skipped (no coverage)` row, which counts no mutant and has no
   score: in the plain and HTML reports' lists of mutants, and, with 0 mutants, in the file tables of
-  the plain, HTML and Markdown reports. "Not covered" counts only the mutants that were made and
-  tested, but whose block didn't run. `--skip-coverage` makes them all.
+  the plain, HTML and Markdown reports. They, and the JSON report, list such files after those with
+  mutants. "Not covered" counts only the mutants that were made and tested, but whose block didn't
+  run. `--skip-coverage` makes them all.
 - **The score when a run ends.** A run that saves its report with `-o` doesn't print it, so it
   prints the score and the counts before saying where the report went:
 
