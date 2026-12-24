@@ -365,8 +365,9 @@ the run's own evidence doesn't back
 on `run`, `run-without-mutating` and `report`. A run also takes it as the `maxDoubtfulKills` key,
 which the flag takes the place of; `report` takes the flag alone. A kill is doubtful when:
 
-- **only suspect tests made it**, and no rerun alone settled it: a kill past `suspectKillReruns`, a
-  reused one, or one whose rerun timed out or failed to build (see
+- **only suspect tests made it**, and no rerun alone settled it, such as a kill past `suspectKillReruns`, a
+  reused one, one whose rerun timed out or failed to build, or any such kill when the tests didn't pass
+  alone with no mutant on, or with `--mutant`, as then none is tested again (see
   [Kills tested again alone](results-and-logs.md#kills-tested-again-alone)); or
 - **its code never ran**, though its tests failed or it crashed: a flaky test or a crash at launch
   may be to blame (see [Whether a mutant's code ran](running.md#whether-a-mutants-code-ran)).
