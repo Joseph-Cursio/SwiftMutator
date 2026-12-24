@@ -8,7 +8,8 @@ extension AppliedMutationOperator {
         killingTests: MutationTestOutcome.KillingTests? = nil,
         killedOnlyBySuspectTests: Bool = false,
         reusedFrom: ReusedFrom? = nil,
-        path: String? = nil
+        path: String? = nil,
+        key: String? = nil
     ) -> Self {
         Self(
             mutationPoint: mutationPoint,
@@ -17,7 +18,8 @@ extension AppliedMutationOperator {
             killingTests: killingTests,
             killedOnlyBySuspectTests: killedOnlyBySuspectTests,
             reusedFrom: reusedFrom,
-            path: path
+            path: path,
+            key: key
         )
     }
 }

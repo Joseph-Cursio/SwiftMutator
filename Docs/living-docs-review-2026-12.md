@@ -120,6 +120,7 @@ Checked on 2026-12-23, for how the score is counted, and now pinned in Specs/Fea
 - Bug found, and since fixed: the HTML report listed a file no test ran by its path, where the others list it last (#498). The feature pins that they agree. One that no step shows: in a terminal, the plain report shows a timeout in green, as if it were a kill (#497). **(run)**
 - Docs/test_report_json_example.md's sample plain report is an older version's, with no counts by outcome and no list of survivors, and now says so.
 - Left to other features: the score without suspect tests, the exact score `--fail-under` compares, and how a survivor's code is found never to have run. Open question 5's third part, on a timeout that comes to a build error when run again, belongs to outcomes/timeouts_run_again.feature.
+- Fixed since: in a terminal, the plain report shows a timeout in red, as it does a survivor (#497), and a file no test ran without a color.
 
 ## Where the docs and the code disagree
 

@@ -109,18 +109,26 @@ extension CLITable {
         ])
     }
 
-    /// `rows` of mutation test results, red for a mutant not killed, green for one killed.
+    /// `rows` of mutation test results, each colored as `color(ofResult:)` says.
     static func applyMutationTestResultsColor(to rows: [Row]) -> [Row] {
-        rows.map {
-            let coloredValue = [
-                TestSuiteOutcome.passed.asMutationTestOutcome,
-                TestSuiteOutcome.buildError.asMutationTestOutcome,
-                AppliedMutationOperator.notCoveredWords,
-            ].contains($0.value)
-                ? $0.value.red
-                : $0.value.green
+        rows.map { row in
+            color(ofResult: row.value).map { Row(value: row.value.applyingColor($0)) } ?? row
+        }
+    }
 
-            return Row(value: coloredValue)
+    /// The color of a mutation test result, by the words the table says it with: green for a mutant killed, red for
+    /// any other, as one that timed out, which the score counts as a survivor. nil for the row of a file no test ran,
+    /// which is no mutant's.
+    static func color(ofResult words: String) -> NamedColor? {
+        switch words {
+        case TestSuiteOutcome.failed.asMutationTestOutcome, TestSuiteOutcome.runtimeError.asMutationTestOutcome:
+            return .green
+
+        case TestSuiteOutcome.noCoverage.asMutationTestOutcome:
+            return nil
+
+        default:
+            return .red
         }
     }
 

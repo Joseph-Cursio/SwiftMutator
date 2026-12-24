@@ -141,7 +141,7 @@ final class ReportsOfMutantsNotTestedTests: MuterTestCase {
             .filter { $0.hasPrefix("Sources/Unused.swift") }
             .map { $0.split(separator: " ").joined(separator: " ") }
         XCTAssertEqual(rows, [
-            "Sources/Unused.swift - \("skipped (no coverage)".green)",
+            "Sources/Unused.swift - skipped (no coverage)",
             "Sources/Unused.swift 0 skipped (no coverage)",
         ])
 
