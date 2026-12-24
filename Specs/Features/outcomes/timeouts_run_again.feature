@@ -96,8 +96,9 @@ Feature: Timeouts are run again
 
   Rule: What a timeout comes to when it is tested again is its result
 
-    There is one exception, which isn't shown here: a timeout that then fails, with its code run neither time, is
-    tested once more by itself, as any kill whose code never ran is, and that verdict stands.
+    There is one exception, on several workers, which outcomes/code_that_never_ran.feature shows: a timeout that then
+    fails, with its code run neither time, is tested once more by itself, as any kill whose code never ran is, and that
+    verdict stands.
 
     # Beside one kill and one survivor, which alone score 50%.
     Scenario Outline: A timeout that comes to "<again>" when tested again counts as that

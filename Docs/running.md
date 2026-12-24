@@ -242,12 +242,17 @@ mutant's switch, which shows it could have made the first. They sit in
   tests fail whatever the mutant, so there's no other verdict to give it.
 - **A timeout whose code never ran** is tested again the same way, on one worker. With more, every
   timeout is [tested again](configuration.md#timeouts-are-run-again) already.
-- **Not every run can show this.** In a session none of whose runs shows either file, every verdict
-  stands as it would have, with no `activated`, nothing is tested again, and the session says so. A
-  sandboxed test host can't write beside the project, as a run under the App Sandbox showed, and a test
-  on a device can't reach it, though a test host on a simulator can. A run of a test plan made by an older SwiftMutator has no markers
-  either. A scheme that mixes the two has one limit: if its unhosted tests can write and a mutant
-  runs only in a sandboxed host, that mutant reads as not having run.
+- **Not every run can show this.** In a session none of whose runs shows either file, no kill or
+  timeout is tested again for it, every verdict stands as it would have, with no `activated`, and
+  the session says so. Several workers still test every timeout
+  [again](configuration.md#timeouts-are-run-again). In a session where another run shows either, a
+  kill whose run showed neither is tested again too, as is such a timeout on one worker, and a
+  second run that passes and shows neither is not covered. A survivor whose only run showed neither
+  stays a survivor. A sandboxed test host can't write beside the project, as a run under the App
+  Sandbox showed, and a test on a device can't reach it, though a test host on a simulator can. A
+  run of a test plan made by an older SwiftMutator has no markers either. A scheme that mixes the
+  two has one limit: if its unhosted tests can write and a mutant runs only in a sandboxed host,
+  that mutant reads as not having run.
 - **A run that switches on no mutant stops.** After five mutants' `swift test` runs show nothing,
   though coverage says the tests reach them, SwiftMutator stops rather than report every mutant as
   a survivor: a wrapper script is probably dropping `SWIFTMUTATOR_ACTIVE_MUTANT_FILE`. Without

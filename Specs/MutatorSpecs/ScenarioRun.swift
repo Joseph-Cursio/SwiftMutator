@@ -7,8 +7,11 @@ import Gherkin
 struct ScenarioRun {
     /// The columns `Given the tests end like this for the mutant on each line:` can have.
     private enum Column: String, CaseIterable {
-        case line, first = "first run", again = "run again"
-        case ranFirst = "code ran first", ranAgain = "code ran again"
+        case line, first = "first run", again = "run again", third = "third run"
+        case ranFirst = "code ran first", ranAgain = "code ran again", ranThird = "code ran third"
+
+        /// Each run's column, and the one that says whether the mutant's code ran in it.
+        static let runs: [(ends: Self, ran: Self)] = [(.first, .ranFirst), (.again, .ranAgain), (.third, .ranThird)]
     }
 
     /// What the run did and said.
@@ -20,6 +23,8 @@ struct ScenarioRun {
     }
 
     private var mutants: [ScriptedTestRuns.Mutant] = []
+    /// The lines of the mutants from a table, each of whose runs must happen.
+    private var linesInTables: Set<Int> = []
     private var workers = 1
     private var timeLimit = 20
     private(set) var finished: Finished?
@@ -49,12 +54,21 @@ struct ScenarioRun {
             guard let line = row[Column.line.rawValue].flatMap(Int.init), line > (mutants.last?.line ?? 0) else {
                 throw StepFailure("Each mutant needs a line of its own, after the one before.")
             }
-            let again = row[Column.again.rawValue] ?? ""
-            mutants.append(.init(
-                line: line,
-                first: try Self.ending(row[Column.first.rawValue] ?? "", codeRan: row[Column.ranFirst.rawValue]),
-                again: again.isEmpty ? nil : try Self.ending(again, codeRan: row[Column.ranAgain.rawValue])
-            ))
+            // A blank cell ends the mutant's runs, but for the first, which it must have.
+            let runs = try Column.runs.map { (row[$0.ends.rawValue] ?? "", row[$0.ran.rawValue]) }
+                .enumerated()
+                .prefix { $0.offset == 0 || !$0.element.0.isEmpty }
+                .map { try Self.ending($0.element.0, codeRan: $0.element.1) }
+            let named = Column.runs.count { !(row[$0.ends.rawValue] ?? "").isEmpty }
+            try expect(named == runs.count, "The mutant on line \(line) has a third run, but no second.")
+            for run in Column.runs where (row[run.ends.rawValue] ?? "").isEmpty {
+                try expect(
+                    (row[run.ran.rawValue] ?? "").isEmpty,
+                    "The mutant on line \(line) has a \"\(run.ran.rawValue)\", but no \"\(run.ends.rawValue)\"."
+                )
+            }
+            mutants.append(.init(line: line, runs: runs))
+            linesInTables.insert(line)
         }
     }
 
@@ -63,7 +77,7 @@ struct ScenarioRun {
         try requireNotRun()
         let timeout = ScriptedTestRuns.Ending(outcome: .timeout, activated: .ran)
         for _ in 0 ..< count {
-            mutants.append(.init(line: (mutants.last?.line ?? 0) + 1, first: timeout, again: timeout))
+            mutants.append(.init(line: (mutants.last?.line ?? 0) + 1, runs: [timeout, timeout]))
         }
     }
 
@@ -72,7 +86,7 @@ struct ScenarioRun {
         try requireNotRun()
         for _ in 0 ..< count {
             let survivor = ScriptedTestRuns.Ending(outcome: .passed, activated: .ran)
-            mutants.append(.init(line: (mutants.last?.line ?? 0) + 1, first: survivor, again: nil))
+            mutants.append(.init(line: (mutants.last?.line ?? 0) + 1, runs: [survivor]))
         }
     }
 
@@ -93,7 +107,16 @@ struct ScenarioRun {
         }
         defer { watching.cancel() }
         let outcome = try await world.run { [self] in try await run(in: project) }
+        try expectEveryRun(in: tests.record)
         finished = Finished(outcome: outcome, tests: tests.record, printed: printed.lines)
+    }
+
+    /// Fails if a table says how a run ends that never happened, as a reader would think it had.
+    private func expectEveryRun(in record: ScriptedTestRuns.Record) throws {
+        for mutant in mutants where linesInTables.contains(mutant.line) {
+            let (told, had) = (mutant.runs.count, record.runs[mutant.line, default: 0])
+            try expect(had >= told, "\(told) runs of the mutant on line \(mutant.line) have an end, but it had \(had).")
+        }
     }
 
     /// What the `When` step did, or a failure saying that none came first.
@@ -175,7 +198,7 @@ struct ScenarioRun {
         return world
     }
 
-    /// A run that ends with the outcome `words` name, in which the mutant's code ran unless `codeRan` is `no`.
+    /// A run that ends with the outcome `words` name, in which the mutant's code ran unless `codeRan` says otherwise.
     private static func ending(_ words: String, codeRan: String?) throws -> ScriptedTestRuns.Ending {
         let known = TestSuiteOutcome.allCases.filter { $0 != .noCoverage }
         guard let outcome = known.first(where: { $0.asMutationTestOutcome == words }) else {
@@ -183,8 +206,10 @@ struct ScenarioRun {
             throw StepFailure("No test run is \"\(words)\". It can be \(names).")
         }
         let ran = codeRan ?? "yes"
-        try expect(["yes", "no"].contains(ran), "Whether a mutant's code ran is yes or no, not \"\(ran)\".")
-        return .init(outcome: outcome, activated: ran == "yes" ? .ran : .didNotRun)
+        guard let activated = ScenarioResults.activations[ran] else {
+            throw StepFailure("Whether a mutant's code ran is yes, no or not known, not \"\(ran)\".")
+        }
+        return .init(outcome: outcome, activated: activated)
     }
 
     /// A step after the `When` would change nothing, and a reader would think it had.

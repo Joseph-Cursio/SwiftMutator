@@ -2,8 +2,8 @@ import Gherkin
 @testable import muterCore
 
 extension ScenarioResults {
-    /// The words in the column for whether a mutant's code ran, without which it isn't known.
-    private static let activations: [String: MutantActivation] = [
+    /// The words that say whether a mutant's code ran, in this table and in those of a run's (`ScenarioRun`).
+    static let activations: [String: MutantActivation] = [
         "yes": .ran, "no": .didNotRun, "not known": .unknown,
     ]
 
