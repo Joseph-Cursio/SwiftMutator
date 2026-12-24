@@ -45,19 +45,62 @@ struct MadeReports {
         [("printed", scoreLine), ("Markdown", Self.after("## Mutation testing\n\n**", in: markdown, upTo: "**"))]
     }
 
-    /// The verdict in the Markdown report's section of checks, without the backslashes that keep Markdown from reading
-    /// a character as its own; nil without that section.
+    /// The verdict on the score in the Markdown report's section of checks: every paragraph there that is on no other
+    /// check, with a verdict's mark or without; nil if it has none.
     var markdownVerdict: String? {
-        Self.after("\n### Checks\n\n", in: markdown)?.replacing(#/\\([^\w\s])/#) { $0.output.1 }
+        Self.lines(markdownChecks.filter { !$0.contains(Self.baselineFile) })
     }
 
-    /// What summary.json says of the check on the score, each key's value as JSON writes it; nil if it has none.
-    var gate: [String: String]? {
-        (Self.object(summary)?["gate"] as? [String: Any])?.mapValues { value in
+    /// The verdict there on the score against the baseline file's; nil if it has none.
+    var markdownScoreDropVerdict: String? {
+        Self.lines(markdownChecks.filter(Self.isOnTheScoreDrop))
+    }
+
+    /// Whether the paragraph before the one on the score drop is the one on new survivors.
+    var markdownScoreDropFollowsTheSurvivors: Bool {
+        guard let place = markdownChecks.firstIndex(where: Self.isOnTheScoreDrop), place > 0 else { return false }
+        return markdownChecks[place - 1].contains(Self.baselineFile)
+    }
+
+    /// What every verdict on a baseline file calls it, and no other verdict says.
+    private static let baselineFile = "the baseline file"
+
+    /// The paragraphs of the Markdown report's section of checks, but for its tables and how many more rows each would
+    /// have, without the backslashes that keep Markdown from reading a character as its own.
+    private var markdownChecks: [String] {
+        let section = Self.after("\n### Checks\n\n", in: markdown + "\n#", upTo: "\n#") ?? ""
+        return section.split(separator: "\n")
+            .filter { line in !["|", "…and "].contains { line.hasPrefix($0) } }
+            .map { String($0.replacing(#/\\([^\w\s])/#) { $0.output.1 }) }
+    }
+
+    /// Whether a paragraph on the baseline file is on its score, not on its survivors, by how it starts after its mark:
+    /// the file's path, which both give, can hold any word.
+    private static func isOnTheScoreDrop(_ paragraph: String) -> Bool {
+        let words = paragraph.drop { !$0.isLetter }
+        return paragraph.contains(baselineFile)
+            && ["Mutation score", "The score isn't compared with"].contains { words.hasPrefix($0) }
+    }
+
+    /// `texts`, a line each; nil without any. A check says one, so a second shows as a line too many.
+    static func lines(_ texts: [String]) -> String? {
+        texts.isEmpty ? nil : texts.joined(separator: "\n")
+    }
+
+    /// What summary.json says of the check under `name`, each key's value as JSON writes it; nil if it has none.
+    func summarised(_ name: String) -> [String: String]? {
+        (Self.object(summary)?[name] as? [String: Any])?.mapValues { value in
             if let text = value as? String { return text }
             let data = (try? JSONSerialization.data(withJSONObject: value, options: .fragmentsAllowed)) ?? Data()
-            return String(bytes: data, encoding: .utf8) ?? ""
+            return Self.shortest(String(bytes: data, encoding: .utf8) ?? "")
         }
+    }
+
+    /// `json`, or for a number with decimals, the fewest digits that say it, as summary.json has them: Foundation can
+    /// write 89.9 back as 89.900000000000006.
+    private static func shortest(_ json: String) -> String {
+        guard Int(json) == nil, let number = Double(json) else { return json }
+        return "\(number)"
     }
 
     /// What follows `prefix` in `text`, up to `end`, or without one to the end of its line; nil if `text` doesn't hold

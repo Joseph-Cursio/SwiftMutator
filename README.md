@@ -399,6 +399,8 @@ Of the checks that can fail a run:
 
 - [A low score](Specs/Features/checks/fail_under.feature): which score `--fail-under` compares, the runs
   it doesn't check, and the percents it takes.
+- [A score that fell](Specs/Features/checks/max_score_drop.feature): how `--max-score-drop` compares it
+  with a baseline file's, how the drop is shown, and the runs it doesn't compare.
 
 The other ways, the rules between operators, what stops a run and the other checks are to come.
 [Specs/README.md](Specs/README.md) says how to read a feature and run the specs, and
