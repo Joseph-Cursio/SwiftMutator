@@ -130,8 +130,8 @@ swift-mutator run --shard 1/2
     and one of only some shards writes none.
   - **`--max-score-drop`** compares the merged score with the baseline file's, as only every shard,
     merged, has the whole run's (see [Failing on a score drop](ci-checks.md#failing-on-a-score-drop)). A shard's
-    own run doesn't compare it, nor does a merge whose shards' runs didn't discover the same
-    mutants.
+    own run doesn't compare it, unless no other shard holds a mutant, nor does a merge whose shards'
+    runs didn't discover the same mutants.
   - **`--max-doubtful-kills`** counts the merged kills, each judged by its own shard's suspect tests,
     as that shard's run judged them when it chose which kills to test again alone (see
     [Failing on doubtful kills](ci-checks.md#failing-on-doubtful-kills)). So the merge counts no kill a shard

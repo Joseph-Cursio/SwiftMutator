@@ -128,6 +128,15 @@ Checked on 2026-12-23, for `--fail-under`, and now pinned in Specs/Features/chec
 - Docs/ci-checks.md said that a run with nothing to mutate exits with 0, which is so only of a `--since` change and a `--shard`: any other exits with 255. It also called the verdict the run's last line, though the other checks' verdicts follow it, and didn't say that a shard is checked when no other holds a mutant. It says so now. **(run)**
 - Left to the unit tests: `report --fail-under`, for a results file, one of a run that didn't finish, or several shards'.
 
+Checked on 2026-12-24, for `--max-score-drop`, and now pinned in Specs/Features/checks/max_score_drop.feature:
+
+- The plan's behaviours both hold, for a run's own results: the exact scores are compared, and the drop is shown as the difference of the two scores shown, with more decimals when it would seem within the limit. Real runs of a small package, 20 in all, did the same, for every kind of partial run but a stopped one. **(run)**
+- Docs/ci-checks.md didn't say that a shard is compared when no other holds a mutant, nor that the verdict gives the baseline file's whole path. It says both now. **(run)**
+- The same exception for a shard was missing from Docs/partial-runs.md and, for `report`, from Docs/results-file.md. Docs/ci-checks.md and Docs/results-file.md called the verdict on new survivors the last line, but the score drop's follows it, and Docs/ci-checks.md didn't say that a run with only mutants of code no test ran writes no baseline file. All are fixed. **(run)**
+- Bug found, and `@wip` in the feature: the `report` command a shard's run suggests doesn't quote the baseline file's path, so it fails for one with a space (#504). **(run)**
+- Bugs found beside it, which the feature doesn't cover: a `--sample` that holds every mutant isn't compared (#506), and a run with only mutants of code no test ran doesn't say that `--write-baseline` saved no file (#507). **(run)**
+- Left to the unit tests: `report --max-score-drop`, a baseline file that records no mutant scored, and a run with only mutants of code no test ran.
+
 ## Where the docs and the code disagree
 
 **Operators**

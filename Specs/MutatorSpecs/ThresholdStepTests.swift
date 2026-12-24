@@ -60,6 +60,7 @@ struct ThresholdStepTests {
         Case(results + "    When the reports are made\n    Then the run exits with status 0\n", "No run has ended"),
         Case(results + "    When the reports are made\n" + gate, "No run has ended"),
         Case(results + finishes + gate, "summary.json has no gate"),
+        Case(results + finishes + "    Then summary.json's gait is:\n      | key | value |\n", "has no gait"),
         Case(results + finishes + "    Then the verdict is \"\"\n", "the printed report: none found"),
         Case(results + flag + stops + "    Then the run exits with status 0\n", "exits for that, not for its score"),
         Case(flag + finishes, "There are no results"),
@@ -71,8 +72,8 @@ struct ThresholdStepTests {
             "    Given no mutant has a result\n    And 2 more mutants were taken out of the build with others\n",
             "says that no mutant has a result"
         ),
-        Case("    Then --fail-under and failUnder both take it\n", "There is no threshold"),
-        Case("    Then --fail-under and failUnder both refuse it\n", "There is no threshold"),
+        Case("    Then --fail-under and failUnder both take it\n", "Nothing is given for --fail-under"),
+        Case("    Then --fail-under and failUnder both refuse it\n", "Nothing is given for --fail-under"),
         Case(given("80") + "    Then --fail-under and failUnder both refuse it\n", "--fail-under takes 80"),
         Case(flag + given("80"), "An earlier step is about a run"),
         Case(results + "    And the run was given --mutant\n" + finishes, "tests one mutant, not 2"),
@@ -88,18 +89,18 @@ struct ThresholdStepTests {
 
     @Test(arguments: falseThens)
     func aFalseThenFails(_ glue: Case) async throws {
-        try await expectFailure(of: Self.results + Self.flag + Self.finishes + glue.steps, glue.words)
+        try await Self.expectFailure(of: Self.results + Self.flag + Self.finishes + glue.steps, glue.words)
     }
 
     @Test(arguments: impossible)
     func whatNoRunCanBeFails(_ glue: Case) async throws {
-        try await expectFailure(of: glue.steps, glue.words)
+        try await Self.expectFailure(of: glue.steps, glue.words)
     }
 
     // It would change nothing, and a reader would think it had.
     @Test(arguments: givens)
     func aGivenAfterTheWhenFails(_ step: String) async throws {
-        try await expectFailure(of: Self.results + Self.finishes + step, "must come before the When step")
+        try await Self.expectFailure(of: Self.results + Self.finishes + step, "must come before the When step")
     }
 
     // The verdict is the same as a whole run's, so only what the report says of the part shows that it is one.
@@ -122,14 +123,14 @@ struct ThresholdStepTests {
     @Test(arguments: ["eighty", "101"])
     func takingWhatIsRefusedFails(_ value: String) async throws {
         let steps = Self.given(value) + "    Then --fail-under and failUnder both take it\n"
-        try await expectFailure(of: steps, "0 to 100")
+        try await Self.expectFailure(of: steps, "0 to 100")
     }
 
     private static func given(_ value: String) -> String {
         "    When \(value) is given as the threshold\n"
     }
 
-    private func expectFailure(of steps: String, _ message: String) async throws {
+    static func expectFailure(of steps: String, _ message: String) async throws {
         let failure = try #require(try await MutatorStepsTests.run(steps).failure, "It passed.")
         guard case let .failed(text) = failure.status else {
             Issue.record("Expected a step to fail, but it is \(failure.status).")

@@ -13,7 +13,7 @@ struct ScenarioReport {
     /// The file a mutant is in when a scenario doesn't say.
     private static let defaultFile = "Sources/File.swift"
     /// The project's folder and its mutated copy's, neither of which exists: no report needs a mutant's code.
-    private static let project = URL(fileURLWithPath: "/muterSpecs/project", isDirectory: true)
+    static let project = URL(fileURLWithPath: "/muterSpecs/project", isDirectory: true)
     private static let copy = URL(fileURLWithPath: "/muterSpecs/copy", isDirectory: true)
 
     /// nil until a `Given` step says what the results are, even that there are none.
@@ -132,12 +132,38 @@ struct ScenarioReport {
         return made
     }
 
-    /// The verdict on the score, as the run prints it last and as the Markdown report shows it; nil for each without
+    /// The verdict on the score, as the run prints it and as the Markdown report shows it; nil for each without
     /// one. The mark before the printed one is the one `Logger.scoreGateChecked(_:)` puts there.
     func requireVerdicts() throws -> [MadeReports.Shown] {
         let gate = try check.requireChecks().scoreGate
         let printed = gate.flatMap { gate in gate.line.map { "\(gate.result.mark) \($0)" } }
         return [("printed", printed), ("Markdown", try requireReports().markdownVerdict)]
+    }
+
+    /// The verdict on the score against the baseline file's, as above, with the file's path from the project's folder.
+    /// In the Markdown report it must come after the one on new survivors, which a run with a baseline file always has.
+    func requireScoreDropVerdicts() throws -> [MadeReports.Shown] {
+        let printed = MadeReports.lines(try check.requireChecks().scoreDrop?.consoleLines ?? [])
+        let reports = try requireReports()
+        let markdown = reports.markdownScoreDropVerdict
+        try expect(
+            markdown == nil || reports.markdownScoreDropFollowsTheSurvivors,
+            "The Markdown report's verdict on the score drop doesn't come after the one on new survivors."
+        )
+        return try [("printed", printed), ("Markdown", markdown)].map { ($0.0, try $0.1.map(shortened)) }
+    }
+
+    /// `text` with the baseline file's path from the project's folder. A failure if it gives anything but the whole
+    /// path, each time.
+    func shortened(_ text: String) throws -> String {
+        let folder = Self.project.path + "/"
+        let file = check.baseline.path
+        let short = text.replacingOccurrences(of: folder, with: "")
+        try expect(
+            text == short.replacingOccurrences(of: file, with: folder + file),
+            "The baseline file's whole path is \(folder)\(file), but this gives another: \(text)"
+        )
+        return short
     }
 
     /// The outcome a report's list of mutants names with `words`. A file no test ran has a row there too, which is no

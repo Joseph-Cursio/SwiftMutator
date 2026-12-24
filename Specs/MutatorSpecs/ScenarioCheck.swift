@@ -2,11 +2,13 @@ import Foundation
 import Gherkin
 @testable import muterCore
 
-/// The threshold a scenario's run is given for its score, the part of a whole run it is, and the verdict it ends with.
+/// The threshold a scenario's run is given for its score, the baseline file it is compared with, the part of a whole
+/// run it is, and the verdicts it ends with.
 struct ScenarioCheck {
     /// The flag that made the run test only some of the project's mutants.
     enum Part: String, CaseIterable {
         case mutant = "--mutant", shard = "--shard", sample = "--sample", since = "--since"
+        case filesToMutate = "--files-to-mutate"
     }
 
     private static let change = ChangeSelection(
@@ -20,6 +22,7 @@ struct ScenarioCheck {
     /// What `--fail-under` and `failUnder` are given, as written.
     private var flag: String?
     private var key: String?
+    var baseline = ScenarioBaseline()
     private var part: Part?
     private var noOtherShardHoldsAMutant = false
     /// Set by the `When` step of a run that ends; nil when only the reports were made.
@@ -28,17 +31,17 @@ struct ScenarioCheck {
 
     /// Whether a `Given` step said something of the check, which only a run that ends makes.
     var isDescribed: Bool {
-        flag != nil || key != nil || part != nil
+        flag != nil || key != nil || part != nil || baseline.isDescribed
     }
 
     /// The threshold the run checks: the configuration's, with the flag's in its place, as `run` works it out.
     var failUnder: Double? {
         get throws {
-            let configuration = try Self.configuration(failUnder: key)
+            let configuration = try ScenarioSetting.failUnder.configuration(key)
             return configuration.overriding(
                 workers: nil,
                 timeout: nil,
-                failUnder: try flag.flatMap { try Self.flagValue($0) }
+                failUnder: try flag.flatMap { try ScenarioSetting.failUnder.flagValue($0) }
             ).failUnder
         }
     }
@@ -95,7 +98,7 @@ struct ScenarioCheck {
             mutantsSampledFrom: discovered,
             mutantsSampled: mutants.count
         )
-        return MutationTestOutcome(
+        var outcome = MutationTestOutcome(
             mutations: mutants,
             coverage: coverage,
             since: part == .since ? Self.change : nil,
@@ -106,9 +109,12 @@ struct ScenarioCheck {
             projectPath: project.path,
             mutatedProjectPath: copy.path
         )
+        outcome.filesToMutate = part == .filesToMutate ? Set(mutants.map(\.relativePath)).sorted() : []
+        try baseline.apply(to: &outcome, in: project)
+        return outcome
     }
 
-    /// The verdict on the score the run ends with, or a failure saying that no run ended.
+    /// The verdicts the run ends with, or a failure saying that no run ended.
     func requireChecks() throws -> RunChecks {
         guard let checks else {
             throw StepFailure("No run has ended: a When step must say that it finishes or is stopped before this.")
@@ -121,16 +127,5 @@ struct ScenarioCheck {
         let status = try requireChecks().exitStatus
         try expect(!wasStopped, "The run was stopped, so it exits for that, not for its score.")
         return Int(status?.rawValue ?? 0)
-    }
-
-    /// `--fail-under`'s value, as the command line's parser reads it, or the error it stops with.
-    static func flagValue(_ text: String) throws -> Double? {
-        try ReportArguments.parse(["--fail-under", text]).failUnder
-    }
-
-    /// The configuration of a file whose `failUnder` is `text`, or that has none.
-    static func configuration(failUnder text: String?) throws -> MuterConfiguration {
-        let lines = ["executable: /usr/bin/swift", "arguments: [test]"] + (text.map { ["failUnder: \($0)"] } ?? [])
-        return try MuterConfiguration(from: Data(lines.joined(separator: "\n").utf8))
     }
 }

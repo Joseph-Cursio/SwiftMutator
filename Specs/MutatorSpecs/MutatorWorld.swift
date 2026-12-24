@@ -23,15 +23,28 @@ final class MutatorWorld {
     var testRun = ScenarioTestRun()
     /// The mutants' results a scenario about the reports describes, and the reports made of them.
     var report = ScenarioReport()
-    /// What `When {word} is given as the threshold` gives.
-    var givenThreshold: String?
+    /// What `When {word} is given as the threshold`, or as the limit on the score drop, gives.
+    private var given: (setting: ScenarioSetting, text: String)?
 
-    /// The threshold the `When` step gave, or a failure saying that none came first.
-    func requireGivenThreshold() throws -> String {
-        guard let givenThreshold else {
-            throw StepFailure("There is no threshold: a When step must come before this.")
+    /// A `When` step that gives `text` for `setting`, to no run.
+    func give(_ text: String, for setting: ScenarioSetting) throws {
+        try expect(!report.check.isDescribed, "An earlier step is about a run, which this isn't.")
+        try expect(given == nil, "An earlier step gives \(given?.text ?? "another value").")
+        given = (setting, text)
+    }
+
+    /// A `Given` step about what a run is judged by, which adds to what the steps before it said.
+    func describeCheck(_ change: (inout ScenarioCheck) throws -> Void) throws {
+        try expect(given == nil, "An earlier step gives \(given?.text ?? "a value") to no run, but this is about one.")
+        try report.describeCheck(change)
+    }
+
+    /// What the `When` step gave for `setting`, or a failure saying that none came first.
+    func requireGiven(for setting: ScenarioSetting) throws -> String {
+        guard let given, given.setting == setting else {
+            throw StepFailure("Nothing is given for \(setting.flag): a When step must come before this.")
         }
-        return givenThreshold
+        return given.text
     }
 
     /// `Given the Swift file:`.

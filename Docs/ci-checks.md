@@ -179,9 +179,9 @@ is read as the run starts, and replaced at the end.
   file no test reaches, would have nothing to mutate, and pass. With `--baseline` it compares those
   mutants as discovery ends instead, says so, and exits with the check's status, 2 when too many are
   new; so does a whole run, or one of `--files-to-mutate`, with no file to mutate but such files.
-  Nothing is tested, so no report, results file or `summary.json` is written, and no other check
-  can fail: `--max-score-drop` says the score isn't compared, and `--max-doubtful-kills` finds none,
-  each in its line after the survivors'. Of a split, the first shard compares them.
+  Nothing is tested, so no report, results file, `summary.json` or baseline file is written, and no
+  other check can fail: `--max-score-drop` says the score isn't compared, and `--max-doubtful-kills`
+  finds none, each in its line after the survivors'. Of a split, the first shard compares them.
 - **Test plans.** `mutate-without-running` records the mutants of code no test ran in the plan, and
   `run-without-mutating` compares them, and records them, as a run does. A plan an older
   SwiftMutator made doesn't record them: its run writes no baseline file, and says so, and its
@@ -203,8 +203,8 @@ is read as the run starts, and replaced at the end.
   lines, or that its line holds more than once, has no line either, in any run, so it is always
   matched by its change alone, and isn't counted.
 - **When it is checked.** Once the run finishes, after every report and the baseline file
-  `--write-baseline` asks for are saved, and `summary.json` is written. Its verdict is the run's last
-  line, after the score's, then each new survivor, up to 20:
+  `--write-baseline` asks for are saved, and `summary.json` is written. Its verdict comes
+  after the score's, with each new survivor, up to 20, and before those of any other checks:
 
   ```
   ✅ No new survivors against the baseline file muter.baseline.yml: 41 still survive, 3 fixed.
@@ -257,7 +257,7 @@ is read as the run starts, and replaced at the end.
   with coverage on, don't, and `report --baseline` of those says new code no test ran isn't seen.
   `--write-baseline`'s path is made absolute against the folder the command was given in, as `-o`'s is.
 - **`report --baseline`** compares a results file's survivors, or the merged shards', and says its
-  verdict last, on standard error. The scope is the results header's. A run that stopped on an
+  verdict on standard error, after the score's. The scope is the results header's. A run that stopped on an
   error exits as it did, and shards whose merged report lacks results exit with 4, without
   comparing, and without checking the scope; a run of one mutant (`--mutant`) is said not to be
   compared, as a run says it. A run that didn't finish is compared on the results it has, and the
@@ -329,6 +329,8 @@ usage error.
   ✅ Mutation score 84.0% is 1.4 points above the baseline file muter.baseline.yml's 82.6%.
   ```
 
+  The line gives the file's whole path, which is left out here.
+
   Both scores show as many decimals as the limit has, at least one, truncated as `--fail-under`'s
   are, and the drop, or the rise, as the difference of the two shown, so the line adds up; a drop
   within the limit never shows past it. A drop past it that would show within it shows with more
@@ -340,9 +342,10 @@ usage error.
   `--changed-lines`, and a `--files-to-mutate` run say in their line that the score isn't compared,
   and pass; so does a run, or a file, that scored no mutant, and a run that ends in discovery with
   only mutants of code no test ran (see
-  [When only such code changed](#failing-on-new-survivors)), which tested none. Check a split's
-  merged report with `report --baseline … --max-score-drop` instead. A run that a signal or an error
-  stopped exits for that, and says nothing of it. Nor does the check know that an upgrade changed
+  [When only such code changed](#failing-on-new-survivors)), which tested none. A shard is compared
+  if no other holds a mutant, as its score is then the whole run's. Otherwise, check the
+  split's merged report with `report --baseline … --max-score-drop` instead. A run that a signal or an
+  error stopped exits for that, and says nothing of it. Nor does the check know that an upgrade changed
   what an operator's mutants are, as `RelationalOperatorReplacement`'s Kaminski set did, which can
   lower the score with no change to the tests (see [Failing on new survivors](#failing-on-new-survivors)).
 - **`report --max-score-drop`** compares a results file's score, or every shard's merged, and says its
