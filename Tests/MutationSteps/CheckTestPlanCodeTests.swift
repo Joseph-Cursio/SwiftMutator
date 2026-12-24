@@ -11,7 +11,7 @@ final class CheckTestPlanCodeTests: MuterTestCase {
 
     // A `swift test` run names its mutant in the file `activeMutantFileKey` names. The cache PR #13 generated
     // only reads each mutant's own variable, so every mutant of such a plan would survive.
-    func test_whenASwiftPackagePlansCodePredatesTheActiveMutantFile_thenThrowError() async throws {
+    func test_whenASwiftPackagePlansCodePredatesTheActiveMutantFile_thenItIsRefused() async throws {
         let file = try mutatedCheck(named: "Check")
         queuePlan(testedWith: swiftTest, file.mapping)
         queueCode("""
@@ -29,17 +29,20 @@ final class CheckTestPlanCodeTests: MuterTestCase {
 
         """)
 
-        try await assertThrowsMuterError(
-            sut.run(with: state),
-            .literal(reason: CheckTestPlanCode.codePredatesTheActiveMutantFile("/path/to/muted"))
-        )
-        let reason = CheckTestPlanCode.codePredatesTheActiveMutantFile("/path/to/muted")
-        XCTAssertTrue(reason.contains("/path/to/muted"), reason)
-        XCTAssertTrue(reason.contains("`swift-mutator mutate-without-running`"), reason)
+        await AssertThrowsError(try sut.run(with: state)) { error in
+            XCTAssertEqual(error as? TestPlanRefused, codeTooOld)
+            XCTAssertEqual(
+                "\(error)",
+                "SwiftMutator won't test the plan '/path/to/project/muter-mappings.json': its copy of the project, "
+                    + "/path/to/muted, was made by an older SwiftMutator. The copy's code never reads the file this "
+                    + "one names each `swift test` run's mutant in, so every mutant would survive. Make the plan "
+                    + "again with `swift-mutator mutate-without-running`. Nothing was tested."
+            )
+        }
     }
 
     // Before PR #13, each switch read its mutant's own variable straight from the live environment.
-    func test_whenASwiftPackagePlansCodePredatesTheEnvironmentCache_thenThrowError() async throws {
+    func test_whenASwiftPackagePlansCodePredatesTheEnvironmentCache_thenItIsRefused() async throws {
         let file = try mutatedCheck(named: "Check")
         queuePlan(testedWith: swiftTest, file.mapping)
         queueCode("""
@@ -53,10 +56,9 @@ final class CheckTestPlanCodeTests: MuterTestCase {
 
         """)
 
-        try await assertThrowsMuterError(
-            sut.run(with: state),
-            .literal(reason: CheckTestPlanCode.codePredatesTheActiveMutantFile("/path/to/muted"))
-        )
+        await AssertThrowsError(try sut.run(with: state)) { error in
+            XCTAssertEqual(error as? TestPlanRefused, codeTooOld)
+        }
     }
 
     func test_whenASwiftPackagePlansCodeReadsTheActiveMutantFile_thenItLoads() throws {
@@ -114,7 +116,6 @@ final class CheckTestPlanCodeTests: MuterTestCase {
         let file = try mutatedCheck(named: "Check")
         queuePlan(testedWith: swiftTest, file.mapping)
         fileManager.fileExistsToReturn = [false]
-        state.runOptions = .make(testPlanURL: URL(fileURLWithPath: "/path/to/project/muter-mappings.json"))
 
         await AssertThrowsError(try sut.run(with: state)) { error in
             XCTAssertEqual(
@@ -137,6 +138,11 @@ final class CheckTestPlanCodeTests: MuterTestCase {
     }
 
     // MARK: - Helpers
+
+    private let codeTooOld = TestPlanRefused(
+        path: "/path/to/project/muter-mappings.json",
+        reason: .codeTooOld(mutatedProject: "/path/to/muted")
+    )
 
     private struct MutatedFile {
         let mapping: SchemataMutationMapping
@@ -170,6 +176,7 @@ final class CheckTestPlanCodeTests: MuterTestCase {
     /// A loaded plan of the given files, as `LoadMuterTestPlan` leaves the state. Queue each file's code, in the same
     /// order.
     private func queuePlan(testedWith configuration: MuterConfiguration, _ mappings: SchemataMutationMapping...) {
+        state.runOptions = .make(testPlanURL: URL(fileURLWithPath: "/path/to/project/muter-mappings.json"))
         state.muterConfiguration = configuration
         state.mutatedProjectDirectoryURL = URL(fileURLWithPath: "/path/to/muted")
         state.mutationMapping = mappings

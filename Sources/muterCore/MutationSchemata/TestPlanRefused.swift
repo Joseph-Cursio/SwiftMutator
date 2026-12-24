@@ -14,6 +14,9 @@ enum TestPlanRefusal: Equatable, CustomStringConvertible {
     /// The plan's copy of the project, at this absolute path, isn't there: it was removed, or moved, or the project
     /// was moved without it.
     case copyMissing(path: String)
+    /// The mutated code in the plan's copy, at this absolute path, was made by a SwiftMutator from before the
+    /// active-mutant file, which a `swift test` run names its mutant in.
+    case codeTooOld(mutatedProject: String)
 
     var description: String {
         switch self {
@@ -34,6 +37,11 @@ enum TestPlanRefusal: Equatable, CustomStringConvertible {
         case let .copyMissing(path):
             return "its copy of the project isn't at \(path). If the copy was moved, or the project without it, move "
                 + "the copy there. Otherwise make the plan again with `swift-mutator mutate-without-running`."
+
+        case let .codeTooOld(mutatedProject):
+            return "its copy of the project, \(mutatedProject), was made by an older SwiftMutator. The copy's code "
+                + "never reads the file this one names each `swift test` run's mutant in, so every mutant would "
+                + "survive. Make the plan again with `swift-mutator mutate-without-running`."
         }
     }
 

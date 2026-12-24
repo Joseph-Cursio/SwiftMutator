@@ -10,48 +10,34 @@ struct CheckTestPlanCode: MutationStep {
     private var fileManager: FileSystemManager
 
     func run(with state: AnyMutationTestState) throws -> [MutationTestState.Change] {
+        let plan = state.runOptions.testPlanURL?.path ?? ""
         let copy = state.mutatedProjectDirectoryURL.path
         guard fileManager.fileExists(atPath: copy) else {
-            throw TestPlanRefused(
-                path: state.runOptions.testPlanURL?.path ?? "",
-                reason: .copyMissing(path: copy)
-            )
+            throw TestPlanRefused(path: plan, reason: .copyMissing(path: copy))
         }
-        try refuseCodeThatCannotReadTheActiveMutantFile(
-            in: state.mutationMapping,
-            of: state.mutatedProjectDirectoryURL.path,
-            testedWith: state.muterConfiguration
-        )
+        if codePredatesTheActiveMutantFile(in: state.mutationMapping, testedWith: state.muterConfiguration) {
+            throw TestPlanRefused(path: plan, reason: .codeTooOld(mutatedProject: copy))
+        }
         return []
     }
 
-    /// Why a `swift test` plan made by an older SwiftMutator is refused, and how to make it again.
-    static func codePredatesTheActiveMutantFile(_ mutatedProjectPath: String) -> String {
-        """
-        The test plan's mutated project, \(mutatedProjectPath), was made by an older SwiftMutator. Its code never \
-        reads the file this one names each `swift test` run's mutant in, so every mutant would survive. Make the \
-        test plan again with `swift-mutator mutate-without-running`.
-        """
-    }
-
-    /// A `swift test` run names its mutant in the file `activeMutantFileKey` names, which code made by an older
-    /// SwiftMutator never reads. Every file in a plan was made by one SwiftMutator, so the first file that settles
-    /// it decides: one naming the key reads the file; one holding a mutant's switch without it predates it. Files
-    /// with neither, as a file that couldn't be rewritten, settle nothing. Other test commands still switch each
-    /// mutant on through its own variable, which older code reads too.
-    private func refuseCodeThatCannotReadTheActiveMutantFile(
+    /// Whether the plan's code was made before the active-mutant file, and is tested with `swift test`. Such a run
+    /// names its mutant in the file `activeMutantFileKey` names, which code made by an older SwiftMutator never reads.
+    /// Every file in a plan was made by one SwiftMutator, so the first file that settles it decides: one naming the key
+    /// reads the file; one holding a mutant's switch without it predates it. Files with neither, as a file that
+    /// couldn't be rewritten, settle nothing. Other test commands still switch each mutant on through its own variable,
+    /// which older code reads too.
+    private func codePredatesTheActiveMutantFile(
         in mappings: [SchemataMutationMapping],
-        of mutatedProjectPath: String,
         testedWith configuration: MuterConfiguration
-    ) throws {
-        guard configuration.buildSystem == .swift else { return }
+    ) -> Bool {
+        guard configuration.buildSystem == .swift else { return false }
         for mapping in mappings where !mapping.isEmpty {
             guard let data = fileManager.contents(atPath: mapping.filePath) else { continue }
             let code = String(lossyUTF8: data)
-            if code.contains(activeMutantFileKey) { return }
-            if mapping.mutationSchemata.contains(where: { code.contains("\"\($0.id)\"") }) {
-                throw MuterError.literal(reason: Self.codePredatesTheActiveMutantFile(mutatedProjectPath))
-            }
+            if code.contains(activeMutantFileKey) { return false }
+            if mapping.mutationSchemata.contains(where: { code.contains("\"\($0.id)\"") }) { return true }
         }
+        return false
     }
 }
