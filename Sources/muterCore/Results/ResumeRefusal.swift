@@ -252,16 +252,17 @@ enum ResumeRefusal: Equatable, CustomStringConvertible {
     }
 
     /// A `--resume-ignoring` glob that matches `path` alone, as `partition(by:)` reads globs: `*`, `?`, `[` and `\`
-    /// escaped with a backslash.
+    /// escaped with a backslash. Each is looked for among the scalars, as `fnmatch` reads it by itself, though Swift
+    /// takes it and a combining accent after it as one character.
     static func glob(matching path: String) -> String {
-        var glob = ""
-        for character in path {
-            if "*?[\\".contains(character) {
+        var glob = String.UnicodeScalarView()
+        for scalar in path.unicodeScalars {
+            if "*?[\\".unicodeScalars.contains(scalar) {
                 glob.append("\\")
             }
-            glob.append(character)
+            glob.append(scalar)
         }
-        return glob
+        return String(glob)
     }
 
     /// The changed files, up to `changedFilesNamed` of them by name, and the flags that would let those through,

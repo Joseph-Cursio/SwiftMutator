@@ -188,9 +188,10 @@ extension Logger {
     }
 
     /// `text` as one word for a POSIX shell, so that a printed command pastes whatever the path holds: log folders are
-    /// named like `Oct 4, 2026 at 1:16 PM`.
+    /// named like `Oct 4, 2026 at 1:16 PM`. A shell reads a `'` whatever follows it, so one is found by itself, though
+    /// Swift takes it and a combining accent after it as one character.
     static func shellQuoted(_ text: String) -> String {
-        "'" + text.replacingOccurrences(of: "'", with: #"'\''"#) + "'"
+        "'" + text.replacingOccurrences(of: "'", with: #"'\''"#, options: .literal) + "'"
     }
 
     /// The characters a POSIX shell gives no meaning to, in any place in a word that isn't a command's name.
