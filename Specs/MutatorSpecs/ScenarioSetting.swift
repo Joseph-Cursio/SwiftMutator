@@ -4,12 +4,13 @@ import Gherkin
 
 /// A number a run is given for one of its checks, by a flag or by the key in `muter.conf.yml` the flag replaces.
 enum ScenarioSetting {
-    case failUnder, maxScoreDrop
+    case failUnder, maxScoreDrop, maxDoubtfulKills
 
     var flag: String {
         switch self {
         case .failUnder: "--fail-under"
         case .maxScoreDrop: "--max-score-drop"
+        case .maxDoubtfulKills: "--max-doubtful-kills"
         }
     }
 
@@ -17,6 +18,7 @@ enum ScenarioSetting {
         switch self {
         case .failUnder: "failUnder"
         case .maxScoreDrop: "maxScoreDrop"
+        case .maxDoubtfulKills: "maxDoubtfulKills"
         }
     }
 
@@ -26,6 +28,7 @@ enum ScenarioSetting {
         return switch self {
         case .failUnder: arguments.failUnder
         case .maxScoreDrop: arguments.maxScoreDrop
+        case .maxDoubtfulKills: arguments.maxDoubtfulKills.map(Double.init)
         }
     }
 
@@ -35,6 +38,7 @@ enum ScenarioSetting {
         return switch self {
         case .failUnder: configuration.failUnder
         case .maxScoreDrop: configuration.gates.maxScoreDrop
+        case .maxDoubtfulKills: configuration.gates.maxDoubtfulKills.map(Double.init)
         }
     }
 
@@ -55,8 +59,16 @@ enum ScenarioSetting {
         let usage = try Self.error("\(flag) takes \(text)") { try flagValue(text) }
         let status = MuterCommand.exitCode(for: usage).rawValue
         try expect(status == 64, "\(flag) refuses \(text) with status \(status), not 64, a usage error's.")
-        let message = "\(try Self.error("\(key) takes \(text)") { try keyValue(text) })"
-        try expect(message.contains("\(key) must be"), "\(text) is refused for something else: \(message)")
+        let error = try Self.error("\(key) takes \(text)") { try keyValue(text) }
+        let namesTheKey = "\(error)".contains("\(key) must be")
+            || (self == .maxDoubtfulKills && isAnotherKind(error))
+        try expect(namesTheKey, "\(text) is refused for something else: \(error)")
+    }
+
+    /// Whether `error` is the decoder's own, that the key holds a value of another kind, as a word for a whole number.
+    private func isAnotherKind(_ error: any Error) -> Bool {
+        guard case let DecodingError.typeMismatch(_, context) = error else { return false }
+        return context.codingPath.map(\.stringValue) == [key]
     }
 
     /// The error `read` stops with, or a failure that starts with `taken` if it stops with none.

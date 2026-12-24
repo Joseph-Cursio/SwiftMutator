@@ -4,7 +4,7 @@ import Gherkin
 extension MutatorSteps {
     static func defineStepsAboutTheThreshold(in registry: inout StepRegistry<MutatorWorld>) throws {
         try registry.define("{int} more mutants were taken out of the build with others") { world, context in
-            try world.report.takeOutWithOthers(number(context.arguments[0]))
+            try world.report.describeResults { try $0.takeOutWithOthers(number(context.arguments[0])) }
         }
         try registry.define("--fail-under is {word}") { world, context in
             try world.describeCheck { try $0.setFlag(context.arguments[0].text) }

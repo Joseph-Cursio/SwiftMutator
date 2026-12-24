@@ -112,7 +112,7 @@ struct ScoreDropStepTests {
     @Test
     func noSurvivorIsTooMany() throws {
         var report = ScenarioReport()
-        try report.takeOutWithOthers(2)
+        try report.describeResults { try $0.takeOutWithOthers(2) }
         try report.describeCheck { try $0.baseline.setScore(killed: 3, scored: 4) }
 
         try report.make(checked: true)

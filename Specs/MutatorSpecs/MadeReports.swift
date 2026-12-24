@@ -48,7 +48,7 @@ struct MadeReports {
     /// The verdict on the score in the Markdown report's section of checks: every paragraph there that is on no other
     /// check, with a verdict's mark or without; nil if it has none.
     var markdownVerdict: String? {
-        Self.lines(markdownChecks.filter { !$0.contains(Self.baselineFile) })
+        Self.lines(markdownChecks.filter { !$0.contains(Self.baselineFile) && !Self.isOnTheDoubtfulKills($0) })
     }
 
     /// The verdict there on the score against the baseline file's; nil if it has none.
@@ -60,6 +60,15 @@ struct MadeReports {
     var markdownScoreDropFollowsTheSurvivors: Bool {
         guard let place = markdownChecks.firstIndex(where: Self.isOnTheScoreDrop), place > 0 else { return false }
         return markdownChecks[place - 1].contains(Self.baselineFile)
+    }
+
+    /// The verdict there on the doubtful kills; nil if it has none.
+    var markdownDoubtfulKillsVerdict: String? {
+        Self.lines(markdownChecks.filter(Self.isOnTheDoubtfulKills))
+    }
+
+    var markdownDoubtfulKillsComeLast: Bool {
+        markdownChecks.last.map(Self.isOnTheDoubtfulKills) ?? false
     }
 
     /// What every verdict on a baseline file calls it, and no other verdict says.
@@ -91,7 +100,8 @@ struct MadeReports {
     func summarised(_ name: String) -> [String: String]? {
         (Self.object(summary)?[name] as? [String: Any])?.mapValues { value in
             if let text = value as? String { return text }
-            let data = (try? JSONSerialization.data(withJSONObject: value, options: .fragmentsAllowed)) ?? Data()
+            let options: JSONSerialization.WritingOptions = [.fragmentsAllowed, .withoutEscapingSlashes]
+            let data = (try? JSONSerialization.data(withJSONObject: value, options: options)) ?? Data()
             return Self.shortest(String(bytes: data, encoding: .utf8) ?? "")
         }
     }
@@ -111,7 +121,7 @@ struct MadeReports {
         return text.range(of: end, range: start ..< text.endIndex).map { String(text[start ..< $0.lowerBound]) }
     }
 
-    private static func object(_ json: String) -> [String: Any]? {
+    static func object(_ json: String) -> [String: Any]? {
         (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any]
     }
 
@@ -123,9 +133,11 @@ struct MadeReports {
     /// when there are none. It follows the verdict of a run that has one, so it can be under that heading. nil if its
     /// total isn't the sum of its counts, or it names no such outcome.
     private var markdownCounts: String? {
-        let table = markdownRows(under: "**Mutation score: ", passing: "### Checks")
+        // A check's table, as of the doubtful kills, can come before it.
+        let rows = markdownRows(under: "**Mutation score: ", passing: "### Checks")
+        let table = Array(rows.drop { $0.last != "Total" })
         guard let header = table.first, let numbers = table.last?.compactMap(Int.init), table.count == 2 else {
-            return table.isEmpty ? "no mutants" : nil
+            return rows.isEmpty ? "no mutants" : nil
         }
         let parts = zip(header, numbers).dropLast().compactMap { title, count in
             MutantVerdict.allCases.first { $0.words(2) == title.lowercased() }.map { "\(count) \($0.words(count))" }

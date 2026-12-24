@@ -49,8 +49,16 @@ extension MadeReports {
     /// The rows of the Markdown report's first table after `text`, its header first, up to the next heading but
     /// `passed`.
     func markdownRows(under text: String, passing passed: String? = nil) -> [[String]] {
-        Self.section(of: markdown, under: text) { $0.hasPrefix("#") && $0 != passed }
-            .filter { $0.hasPrefix("| ") }
+        Self.cells(of: Self.section(of: markdown, under: text) { $0.hasPrefix("#") && $0 != passed })
+    }
+
+    /// The rows of the Markdown report's table with this `header`, without it.
+    func markdownRows(ofTable header: String) -> [[String]] {
+        Self.cells(of: Self.section(of: markdown, under: header, upTo: \.isEmpty))
+    }
+
+    private static func cells(of lines: [String]) -> [[String]] {
+        lines.filter { $0.hasPrefix("| ") }
             .map { line in
                 line.split(separator: "|").map { $0.filter { $0 != "`" }.trimmingCharacters(in: .whitespaces) }
             }

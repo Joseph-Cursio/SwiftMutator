@@ -139,6 +139,13 @@ Checked on 2026-12-24, for `--max-score-drop`, and now pinned in Specs/Features/
 - Left to the unit tests: `report --max-score-drop`, a baseline file that records no mutant scored, and a run with only mutants of code no test ran.
 - Fixed since: a run with only mutants of code no test ran says that `--write-baseline` saved no file (#507). **(run)**
 
+Checked on 2026-12-24, for `--max-doubtful-kills`, and now pinned in Specs/Features/checks/max_doubtful_kills.feature:
+
+- The plan's behaviours both hold, for a run's own results: a kill is doubtful when only suspect tests failed for it and no rerun alone settled it, or when its code never ran, and one that is both counts once. Real runs of a small package with a test made to fail or crash in chosen runs did the same, for a whole run, a sample and `--files-to-mutate`. **(run)**
+- Docs/ci-checks.md didn't say that a kill only suspect tests made stays doubtful when the tests didn't pass alone with no mutant on, as then a run tests none again. It says so now. **(run)**
+- The flag and the key differ on a few spellings: the key is read as YAML, so it takes `0x10` and `1_000`, which the flag refuses. A key of another kind, such as `three`, is refused in the decoder's words, not in those `-1` gets. **(run)**
+- Left to the unit tests: `report --max-doubtful-kills`, for a results file, one of a run that didn't finish, or several shards'; a reused kill; and a test that failed alone some of the times.
+
 ## Where the docs and the code disagree
 
 **Operators**

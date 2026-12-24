@@ -94,6 +94,11 @@ struct ReportStepTests {
         Case(results + "    Then the mutation score is \"25%\"\n", "a When step must come before this"),
         Case(results + "    And no mutant has a result\n", "An earlier step gives mutants"),
         Case("    Given no mutant has a result\n" + results, "says that no mutant has a result"),
+        Case(
+            "    Given no mutant has a result\n"
+                + table("Given mutants with these results:", ["| outcome | mutants |", "| time out | 0 |"]),
+            "says that no mutant has a result"
+        ),
         Case(results + "    And no test ran the file Cart.swift\n" + made, "has no mutant, but Cart.swift has one"),
         Case(table("Given mutants with these results:", ["| outcome |"]), "The table has no results"),
         Case(

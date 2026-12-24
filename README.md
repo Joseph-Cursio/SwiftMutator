@@ -401,8 +401,10 @@ Of the checks that can fail a run:
   it doesn't check, and the percents it takes.
 - [A score that fell](Specs/Features/checks/max_score_drop.feature): how `--max-score-drop` compares it
   with a baseline file's, how the drop is shown, and the runs it doesn't compare.
+- [Kills in doubt](Specs/Features/checks/max_doubtful_kills.feature): which kills `--max-doubtful-kills`
+  counts, what it says of them, and the limits it takes.
 
-The other ways, the rules between operators, what stops a run and the other checks are to come.
+The other ways, the rules between operators and what stops a run are to come.
 [Specs/README.md](Specs/README.md) says how to read a feature and run the specs, and
 [Specs/STEPS.md](Specs/STEPS.md) what each step means.
 

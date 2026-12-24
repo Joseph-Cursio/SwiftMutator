@@ -111,7 +111,7 @@ struct ThresholdStepTests {
     ])
     func aPartOfARunIsSaidInItsReport(_ option: String, _ words: String) throws {
         var report = ScenarioReport()
-        try report.takeOutWithOthers(2)
+        try report.describeResults { try $0.takeOutWithOthers(2) }
         try report.describeCheck { try $0.setPart(option) }
 
         try report.make(checked: true)

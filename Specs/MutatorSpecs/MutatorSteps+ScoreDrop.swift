@@ -34,7 +34,7 @@ extension MutatorSteps {
         }
         try registry.define("--max-score-drop and maxScoreDrop both need a baseline file") { world, _ in
             let limit = try world.requireGiven(for: .maxScoreDrop)
-            try ScenarioBaseline.checkBothNeedAFile(limit, in: ScenarioReport.project)
+            try ScenarioBaseline.checkBothNeedAFile(limit, in: ScenarioResults.project)
         }
     }
 }
