@@ -157,22 +157,30 @@ Feature: Some code has no place for a mutant's switch
 
   Rule: In a #if clause, the switch goes around the #if when the code after it depends on the clause
 
-    A #if isn't a scope: what a clause declares is there after the #endif. Inside a switch's if, it wouldn't be.
+    A #if isn't a scope: what a clause declares is there after the #endif, and its defer runs at the end of the code
+    around the #if. Inside a switch's if, both would end with the clause.
 
-    Scenario: A clause that declares nothing holds the switch itself
+    Scenario Outline: With only <code> in the clause, the switch goes around its statements
       Given the Swift file:
         """swift
         func f() {
             #if DEBUG
-            log(count > 1)
+            <text>
             #endif
             print(size)
         }
         """
       When RelationalBoundary looks for mutants
       Then the mutated code is:
-        | log(count >= 1) |
+        | <mutated> |
       And no mutants are dropped
+
+      Examples:
+        | code                | text                              | mutated                            |
+        | a call              | log(count > 1)                    | log(count >= 1)                    |
+        | a loop              | while count > 1 { step() }        | while count >= 1 { step() }        |
+        | a guard with no let | guard count > 1 else { return }   | guard count >= 1 else { return }   |
+        | a #warning          | #warning("later"); log(count > 1) | #warning("later"); log(count >= 1) |
 
     Scenario: With a declaration in the clause, the switch goes around the #if
       Given the Swift file:
@@ -189,8 +197,6 @@ Feature: Some code has no place for a mutant's switch
         | #if DEBUG let size = count >= 1 ? 2 : 1 #endif print(size) |
       And no mutants are dropped
 
-    # It goes inside, where the name is out of reach after the #endif, and the defer runs too early: #481.
-    @wip
     Scenario Outline: With <code> in the clause, the switch goes around the #if
       Given the Swift file:
         """swift
@@ -207,9 +213,62 @@ Feature: Some code has no place for a mutant's switch
       And no mutants are dropped
 
       Examples:
-        | code        | text                                             | mutated                                           |
-        | a guard let | guard let size = find(count > 1) else { return } | guard let size = find(count >= 1) else { return } |
-        | a defer     | defer { log(count) }; log(count > 1)             | defer { log(count) }; log(count >= 1)             |
+        | code               | text                                                     | mutated                                                   |
+        | a guard let        | guard let size = find(count > 1) else { return }         | guard let size = find(count >= 1) else { return }         |
+        | a guard case       | guard case let size? = find(count > 1) else { return }   | guard case let size? = find(count >= 1) else { return }   |
+        | a guard #available | guard count > 1, #available(macOS 27, *) else { return } | guard count >= 1, #available(macOS 27, *) else { return } |
+        | a defer            | defer { log(count) }; log(count > 1)                     | defer { log(count) }; log(count >= 1)                     |
+        | a macro on its own | #names; log(count > 1)                                   | #names; log(count >= 1)                                   |
+
+    Scenario: With another #if in the clause, the switch goes around the outer #if
+      Given the Swift file:
+        """swift
+        func f() {
+            #if DEBUG
+            log(count > 1)
+            #if os(iOS)
+            let size = 1
+            #endif
+            #endif
+            print(size)
+        }
+        """
+      When RelationalBoundary looks for mutants
+      Then the mutated code is:
+        | #if DEBUG log(count >= 1) #if os(iOS) let size = 1 #endif #endif print(size) |
+      And no mutants are dropped
+
+    # Around the #if is then the file, which can hold no switch.
+    Scenario Outline: At a file's top level, <code> in a clause has no place for a switch
+      Given the Swift file:
+        """swift
+        #if DEBUG
+        <text>
+        #endif
+        """
+      When RelationalBoundary looks for mutants
+      Then there are no mutants
+      And the dropped mutants are:
+        | line |
+        | 2    |
+
+      Examples:
+        | code               | text                                              |
+        | a macro on its own | #Preview { Row(isBig: count > 1) }                |
+        | a guard let        | guard let name = find(count > 1) else { exit(1) } |
+
+    Scenario: At a file's top level, a statement beside a defer in a clause is switched alone
+      Given the Swift file:
+        """swift
+        #if DEBUG
+        defer { log() }
+        print(count > 1)
+        #endif
+        """
+      When RelationalBoundary looks for mutants
+      Then the mutated code is:
+        | print(count >= 1) |
+      And no mutants are dropped
 
   Rule: A mutant in a closure whose capture list holds a #if is dropped
 

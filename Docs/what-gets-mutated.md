@@ -12,6 +12,12 @@ file without one, as a switch needs it. So the switch goes around less:
 | A default argument: `func load(retry: Bool = count > 1)` | The value, as an `if` expression in a closure called on the spot, since a default argument can't be an `if` expression |
 | A statement in a `main.swift`: `if count > 1 { … }`, `total = count > 1 ? 1 : 2`, or a `guard` with neither `let` nor `case` | The statement |
 
+A `#if` isn't a scope, so a name its clause declares is there after the `#endif`, and a `defer` in it runs at the end of
+the code around the `#if`. A switch inside the clause would end both early. So when the clause holds a declaration, a
+`defer`, another `#if`, a macro by itself other than `#warning` and `#error`, or a `guard` with a `let`, a `case` or an
+`#available`, the switch goes around the code the `#if` is in. When that code is a file's top level, the switch goes
+around one statement or value of the clause, as above.
+
 Your tests see the same code either way: the original branch holds the code as it was, and each mutant's holds it with
 the one change. An initial value that is a macro alone, such as `#Predicate { $0 > 1 }`, is returned from each branch of
 a closure called on the spot, as a macro can't be a branch's value by itself.
