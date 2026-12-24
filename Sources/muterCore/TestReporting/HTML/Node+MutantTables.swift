@@ -30,7 +30,7 @@ extension Node where Context: HTML.BodyContext {
                 )
             ),
             .tbody(
-                .forEach(fileReports.sorted()) { report in
+                .forEach(fileReports) { report in
                     .tr(
                         .td(.class("left-aligned"), .text(report.relativePath)),
                         .td(.class("right-aligned"), "\(report.mutantCount)"),
@@ -58,7 +58,7 @@ extension Node where Context: HTML.BodyContext {
     }
 
     static func appliedOperatorsTable(from fileReports: [FileReport]) -> Self {
-        let reports = fileReports.sorted().flatMap { report in
+        let reports = fileReports.flatMap { report in
             report.appliedOperators.map { appliedOperator in
                 (relativePath: report.relativePath, appliedOperator: appliedOperator)
             }
