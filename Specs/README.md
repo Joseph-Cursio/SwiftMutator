@@ -1,6 +1,6 @@
 # Specs: living documentation
 
-What SwiftMutator does, written as Gherkin scenarios that run as tests, so the documentation can't quietly become wrong. Each scenario gives some Swift code and says exactly which mutants SwiftMutator makes of it, or how it counts a result.
+What SwiftMutator does, written as Gherkin scenarios that run as tests, so the documentation can't quietly become wrong. Each scenario gives some Swift code and says exactly which mutants SwiftMutator makes of it, or gives a test run's log and says what it makes of that.
 
 **Status: executed by `swift test`.** Every scenario is a test case of the `muterSpecs` target, run against muterCore, and CI runs them on macOS and Linux after the unit suite. A file that doesn't parse fails the run, naming its file and line, rather than being left out.
 
@@ -35,10 +35,12 @@ Specs/
       compiler_directives.feature              drops the mutants in a #if branch the build doesn't compile
       muter_directives.feature                 leaves out what a muter: comment covers
       no_place_for_a_switch.feature            drops the mutants in code that can't hold a switch and compile
+    outcomes/        what a run makes of its results, so far:
+      classifying_a_test_run.feature           what a mutant's test run says of the mutant
   MutatorSpecs/      the muterSpecs target: the step definitions, their own tests, and the tests that run every feature
 ```
 
-Planned, from a mapping of the whole tool: `shared/` (how operators split the work, and where a report places each mutant), the rest of `exclusions/` (coverage, file excludes, choosing operators), `schemata/`, `outcomes/` (how a test run is classified, and how the score is counted) and `checks/` (`--fail-under`, `--max-score-drop`, `--max-doubtful-kills`).
+Planned, from a mapping of the whole tool: `shared/` (how operators split the work, and where a report places each mutant), the rest of `exclusions/` (coverage, file excludes, choosing operators), `schemata/`, the rest of `outcomes/` (how the score is counted, timeouts run again, and what stops a run) and `checks/` (`--fail-under`, `--max-score-drop`, `--max-doubtful-kills`).
 
 The parser and runner are [SwiftGherkin](https://github.com/Joseph-Cursio/SwiftGherkin)'s, not Cucumber's: a package with no dependencies of its own, which only the muterSpecs target uses, so the specs run in Swift Testing wherever the unit tests do. The features need little of Gherkin, so it reads English keywords only, and its step phrases are a subset of Cucumber Expressions (STEPS.md says which). It is stricter than Cucumber wherever a slip would let a scenario pass having checked nothing: a scenario with no steps fails, an outline needs at least one example row, and a line under a Scenario, Background or Examples that looks like a step or keyword written wrongly (`then` in lower case, `Scenario` without its colon) is a parse error, not description.
 

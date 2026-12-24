@@ -19,6 +19,8 @@ final class MutatorWorld {
     /// The mutants it found and dropped, in the same order. Nil too when discovery stopped, with nothing to mutate, as
     /// it then only announces what it dropped.
     private var droppedMutants: [DroppedMutant]?
+    /// The test run a scenario about its outcome describes.
+    var testRun = ScenarioTestRun()
 
     /// `Given the Swift file:`.
     func write(_ text: String) {

@@ -105,6 +105,15 @@ Confirmed by running on 2026-12-23, for code with no place for a switch, and now
 - Open question: in a `some` body every nested mutant is dropped, though many can't change its type, and a `ViewModifier`'s body isn't known to be a builder's. Those are `@undecided` in the feature. **(run)**
 - How a dropped mutant's count is printed is left to the unit tests, and how many are dropped in code no test ran (item 21 below, #390) to exclusions/coverage.feature. **(run)**
 
+Confirmed by running on 2026-12-23, for how a test run is classified, and now pinned in Specs/Features/outcomes/classifying_a_test_run.feature:
+
+- The plan's behaviours all hold. The summaries, crashes, known issues and warnings are as Swift 6.4 prints them in a sample package. The words of a summary that counts only known issues, warnings, expected failures or skipped tests are no kill. **(run)**
+- A run left to go to its end, with a failed test and then a crash, has no summary to count the failure, so it is a kill by the crash. Docs/results-and-logs.md didn't say so, and now does. **(run)**
+- Bug found, and `@wip` in the feature: once a passing baseline prints XCTest's line for a failed test, or SwiftPM's for a crash, such a line still makes a timed-out run a kill (#488). **(run)**
+- Open question 5's first two parts, on a status other than 0 with no failure and on a build error's marker that a test prints, are `@undecided` in the feature. So are words such as `with 1 failure` that a passing test prints, and `exit(0)`. The last three are filed as bugs (#493, #494). **(run)**
+- A mutant's run with xcodebuild ends with `** TEST EXECUTE FAILED **` for a failed test and a crash alike, and never with `** TEST FAILED **`, so the summary's count decides. Parallel testing prints none, so a failed test is a runtime error there, `@wip` for #356. Real runs on macOS with Xcode 27.3. **(run)**
+- Bug found that the feature can't show, as the character is invisible: under xcodebuild, some of Swift Testing's lines start with a zero-width space, and a failed test's line that does isn't recognised (#492). **(run)**
+
 ## Where the docs and the code disagree
 
 **Operators**

@@ -157,15 +157,27 @@ first of these that applies decides:
 - **A `Fatal error` line decides nothing here.** A test process that crashes makes the test command
   exit with a status other than 0, and that is what counts. A test that catches a crash can print the
   same line and pass, so with a status of 0 the mutant survived.
+- **A test that fails before another crashes** may be counted by no summary, as the crash ends the
+  tests first. A run left to go to its end is then killed by the crash.
 - **A test command that exits with another status for its own reasons** counts as a crash: a wrapper
   script that fails after the tests pass, for example, seems to kill the mutant. If it does so with no
   mutant on, the baseline fails and the run stops.
-- **The markers are looked for anywhere in the log.** A test that always prints one fails the baseline,
-  and the run stops. One that prints it only with a mutant on, as in a failure's message, makes that
-  mutant a build error, which the score leaves out.
+- **The markers, and the words that count a failure, are looked for anywhere in the log.** A test that
+  always prints them fails the baseline, and the run stops. In a run that goes to its end, one that
+  prints them only with a mutant on decides that mutant's verdict: a marker, as in a failure's message,
+  makes it a build error, which the score leaves out, and words such as `with 1 failure` make it a kill,
+  even if every test passed.
+- **`** TEST FAILED **` is what `xcodebuild test` prints.** SwiftMutator runs mutants with
+  `test-without-building`, which prints `** TEST EXECUTE FAILED **` for a failed test and for a crash. So
+  there the count decides. With parallel testing there is no count, and a failed test is reported as a
+  crash ([#356](https://github.com/Joseph-Cursio/SwiftMutator/issues/356)). It is a kill either way.
+- **Code that calls `exit(0)`** ends the tests early with a status of 0 under SwiftPM, so its mutant
+  survives, though the rest of the tests never ran
+  ([#494](https://github.com/Joseph-Cursio/SwiftMutator/issues/494)). With xcodebuild it is a crash.
 - **A run SwiftMutator stops** has no exit status of its own. One [stopped at its first failed
   test](configuration.md#stopping-at-the-first-failed-test) is killed by it, and one stopped at a
-  crash is killed by that. One stopped at the time limit is a timeout, unless its log shows a failed
+  crash is killed by that. A run that ends within about 0.1 seconds of such a line isn't stopped, and is
+  judged by its end. One stopped at the time limit is a timeout, unless its log shows a failed
   test or a crash, and there a `Fatal error` line can count (see [Timeouts are run
   again](configuration.md#timeouts-are-run-again)).
 - **A test command that couldn't start** is a build error.
