@@ -13,7 +13,7 @@ extension MutationTestingDelegate {
         logFileUrl: URL,
         withTimeout timeout: TimeInterval?,
         following follower: TestLogFollower?,
-        failedTestLinesAreReliable: Bool
+        signsPrintedWhilePassing: Set<FailureSign>
     ) async throws -> TestRun {
         let ending = TestRunEnding()
         let locker = mutatedProjectLocker
@@ -53,7 +53,7 @@ extension MutationTestingDelegate {
             testLog: testExecutionLog,
             terminationStatus: exit.status,
             timeoutExecution: executionResult,
-            failedTestLinesAreReliable: failedTestLinesAreReliable
+            signsPrintedWhilePassing: signsPrintedWhilePassing
         )
         let underXcodebuild = follower?.readsXcodebuildCrashes == true
         let note: String? = switch ending.reason {

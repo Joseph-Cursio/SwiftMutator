@@ -35,6 +35,16 @@ extension MuterConfiguration {
         return copy
     }
 
+    /// This configuration with the signs of a kill that the passing runs' `testLogs` hold added to
+    /// `signsPrintedWhilePassing`, so that none of them counts a timed-out run killed.
+    func withoutCounting(signsPrintedIn testLogs: [String]) -> Self {
+        var copy = self
+        for testLog in testLogs {
+            copy.signsPrintedWhilePassing.formUnion(FailureSign.all(in: testLog))
+        }
+        return copy
+    }
+
     /// This configuration with `stopAtFirstFailure` false, so a mutant's test run goes on after its first failed test.
     func withoutStoppingAtFirstFailure() -> Self {
         var copy = self

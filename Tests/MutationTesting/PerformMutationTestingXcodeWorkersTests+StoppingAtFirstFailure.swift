@@ -38,6 +38,23 @@ extension PerformMutationTestingXcodeWorkersTests {
         XCTAssertTrue(reason.hasSuffix("\n  \(lookalike)"), reason)
     }
 
+    // Inside a line, the text can't stop a run, but it would count one stopped at the time limit killed on any worker.
+    func test_aCheckRunThatQuotesAFailedTestInALine_keepsItFromCounting_andRunsStillStop() async throws {
+        ioDelegate.testRunsWithoutBuildingWritingTo["no-mutant run worker 1"] = (
+            .passed,
+            "log: Test Case '-[AppTests.ReporterTests testSample]' failed (0.001 seconds).\n** TEST SUCCEEDED **"
+        )
+        ioDelegate.testSuiteOutcomes = [.passed] + Array(repeating: .failed, count: 4)
+        let notices = sentStopNotices()
+
+        _ = try await sut.run(with: state)
+
+        let printed: Set<FailureSign> = [.failedTest(.init(name: "-[AppTests.ReporterTests testSample]", file: nil))]
+        XCTAssertEqual(ioDelegate.configurations.map(\.signsPrintedWhilePassing), Array(repeating: printed, count: 4))
+        XCTAssertEqual(ioDelegate.configurations.map(\.stopsAtFirstFailure), [true, true, true, true])
+        XCTAssertEqual(notices(), [])
+    }
+
     // With stopping already off, the check run's line changes nothing worth a notice.
     func test_aCheckRunThatPrintsAFailureLikeLine_withStoppingOff_isNotSaid() async throws {
         state.muterConfiguration = MuterConfiguration(
@@ -55,6 +72,7 @@ extension PerformMutationTestingXcodeWorkersTests {
         _ = try await sut.run(with: state)
 
         XCTAssertEqual(ioDelegate.configurations.map(\.failedTestLinesAreReliable), [false, false, false, false])
+        XCTAssertEqual(ioDelegate.configurations.map(\.signsPrintedWhilePassing), Array(repeating: [.trap], count: 4))
         XCTAssertEqual(notices(), [])
     }
 

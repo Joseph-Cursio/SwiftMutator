@@ -215,11 +215,22 @@ a Mac whose tests no app hosts (see [Stopping at the first failed
 test](configuration.md#stopping-at-the-first-failed-test)), a killed mutant's run stops at its first failed test,
 so its list can stop there too.
 
-Some tests print text shaped like a failed test, such as a test of a test reporter. When the
-passing baseline prints such a line, no line counts as a failed test for stopping a run or for
-counting a timed-out run killed. The tests those lines name are left out of every mutant's list,
-and the results file's header names them in `failedTestLookalikes`. The other tests that fail are
-still named.
+Some tests print text shaped like a failed test's line or a crash's, such as a test of a test
+reporter. When the passing baseline prints such a line, no line like either stops a run. The tests
+those lines name are left out of every mutant's list, and the results file's header names them in
+`failedTestLookalikes`. The other tests that fail are still named.
+
+A run that reaches the time limit is killed if its log shows a failed test or a crash, but for what
+the passing baseline printed too:
+
+- **A failed test** counts unless the baseline showed the same test failing.
+- **A crash** names no test, so it counts unless the baseline printed text of its kind. SwiftPM's
+  report of a signal is one kind. The other is a crash's message or xcodebuild's restart line, which
+  a baseline prints when a passing test catches a trap.
+
+XCTest's line for a failed test and SwiftPM's report of a signal don't start a new line first, so they
+count after other text too, if they end the line. In the baseline, such text inside a line keeps itself
+from counting in the same way, but doesn't keep runs from stopping at their first failed test.
 
 **Suspect tests.** Some tests fail whatever the mutant, because they are timing-sensitive or flaky
 under the load of several workers. Such a test makes a mutant count as killed when no test checks

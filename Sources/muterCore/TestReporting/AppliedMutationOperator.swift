@@ -180,7 +180,7 @@ struct AppliedMutationOperator: Codable, Equatable {
     }
 
     /// The tests recorded failing for a mutant they killed, by a failed test or a crash. nil for any other mutant: a
-    /// timeout's run records an empty list.
+    /// timeout's list is empty, but for a test the passing baseline named too, inside a line of its tests' own text.
     var killedByTests: MutationTestOutcome.KillingTests? {
         [TestSuiteOutcome.failed, .runtimeError].contains(testSuiteOutcome) ? killingTests : nil
     }

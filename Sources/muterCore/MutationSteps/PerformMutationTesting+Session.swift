@@ -178,8 +178,10 @@ extension PerformMutationTesting {
         // One mutant's run shows every test it fails, not only the first.
         var muterConfiguration = state.selectedMutant == nil ? configured : configured.withoutStoppingAtFirstFailure()
         // A passing run can't show a failed test or a crash, so these tests print text shaped like one. Under a
-        // mutant it could stop the run, or count a timed-out run killed, although every test passed, so such lines
-        // don't count for this run, nor do the tests they show failing count among a mutant's failed tests. Checked
+        // mutant that text could count a timed-out run killed, although every test passed, so it doesn't for this run.
+        muterConfiguration = muterConfiguration.withoutCounting(signsPrintedIn: [testLog])
+        // Nor does any line stop a run once a line that could is among it: one that starts as a failed test's or a
+        // crash's does. The tests such lines show failing don't count among a mutant's failed tests either. Checked
         // whether or not runs stop at their first failed test, but worth a notice only if they do, sent before the
         // baseline's log, which starts the progress bar or lines. Worker clones' baselines keep the configuration as
         // it was: a baseline is never stopped at a failed test, and has no mutant's time limit, only `buildTimeout`'s.

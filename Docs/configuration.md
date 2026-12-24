@@ -397,8 +397,9 @@ that shows a crash counts as a crash
 by a signal, or xcodebuild's `Restarting after unexpected exit, crash, or test timeout`. After a
 crash, xcodebuild runs the tests left in a new runner, and launches another at each further crash, so
 a mutant that crashes every test reaches the limit before the summary that would show it failing. A
-passing baseline that prints the runtime's message, as a test that catches a trap does, or the restart
-line, keeps them from counting.
+passing baseline that prints one, as a test that catches a trap or a test of a test reporter does,
+keeps its kind from counting: see [Killing tests and suspect
+tests](results-and-logs.md#killing-tests-and-suspect-tests).
 
 The rerun's result is the one the report gives, unless it fails and the mutant's code ran neither
 time: that kill is tested once more, as [any kill whose code never

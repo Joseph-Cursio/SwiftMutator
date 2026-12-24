@@ -142,6 +142,7 @@ final class TestSuiteResultParsingTests: MuterTestCase {
         contents = """
         Test Case '-[ExampleTests.ExampleTests testHangs]' started.
         error: Process '/path/to/xctest /path/to/ExamplePackageTests.xctest' exited with unexpected signal code 9
+
         """
         XCTAssertEqual(
             TestSuiteOutcome.from(testLog: contents, terminationStatus: 9, timeoutExecution: .timeout),
@@ -167,6 +168,7 @@ final class TestSuiteResultParsingTests: MuterTestCase {
         contents = """
         Test Case '-[BonMotTests.XMLTagStyleBuilderTests testComposition]' started.
         error: Process '/path/to/xctest /path/to/BonMotPackageTests.xctest' exited with unexpected signal code 11
+
         """
         XCTAssertEqual(
             TestSuiteOutcome.from(testLog: contents, terminationStatus: 9, timeoutExecution: .timeout),
@@ -260,7 +262,7 @@ final class TestSuiteResultParsingTests: MuterTestCase {
                 testLog: contents,
                 terminationStatus: 9,
                 timeoutExecution: .timeout,
-                failedTestLinesAreReliable: false
+                signsPrintedWhilePassing: [.failedTest(.init(name: "sum()", file: "SumTests.swift"))]
             ),
             .timeout
         )

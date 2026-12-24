@@ -46,8 +46,30 @@ extension PerformMutationTestingTests {
         _ = try await sut.run(with: state)
 
         XCTAssertEqual(ioDelegate.configurations.map(\.stopsAtFirstFailure), [false, false])
+        // Only a crash's text stops showing a kill: a failed test still shows one in a run stopped at the time limit.
+        XCTAssertEqual(ioDelegate.configurations.map(\.signsPrintedWhilePassing), [[.signal], [.signal]])
         let reason = try XCTUnwrap(sent().first?.object as? String)
         XCTAssertTrue(reason.hasSuffix("looks like a failed test or a crash:\n  \(lookalike)"), reason)
+    }
+
+    // Quoted inside a line, the text can't stop a run, but it would count one stopped at the time limit killed.
+    func test_whenThePassingBaselineQuotesAFailedTestInALine_thenItDoesNotCount_andRunsStillStop() async throws {
+        state.muterConfiguration = MuterConfiguration(
+            executable: "/usr/bin/swift", arguments: ["test"], stopAtFirstFailure: .enabled
+        )
+        ioDelegate.baselineTestLog = """
+        log: Test Case '-[Sample.Reporter testPrinted]' failed (0.001 seconds).
+        ✔ Test run with 1 test in 0 suites passed after 0.001 seconds.
+        """
+        ioDelegate.testSuiteOutcomes = [.passed, .failed, .failed]
+        let sent = recordEvents(named: [.stopAtFirstFailureTurnedOff])
+
+        _ = try await sut.run(with: state)
+
+        XCTAssertEqual(ioDelegate.configurations.map(\.stopsAtFirstFailure), [true, true])
+        let printed: Set<FailureSign> = [.failedTest(.init(name: "-[Sample.Reporter testPrinted]", file: nil))]
+        XCTAssertEqual(ioDelegate.configurations.map(\.signsPrintedWhilePassing), [printed, printed])
+        XCTAssertEqual(sent().count, 0)
     }
 
     // The line would also count a mutant whose run reaches the time limit after printing it as killed.

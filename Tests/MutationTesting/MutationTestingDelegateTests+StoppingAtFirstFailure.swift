@@ -180,9 +180,8 @@ extension MutationTestingDelegateTests {
     }
 
     // A passing baseline printed a line shaped like a failed test, so a timed-out run showing it may only
-    // have run the test that prints it.
-    func test_whenFailedTestLinesAreUnreliable_thenATimedOutRunShowingOneTimesOut() async throws {
-        let testProcess = ScriptedProcessSpy([.write("\(failedTestLine)\n", after: 0), .runUntilKilled])
+    // have run the test that prints it. What it didn't print still shows a kill.
+    func test_atTheTimeLimit_onlyAFailedTestThePassingBaselineDidntPrint_isAKill() async throws {
         current.testingTimeOutExecutor = { TestingTimeoutExecutor() }
         let configuration = MuterConfiguration(
             executable: "/tmp/swift",
@@ -191,8 +190,13 @@ extension MutationTestingDelegateTests {
             stopAtFirstFailure: .enabled
         ).withUnreliableFailedTestLines()
 
-        let result = try await runMutantsTests(on: testProcess, using: configuration)
+        for (printed, outcome) in [failedTestLine: TestSuiteOutcome.timeout, "Fatal error: caught": .failed] {
+            let testProcess = ScriptedProcessSpy([.write("\(failedTestLine)\n", after: 0), .runUntilKilled])
+            let result = try await runMutantsTests(
+                on: testProcess, using: configuration.withoutCounting(signsPrintedIn: ["\(printed)\n"])
+            )
 
-        XCTAssertEqual(result.outcome, .timeout, result.testLog)
+            XCTAssertEqual(result.outcome, outcome, "\(printed): \(result.testLog)")
+        }
     }
 }
