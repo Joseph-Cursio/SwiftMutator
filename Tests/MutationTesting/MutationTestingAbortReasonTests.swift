@@ -197,6 +197,27 @@ final class MutationTestingAbortReasonTests: MuterTestCase {
         ])
     }
 
+    // Swift Build can print the compiler's error on the end of a progress line, whose spaces round the slash are thin.
+    func test_compilerErrorParsing_readsAnErrorOnTheEndOfAProgressLine() {
+        let log = """
+        [20\u{2009}/\u{2009}59] App/project/My App/A.swift:14:16: \u{1B}[1;31merror: \u{1B}[1;39mno '<='\u{1B}[0;0m
+        [3/5] My App/project/B.swift:1:2: error: plain spaces, or none
+        [21 / 59] /project/C.swift:3:4: error: nothing being built
+        [22 / 59] Appmacro expansion @State:13:41: error: in an expansion
+        `- /project/D.swift:5:6: note: expanded code originates here
+        [23 / 59] App
+        [24 / 59] App: /project/E.swift:1:1: error: quoted after a label
+        [25 / 59] note: /project/E.swift:1:1: error: quoted after a label
+        """
+
+        XCTAssertEqual(CompilerError.all(in: log), [
+            CompilerError(filePath: "/project/My App/A.swift", line: 14, column: 16, message: "no '<='"),
+            CompilerError(filePath: "/project/B.swift", line: 1, column: 2, message: "plain spaces, or none"),
+            CompilerError(filePath: "/project/C.swift", line: 3, column: 4, message: "nothing being built"),
+            CompilerError(filePath: "/project/D.swift", line: 5, column: 6, message: "in an expansion"),
+        ])
+    }
+
     func test_compilerErrorParsing_readsAColonInAPath_andCRLFs() {
         let log = "/Users/a:b/A.swift:1:2: error: first\r\n/Users/a:b/A.swift:3:4: error: second: with a colon\r\n"
 
