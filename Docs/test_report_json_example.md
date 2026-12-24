@@ -1,5 +1,8 @@
 # Example Test Report
 
+This plain report is from an older version. One made now starts with the surviving mutants, names each file by its
+path, and counts the mutants by outcome; [Reports](reports.md) says what each report shows.
+
 ```
 Here's your test report:
 
