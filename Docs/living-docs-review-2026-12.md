@@ -146,6 +146,14 @@ Checked on 2026-12-24, for `--max-doubtful-kills`, and now pinned in Specs/Featu
 - The flag and the key differ on a few spellings: the key is read as YAML, so it takes `0x10` and `1_000`, which the flag refuses. A key of another kind, such as `three`, is refused in the decoder's words, not in those `-1` gets. **(run)**
 - Left to the unit tests: `report --max-doubtful-kills`, for a results file, one of a run that didn't finish, or several shards'; a reused kill; and a test that failed alone some of the times.
 
+Checked on 2026-12-24, for timeouts run again, and now pinned in Specs/Features/outcomes/timeouts_run_again.feature:
+
+- The plan's behaviours all hold: a run on several workers tests each timeout once more, after every other mutant, in the mutants' order, on a quarter of the workers it uses and under the same limit; what that run comes to replaces the timeout; and the last line counts what changed. **(run)**
+- Docs/configuration.md said that a run on one worker runs nothing again. It does run a timeout whose code never ran, as Docs/running.md says. It also didn't say that five build errors in a row don't stop the run while it tests timeouts again. It says both now. **(run)**
+- Open question 5's third part, on a timeout that comes to a build error when run again, is `@undecided` in the feature. **(run)**
+- These scenarios run SwiftMutator's own mutation testing, from the baseline to the report, with only the test command scripted. The features still to come under outcomes/ can use the same steps.
+- Left to the unit tests: what the results file and the logs keep of both runs, a stop while timeouts are tested again, `--resume` with a longer `--timeout`, and the third run of a timeout that fails when tested again with its code run neither time, which goes with the reruns of kills.
+
 ## Where the docs and the code disagree
 
 **Operators**
@@ -232,7 +240,7 @@ Checked on 2026-12-24, for `--max-doubtful-kills`, and now pinned in Specs/Featu
     - ~~NegateConditional on a `for…where` filter.~~ **Settled on 2026-12-18: it is left alone,** as negate_conditional.feature now pins.
     - `#Preview` at top level as a dropped mutant (only "no schemata" is pinned, RewriterTests+Macros.swift:91-101).
     - disable-declaration inside one #if clause.
-    - The timeout-rerun cap of min(max(workers/4, 1), timeouts) (PerformMutationTesting+MutantRuns.swift:253; README.md:2253 omits the cap).
+    - ~~The timeout-rerun cap of min(max(workers/4, 1), timeouts) (PerformMutationTesting+MutantRuns.swift:253; README.md:2253 omits the cap).~~ **Settled on 2026-12-24: timeouts_run_again.feature pins it.**
 13. Which `run` reaches `ScoreGate` with zero mutations (NothingToMutate and EmptyShard exit earlier, ExitCode+ExitStatus.swift:71-72)? Specify that scenario at the `report` level only?
 14. Runtime outcome claims in the operator docs, such as overflow or divide-by-zero crashes counting as killed and `+=` / `-=` timeouts (Docs/mutation_operators.md:316-323, :347), can't be shown at visitor level. Specify them in outcomes/ with logs, or leave them as prose?
 15. The connector rewriter snapshot copies a leading comment five times (Tests/MutationOperators/__Snapshots__/ChangeLogicalConnectorOperatorTests/test_rewriter.1.txt:28-40). Expected schemata behaviour, or an artefact? It should stay out of living docs either way.

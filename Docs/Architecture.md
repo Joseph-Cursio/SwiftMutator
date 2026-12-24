@@ -258,7 +258,8 @@ loads it as a run starts.
 - [`Configuration`](../Sources/muterCore/Configuration): `muter.conf.yml`, and what `init` writes.
 - [`DependencyInjection`](../Sources/muterCore/DependencyInjection): `World.swift` holds every
   dependency a step reads with `@Dependency`, so tests can replace the file system, processes and
-  clock.
+  clock: for the whole process, or for one task with `World.run(_:)`, as the specs' scenarios run at
+  once.
 - [`Shell`](../Sources/muterCore/Shell): starting, watching and stopping test processes.
 - [`Interruptions`](../Sources/muterCore/Interruptions): stopping on Ctrl-C, SIGTERM and SIGHUP, and keeping
   the Mac awake while a run goes on.

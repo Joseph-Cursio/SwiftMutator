@@ -19,7 +19,7 @@ struct ScenarioResults {
     }
 
     /// The file a mutant is in when a scenario doesn't say.
-    private static let defaultFile = "Sources/File.swift"
+    static let defaultFile = "Sources/File.swift"
     /// The project's folder and its mutated copy's, neither of which exists: no report needs a mutant's code.
     static let project = URL(fileURLWithPath: "/muterSpecs/project", isDirectory: true)
     static let copy = URL(fileURLWithPath: "/muterSpecs/copy", isDirectory: true)

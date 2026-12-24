@@ -3,7 +3,8 @@ import Gherkin
 @testable import muterCore
 
 /// What one scenario has set up and found. Each scenario gets its own, and nothing in it is shared, so scenarios can
-/// run in parallel. It uses the real `World`, and never changes `current`.
+/// run in parallel. It uses the real dependencies, and never changes `current`: a run of mutants gets a `World` of its
+/// own (`ScenarioRun`).
 final class MutatorWorld {
     /// What the file a scenario writes is called, in the folder a `When` step makes for it.
     static let fileName = "File.swift"
@@ -23,6 +24,8 @@ final class MutatorWorld {
     var testRun = ScenarioTestRun()
     /// The mutants' results a scenario about the reports describes, and the reports made of them.
     var report = ScenarioReport()
+    /// The run a scenario about testing its mutants describes, and what it did.
+    var run = ScenarioRun()
     /// What `When {word} is given as the threshold`, or as a limit, gives.
     private var given: (setting: ScenarioSetting, text: String)?
 

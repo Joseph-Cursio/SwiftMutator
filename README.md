@@ -394,6 +394,8 @@ Of what a run makes of its results:
   survivor, a build error or a timeout, and which lines of its log stop it early.
 - [The mutation score](Specs/Features/outcomes/mutation_score.feature): what counts for and against it,
   when there is none, each file's score, and which mutants a report lists to act on.
+- [Timeouts run again](Specs/Features/outcomes/timeouts_run_again.feature): when a run tests its timeouts
+  a second time, how many at once, and which of the two results stands.
 
 Of the checks that can fail a run:
 
