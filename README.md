@@ -398,6 +398,8 @@ Of what a run makes of its results:
   a second time, how many at once, and which of the two results stands.
 - [Mutants whose code never ran](Specs/Features/outcomes/code_that_never_ran.feature): which survivors are
   "not covered", which kills are tested again, and what happens when no run can show whether code ran.
+- [What stops a run](Specs/Features/outcomes/stopping_a_run.feature): a baseline that fails, five build
+  errors in a row, mutants that are never switched on, and the status each ending exits with.
 
 Of the checks that can fail a run:
 
@@ -408,7 +410,7 @@ Of the checks that can fail a run:
 - [Kills in doubt](Specs/Features/checks/max_doubtful_kills.feature): which kills `--max-doubtful-kills`
   counts, what it says of them, and the limits it takes.
 
-The other ways, the rules between operators and what stops a run are to come.
+The other ways, the rules between operators and flaky tests are to come.
 [Specs/README.md](Specs/README.md) says how to read a feature and run the specs, and
 [Specs/STEPS.md](Specs/STEPS.md) what each step means.
 

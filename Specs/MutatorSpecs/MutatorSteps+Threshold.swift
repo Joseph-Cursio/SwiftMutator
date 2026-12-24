@@ -35,7 +35,8 @@ extension MutatorSteps {
 
     private static func defineChecksOfTheVerdict(in registry: inout StepRegistry<MutatorWorld>) throws {
         try registry.define("the run exits with status {int}") { world, context in
-            try expectEqual(world.report.check.requireExitStatus(), number(context.arguments[0]), what: "exit status")
+            let status = try world.run.ended?.exitStatus ?? world.report.check.requireExitStatus()
+            try expectEqual(status, number(context.arguments[0]), what: "exit status")
         }
         try registry.define("the verdict is {string}") { world, context in
             try check(world.report.requireVerdicts(), are: context.arguments[0].text, what: "verdict")

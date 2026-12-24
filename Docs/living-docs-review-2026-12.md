@@ -160,7 +160,14 @@ Checked on 2026-12-24, for mutants whose code never ran, and now pinned in Specs
 - A kill tested again can come to anything a first run can, and a build error then takes the mutant out of the score, as for a timeout (open question 5). The feature marks it `@undecided`. **(run)**
 - A run that shows nothing, in a session whose others show whether code ran, is read in two ways: a kill's, a timeout's or a second run's as not having run its code, and a survivor's first run as not known, so it stays a survivor. A new part of open question 5, `@undecided` in the feature. **(run)**
 - Left to the unit tests: that the results line of a mutant not covered still says `passed`, what the results file and the logs keep of both runs, a stop before these kills are tested again, and `--mutant`, which tests nothing again.
-- Left to outcomes/stopping_a_run.feature: the stop once the first five `swift test` runs show nothing, though coverage says the tests reach the mutants.
+- The stop once the first five `swift test` runs show nothing, though coverage says the tests reach the mutants, is in outcomes/stopping_a_run.feature.
+
+Checked on 2026-12-24, for what stops a run, and now pinned in Specs/Features/outcomes/stopping_a_run.feature:
+
+- The plan's behaviours all hold: a failed baseline tests no mutant and exits with 3, five build errors in a row stop the run with 4, as do five `swift test` runs that show no mutant switched on when there is coverage, and each kind of error has the status Docs/ci-checks.md gives it. **(run)**
+- Docs/running.md didn't say which build errors count toward the five in a row, nor that the fifth stops a run that has no mutant left to test. It says both now. **(run)**
+- The statuses are those of errors the scenarios make, not of runs that meet them, but for a failed baseline, the build errors and the mutants never switched on, which run SwiftMutator's own mutation testing. **(run)**
+- Left to the unit tests: a stop by a signal, the build errors that don't count because the mutant was taken out of the build or because the run was resumed, that a run with xcodebuild or of a test plan goes on when no run shows whether code ran, the fallback to one worker when the default count's copies fail, what the results file and `summary.json` record of a stop, and the statuses of `report`.
 
 ## Where the docs and the code disagree
 

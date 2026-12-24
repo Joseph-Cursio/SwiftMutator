@@ -256,7 +256,9 @@ mutant's switch, which shows it could have made the first. They sit in
 - **A run that switches on no mutant stops.** After five mutants' `swift test` runs show nothing,
   though coverage says the tests reach them, SwiftMutator stops rather than report every mutant as
   a survivor: a wrapper script is probably dropping `SWIFTMUTATOR_ACTIVE_MUTANT_FILE`. Without
-  coverage, under xcodebuild, or for a test plan, it only warns, as any of those can be healthy.
+  coverage, under xcodebuild, or for a test plan, it only warns, as any of those can be healthy. A
+  build error isn't one of the five, as no test ran, and one run that shows either file lets the run
+  go on.
   `--resume` tests that session's mutants again.
 
 A marker says the block around the mutant was entered, not that the mutated expression ran: an early
@@ -364,7 +366,10 @@ after it, has nothing to keep: the results file starts only after them all.
   run started with `nohup` outlives its terminal, and SIGINT and SIGTERM still stop it. In a script,
   a run started in the background with `&` ignores SIGINT: stop it with SIGTERM.
 - **Errors.** When an error stops mutation testing, such as 5 build errors in a row, SwiftMutator
-  writes the same summary and partial report, then shows the error and exits with status 4. A
+  writes the same summary and partial report, then shows the error and exits with status 4. Any
+  other result between two build errors starts that count again, and the build error of a mutant
+  tested again, or taken out of the build before the first, doesn't count. The fifth in a row stops
+  the run even when no mutant is left to test. A
   signal that comes after the error, such as a Ctrl-C while the worker clones are removed, doesn't
   hide it: SwiftMutator still shows the error, then exits by the signal.
 - **Pipes.** SwiftMutator ignores SIGPIPE, so piping its output into `head`, or quitting a `less` it
