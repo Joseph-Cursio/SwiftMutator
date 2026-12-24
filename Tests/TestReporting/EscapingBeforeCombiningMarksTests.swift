@@ -1,8 +1,8 @@
 @testable import muterCore
 import XCTest
 
-/// A character with a meaning, followed by a combining mark, is one `Character` with it, but a shell reads it by
-/// itself, so it must be escaped as it is alone. The marks are an acute accent, and the one that makes an emoji.
+/// A character with a meaning, followed by a combining mark, is one `Character` with it, but a shell and Markdown read
+/// it by itself, so it must be escaped as it is alone. The marks are an acute accent, and the one that makes an emoji.
 /// The texts are compared by their scalars, as Swift would take some different ones as equal.
 final class EscapingBeforeCombiningMarksTests: XCTestCase {
     private let marks = ["\u{301}", "\u{FE0F}"]
@@ -28,6 +28,15 @@ final class EscapingBeforeCombiningMarksTests: XCTestCase {
 
             XCTAssertEqual(shell.terminationStatus, 0, text)
             XCTAssertEqual(data, Data(text.utf8), text)
+        }
+    }
+
+    func test_formatting_isEscapedInMarkdown() {
+        for mark in marks {
+            assertSame(MarkdownText.plain("a|\(mark)b*\(mark)"), "a\\|\(mark)b\\*\(mark)")
+            assertSame(MarkdownText.codeInCell("a|\(mark)b"), "`a\\|\(mark)b`")
+            assertSame(MarkdownText.code("a`\(mark)b"), "``a`\(mark)b``")
+            assertSame(MarkdownText.code("`\(mark)b"), "`` `\(mark)b ``")
         }
     }
 
