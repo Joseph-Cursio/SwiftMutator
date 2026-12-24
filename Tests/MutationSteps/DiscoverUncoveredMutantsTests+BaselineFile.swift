@@ -133,6 +133,7 @@ extension DiscoverUncoveredMutantsTests {
         whole.apply(try await DiscoverSourceFiles().run(with: whole))
         let wholeOnly = try await onlyUncoveredMutants(of: whole)
         XCTAssertNil(wholeOnly.selection)
+        XCTAssertFalse(Run.message(showing: wholeOnly).contains("No baseline file was saved"))
         XCTAssertEqual(wholeOnly.uncovered, only.uncovered)
         // A whole run that tested nothing scored nothing, so its score isn't compared either, and it says so.
         XCTAssertEqual(wholeOnly.scoreDrop?.verdict, .notChecked(.nothingScored))
@@ -142,6 +143,24 @@ extension DiscoverUncoveredMutantsTests {
             ),
             Run.message(showing: wholeOnly)
         )
+
+        try await assertItSaysNoBaselineFileWasSaved(whole)
+    }
+
+    /// Only a whole run can be asked for a baseline file. It writes none here, so it says so, as a run that stops
+    /// does, before the verdicts, and exits as it did without `--write-baseline`.
+    func assertItSaysNoBaselineFileWasSaved(_ state: MutationTestState) async throws {
+        state.runOptions = .make(writeBaseline: "/ci/new.yml")
+        let only = try await onlyUncoveredMutants(of: state)
+
+        let lines = Run.message(showing: only).split(separator: "\n")
+        XCTAssertEqual(
+            lines.dropFirst().first,
+            "⚠️ No baseline file was saved to /ci/new.yml: no mutant was tested, and a baseline file holds a whole "
+                + "run's survivors."
+        )
+        XCTAssertEqual(lines.dropFirst(2).first?.first, "❌", "\(lines)")
+        XCTAssertEqual(ExitCode.exitStatus(afterRunFailedWith: only), .scoreBelowThreshold)
     }
 
     // A file coverage leaves out whose changed code holds no mutant leaves nothing to mutate, said as discovery would

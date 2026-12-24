@@ -93,7 +93,8 @@ extension DiscoverMutationPoints {
             },
             doubtfulKills: state.muterConfiguration.gates.maxDoubtfulKills.map {
                 DoubtfulKillsCheck(maxDoubtfulKills: $0, judging: outcome)
-            }
+            },
+            writeBaseline: state.runOptions.writeBaseline
         )
     }
 

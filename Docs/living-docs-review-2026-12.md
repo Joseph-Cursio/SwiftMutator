@@ -136,6 +136,7 @@ Checked on 2026-12-24, for `--max-score-drop`, and now pinned in Specs/Features/
 - Bug found, and `@wip` in the feature: the `report` command a shard's run suggests doesn't quote the baseline file's path, so it fails for one with a space (#504). **(run)**
 - Bugs found beside it, which the feature doesn't cover: a `--sample` that holds every mutant isn't compared (#506), and a run with only mutants of code no test ran doesn't say that `--write-baseline` saved no file (#507). **(run)**
 - Left to the unit tests: `report --max-score-drop`, a baseline file that records no mutant scored, and a run with only mutants of code no test ran.
+- Fixed since: a run with only mutants of code no test ran says that `--write-baseline` saved no file (#507). **(run)**
 
 ## Where the docs and the code disagree
 
