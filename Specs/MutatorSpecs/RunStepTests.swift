@@ -1,0 +1,104 @@
+import Gherkin
+import Testing
+
+/// The steps about a run that tests mutants. Each scenario here that must fail says something false, or describes a run
+/// that can't be, so a check that stopped checking would show.
+struct RunStepTests {
+    struct Case: Sendable, CustomTestStringConvertible {
+        let steps: String
+        /// Words the failure must hold.
+        let words: String
+
+        var testDescription: String { words }
+
+        init(_ steps: String, _ words: String) {
+            self.steps = steps
+            self.words = words
+        }
+    }
+
+    static let tested = "    When the mutants are tested\n"
+    /// Two workers, and mutants for both: a run with one mutant has one worker, and tests no timeout again.
+    static let twoWorkers = "    Given mutationTestWorkers is 2\n    And 2 other mutants survive\n"
+    static let run = twoWorkers + ends("4 | time out | mutant survived") + tested
+
+    static let falseThens: [Case] = [
+        Case(testedAgain("5"), "The mutants tested again"),
+        Case("    Then no mutant is tested again\n", "but those on lines [4] are"),
+        Case("    Then the most mutants tested again at once is 2\n", "Expected 2 at once at most, but there are 1"),
+        Case("    Then every test run is stopped after 24 seconds\n", "for each of 4 runs, but some have [\"20.0 s\""),
+        Case("    Then the run prints \"🔁 Ran 1 timeout\"\n", "  🔁 Ran 1 timeout again, and 1 changed: 1 survived."),
+        Case("    Then the counts by outcome are \"1 timed out\"\n", "\"3 survived\""),
+    ]
+
+    static let impossibleRuns: [Case] = [
+        Case(tested, "There are no mutants"),
+        Case("    Then no mutant is tested again\n", "a When step must come before this"),
+        Case(ends("4 | passed |"), "No test run is \"passed\""),
+        Case(ends("4 | not covered |"), "No test run is \"not covered\""),
+        Case(ends("4 | time out | killed"), "No test run is \"killed\""),
+        Case(ends("four | time out |"), "needs a line of its own"),
+        Case(ends("4 | time out |") + ends("4 | time out |"), "needs a line of its own"),
+        Case(step("| line | outcome |"), "not outcome"),
+        Case(step("| line | first run | code ran first |", "| 4 | time out | maybe |"), "not \"maybe\""),
+        Case(run + "    And the reports are made\n", "There are no results"),
+        Case("    Given no mutant has a result\n" + run, "this run has its own"),
+    ]
+
+    static let givens: [String] = [
+        "    Given mutationTestWorkers is 4\n", "    Given mutationTestTimeout is 24\n",
+        "    Given 2 mutants loop forever\n", "    Given 2 other mutants survive\n", ends("9 | time out |"), tested,
+    ]
+
+    @Test(arguments: falseThens)
+    func aFalseThenFails(_ glue: Case) async throws {
+        try await expectFailure(of: Self.run + glue.steps, glue.words)
+    }
+
+    @Test(arguments: impossibleRuns)
+    func aRunThatCannotBeFails(_ glue: Case) async throws {
+        try await expectFailure(of: glue.steps, glue.words)
+    }
+
+    // It would change nothing, and a reader would think it had.
+    @Test(arguments: givens)
+    func aStepAboutTheRunAfterTheWhenFails(_ step: String) async throws {
+        try await expectFailure(of: Self.run + step, "must come before the When step")
+    }
+
+    // A blank cell says that the mutant isn't tested again. If it is, that run is a build error, as nothing says how it
+    // ends, and the step on what is tested again names it.
+    @Test
+    func aMutantTestedAgainThatShouldNotBeIsNamed() async throws {
+        let steps = Self.twoWorkers + Self.ends("4 | time out |") + Self.tested
+
+        try await expectFailure(of: steps + "    Then no mutant is tested again\n", "those on lines [4] are")
+        try await expectFailure(
+            of: steps + "    Then the counts by outcome are \"\"\n",
+            "\"2 survived, 1 build error\""
+        )
+    }
+
+    private static func testedAgain(_ line: String) -> String {
+        "    Then once every mutant is tested, those on these lines are tested again, in order:\n      | \(line) |\n"
+    }
+
+    /// The step for one mutant, with `row` as its line, its first run and the next.
+    private static func ends(_ row: String) -> String {
+        step("| line | first run | run again |", "| \(row) |")
+    }
+
+    private static func step(_ rows: String...) -> String {
+        (["    Given the tests end like this for the mutant on each line:"] + rows.map { "      " + $0 } + [""])
+            .joined(separator: "\n")
+    }
+
+    private func expectFailure(of steps: String, _ message: String) async throws {
+        let failure = try #require(try await MutatorStepsTests.run(steps).failure, "It passed.")
+        guard case let .failed(text) = failure.status else {
+            Issue.record("Expected a step to fail, but it is \(failure.status).")
+            return
+        }
+        #expect(text.contains(message), "\(text)")
+    }
+}

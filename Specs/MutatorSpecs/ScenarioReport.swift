@@ -61,9 +61,22 @@ struct ScenarioReport {
         )
         check.checks = checked ? checks : nil
         check.wasStopped = stoppedEarly
-        made = MadeReports(
+        made = try Self.reports(of: outcome, summary)
+    }
+
+    /// `When the mutants are tested`: the reports of `outcome`, which a run of them came to.
+    mutating func show(_ outcome: MutationTestOutcome) throws {
+        try requireNotMade()
+        let isDescribed = results.mutants != nil || !filesNoTestRan.isEmpty || check.isDescribed
+        try expect(!isDescribed, "An earlier step describes results, or a check of them, but this run has its own.")
+        let summary = RunSummary(of: outcome, ended: .finished, report: nil, checks: RunChecks())
+        made = try Self.reports(of: outcome, summary)
+    }
+
+    private static func reports(of outcome: MutationTestOutcome, _ summary: RunSummary) throws -> MadeReports {
+        MadeReports(
             scoreLine: MuterTestReport.scoreLine(of: outcome),
-            plain: Self.text(PlainTextReporter().report(from: outcome)),
+            plain: text(PlainTextReporter().report(from: outcome)),
             html: HTMLReporter().report(from: outcome),
             markdown: MarkdownReporter().report(from: outcome),
             xcode: XcodeReporter().report(from: outcome),

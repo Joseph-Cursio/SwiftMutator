@@ -365,7 +365,8 @@ With every worker's tests competing for the same cores, a slow test can pass the
 keeps to under less load, and its mutant ends as a timeout, which the score counts as a survivor
 ([#76](https://github.com/Joseph-Cursio/SwiftMutator/issues/76)). So a run on several workers runs
 each of its timeouts again once every other mutant is tested: in job order, on a quarter of the
-workers, at least one, and under the same limit. A mutant that loops forever times out again, at
+workers, at least one, and under the same limit. A build error then counts as one, but five in a row
+don't stop the run, as they do among first runs. A mutant that loops forever times out again, at
 the cost of a second limit; one that was only slow is killed or survives. The progress bar and lines
 don't count the reruns, which are said apart:
 
@@ -399,12 +400,15 @@ a mutant that crashes every test reaches the limit before the summary that would
 passing baseline that prints the runtime's message, as a test that catches a trap does, or the restart
 line, keeps them from counting.
 
-The rerun's result is the one the report gives. The results file keeps both: the rerun's line, with
+The rerun's result is the one the report gives, unless it fails and the mutant's code ran neither
+time: that kill is tested once more, as [any kill whose code never
+ran](running.md#whether-a-mutants-code-ran) is. The results file keeps both: the rerun's line, with
 `rerun`, follows the first run's. Each keeps a log of its own by the rule for mutants' logs (see
 [Results file](results-and-logs.md#results-file)), the rerun's with ` (rerun)` before `.log`, and its line names it only
 then: a rerun killed by a failed test its line names keeps none, unless `keepAllLogs: true` is set
 (see [Docs/results-file.md](results-file.md)). A run on one worker, as an xcodebuild
-run that doesn't test on a simulator always is, has no lower load to offer, and runs nothing again.
+run on a Mac whose tests an app hosts always is, has no lower load to offer. Of its timeouts, it runs
+again only [those whose code never ran](running.md#whether-a-mutants-code-ran).
 
 A timeout that holds up at lower load may still be a mutant that only takes longer than the limit,
 such as one whose tests fail after a slow retry. To give the timeouts more time without testing
