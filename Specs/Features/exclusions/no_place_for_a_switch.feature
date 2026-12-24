@@ -309,10 +309,11 @@ Feature: Some code has no place for a mutant's switch
         | run(count >= 1) |
       And no mutants are dropped
 
-  Rule: In a body of a some type, or a value, a nested mutant is dropped when the code around it has one too
+  Rule: In a body of a some type, or a value, a nested mutant that could change its type is dropped
 
-    The outer switch is an if expression, whose branches must all have one type, and a nested switch could give one
-    of them another. Only the compiler knows which would, so SwiftMutator goes by the shape of the code.
+    If the code around it has a mutant too, that one's switch is an if expression, whose branches must all have one
+    type. A nested switch in a result builder's closure gives one of them another. Only the compiler knows which
+    closures are builders', so SwiftMutator goes by the shape of the code.
 
     Scenario Outline: In <code>, only the outer mutant is kept
       Given the Swift file:
@@ -333,12 +334,17 @@ Feature: Some code has no place for a mutant's switch
         | 3    | nested in a `some` body or a value that has mutants of its own |
 
       Examples:
-        | code                      | opening                       | end |
-        | a getter of a some type   | var toggle: some View {       | }   |
-        | a get of a some type      | var toggle: some View { get { | } } |
-        | a function of a some type | func toggle() -> some View {  | }   |
+        | code                                | opening                                                                  | end |
+        | a getter of a some type             | var toggle: some View {                                                  | }   |
+        | a get of a some type                | var toggle: some View { get {                                            | } } |
+        | a function of a some type           | func toggle() -> some View {                                             | }   |
+        | a function of an optional some type | func toggle() -> (some View)? {                                          | }   |
+        | a subscript of a some type          | subscript(row: Int) -> some View {                                       | }   |
+        | a makeBody of a project's own style | struct Big: CardStyle { func makeBody(configuration: Int) -> some View { | } } |
 
-    # ViewBuilder takes a nested switch's if. A type named without some is taken to be the same in every branch.
+    # ViewBuilder takes a nested switch's if. These protocols make their member a builder's, and a project's own may
+    # not, so a function has to be in a type or extension that names one of them. A type named without some is
+    # taken to be the same in every branch.
     Scenario Outline: In <code>, both mutants are kept
       Given the Swift file:
         """swift
@@ -357,42 +363,70 @@ Feature: Some code has no place for a mutant's switch
       And no mutants are dropped
 
       Examples:
-        | code                       | opening                                   | end |
-        | a body                     | var body: some View {                     | }   |
-        | a getter with a builder    | @ViewBuilder var toggle: some View {      | }   |
-        | a function with a builder  | @ViewBuilder func toggle() -> some View { | }   |
-        | a function of a named type | func toggle() -> Toggle {                 | }   |
-        | a function of an any type  | func toggle() -> any View {               | }   |
+        | code                         | opening                                                                              | end |
+        | a View's body                | var body: some View {                                                                | }   |
+        | a ViewModifier's body        | struct Big: ViewModifier { func body(content: Content) -> some View {                | } } |
+        | a style's makeBody           | struct Big: ButtonStyle { func makeBody(configuration: Configuration) -> some View { | } } |
+        | a PreviewProvider's previews | struct Rows: PreviewProvider { static var previews: some View {                      | } } |
+        | a getter with a builder      | @ViewBuilder var toggle: some View {                                                 | }   |
+        | a function with a builder    | @ViewBuilder func toggle() -> some View {                                            | }   |
+        | a function of a named type   | func toggle() -> Toggle {                                                            | }   |
+        | a function of an any type    | func toggle() -> any View {                                                          | }   |
 
-    # Both would compile. Only a property named body is known to be one: #482. Should these be too?
-    @undecided
-    Scenario Outline: In <code>, only the outer mutant is kept, though its protocol makes it a builder
+    # A return turns the builder off, so each branch of the switch has to give one type.
+    Scenario Outline: With a return in <code>, only the outer mutant is kept
       Given the Swift file:
         """swift
         <opening>
-            Button { act() } label: {
-                Image(count > 1)
-            }
-            .label(count > 1)
+            let isOff = count > 1
+            return Button { act() } label: { Image(count > 1) }
+                .disabled(isOff)
         <end>
         """
       When RelationalBoundary looks for mutants
       Then the changes are:
         | line |
-        | 5    |
+        | 2    |
       And the dropped mutants are:
         | line |
         | 3    |
 
       Examples:
-        | code                         | opening                                                    | end |
-        | a ViewModifier's body        | func body(content: Content) -> some View {                 | }   |
-        | a ButtonStyle's makeBody     | func makeBody(configuration: Configuration) -> some View { | }   |
-        | a PreviewProvider's previews | static var previews: some View {                           | }   |
+        | code                      | opening                                   | end |
+        | a View's body             | var body: some View {                     | }   |
+        | a function with a builder | @ViewBuilder func toggle() -> some View { | }   |
+        | a type's closure          | let toggle = GeometryReader { frame in    | }   |
+        | an overlay's closure      | let toggle = text.overlay {               | }   |
 
-    # Every nested mutant is, whatever it is in: #482. Should these be kept?
-    @undecided
-    Scenario Outline: In a some body, a mutant in <code> is dropped too, though it can't change the type
+    Scenario Outline: In a body of a some type, a mutant in <code> is kept, as it can't change the type
+      Given the Swift file:
+        """swift
+        var toggle: some View {
+            <nested>
+            return Toggle(count > 1)
+        }
+        """
+      When RelationalBoundary looks for mutants
+      Then the changes are:
+        | line |
+        | 2    |
+        | 3    |
+      And no mutants are dropped
+
+      Examples:
+        | code                       | nested                                                          |
+        | an if's body               | if ready { log(count > 1) }                                     |
+        | a condition                | if sizes.contains(where: { $0 > 1 }) { log() }                  |
+        | a nested function          | func isBig() -> Bool { count > 1 }                              |
+        | a call that is a statement | sizes.forEach { log($0 > 1) }                                   |
+        | a Button's action          | let button = Button(title) { check(count > 1) }                 |
+        | an action's closure        | let button = Button(action: { check(count > 1) }, label: label) |
+        | an onAppear                | let text = Text(title).onAppear { check(count > 1) }            |
+        | an AnyView                 | let view = AnyView(Stack { Text(count > 1) })                   |
+        | a closure with a return    | let names = List { sizes.map { one in return one > 1 } }        |
+        | a closure's written type   | let isBig = sizes.map { (one: Int) -> Bool in one > 1 }         |
+
+    Scenario Outline: In a body of a some type, a mutant in <code> is dropped, as it can change the type
       Given the Swift file:
         """swift
         var toggle: some View {
@@ -409,55 +443,29 @@ Feature: Some code has no place for a mutant's switch
         | 2    |
 
       Examples:
-        | code                 | nested                                   |
-        | an if's body         | if ready { log(count > 1) }              |
-        | a function's closure | let big = sizes.filter { $0 > 1 }        |
-        | a nested function    | func isBig() -> Bool { count > 1 }       |
-        | a button's action    | let button = Button { check(count > 1) } |
+        | code                                                     | nested                                                        |
+        | an assigned value                                        | row = Stack { Text(count > 1) }                               |
+        | an argument's closure                                    | rows.append(Stack { Text(count > 1) })                        |
+        | one of a ternary's two values                            | let view = AnyView(ready ? Stack { Text(count > 1) } : other) |
+        | the closure a view of the project's own calls its action | let view = Empty(action: { Text(count > 1) })                 |
 
-    # Both are, and are build errors: #482.
-    @wip
-    Scenario Outline: In <code>, only the outer mutant should be kept
+    # It would compile, but overlay { … } is written the same way, and wouldn't. Should filter be known by its name?
+    @undecided
+    Scenario: In a body of a some type, a mutant in another function's closure is dropped
       Given the Swift file:
         """swift
-        <opening>
-            Button { act() } label: {
-                Image(count > 1)
-            }
-            .label(count > 1)
-        <end>
-        """
-      When RelationalBoundary looks for mutants
-      Then the changes are:
-        | line |
-        | 5    |
-      And the dropped mutants are:
-        | line |
-        | 3    |
-
-      Examples:
-        | code                                | opening                            | end |
-        | a subscript of a some type          | subscript(row: Int) -> some View { | }   |
-        | a function of an optional some type | func toggle() -> (some View)? {    | }   |
-
-    # A return turns the builder off, so it is as any other some body. Both are kept, and are build errors: #482.
-    @wip
-    Scenario: In a body with a return, only the outer mutant should be kept
-      Given the Swift file:
-        """swift
-        var body: some View {
-            let isOff = count > 1
-            return Button { act() } label: { Image(count > 1) }
-                .disabled(isOff)
+        var toggle: some View {
+            let big = sizes.filter { $0 > 1 }
+            return Toggle(count > 1)
         }
         """
       When RelationalBoundary looks for mutants
       Then the changes are:
         | line |
-        | 2    |
+        | 3    |
       And the dropped mutants are:
         | line |
-        | 3    |
+        | 2    |
 
     Scenario: A nested mutant is kept when there is none around it
       Given the Swift file:
@@ -509,9 +517,11 @@ Feature: Some code has no place for a mutant's switch
         | 2    | nested in a `some` body or a value that has mutants of its own |
 
       Examples:
-        | type          | annotation  |
-        | no type named |             |
-        | a some type   | : some View |
+        | type                                         | annotation  |
+        | no type named                                |             |
+        | a some type                                  | : some View |
+        | its generic type named without what it holds | : Stack     |
+        | that type, optional                          | : Stack?    |
 
     Scenario: In a value with no other mutant, a mutant in a type's closure is kept
       Given the Swift file:
@@ -527,7 +537,7 @@ Feature: Some code has no place for a mutant's switch
         | 2    |
       And no mutants are dropped
 
-    # Both are guesses: with a generic type or function the build can fail, and both are build errors. See #482.
+    # Both are guesses. With a generic function, the build can fail, and both are then build errors.
     Scenario Outline: In a value with <what>, a mutant in a closure is kept
       Given the Swift file:
         """swift
