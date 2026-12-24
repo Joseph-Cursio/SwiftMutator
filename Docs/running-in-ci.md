@@ -230,7 +230,7 @@ jobs:
 
   | Status | The job | What to do |
   |---|---|---|
-  | 0 | passes | Nothing: the checks passed, or there was nothing to mutate |
+  | 0 | passes | Nothing: the checks passed, or the change had nothing to mutate |
   | 2 | fails | A check failed: the summary's Checks section says which |
   | 3 | fails | The tests failed with no mutant on, or ran past `buildTimeout`: nothing was tested |
   | 4 | fails | An error stopped the run partway, such as 5 build errors in a row: see its log |

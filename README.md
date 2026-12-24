@@ -395,7 +395,12 @@ Of what a run makes of its results:
 - [The mutation score](Specs/Features/outcomes/mutation_score.feature): what counts for and against it,
   when there is none, each file's score, and which mutants a report lists to act on.
 
-The other ways, the rules between operators, and what stops a run are to come.
+Of the checks that can fail a run:
+
+- [A low score](Specs/Features/checks/fail_under.feature): which score `--fail-under` compares, the runs
+  it doesn't check, and the percents it takes.
+
+The other ways, the rules between operators, what stops a run and the other checks are to come.
 [Specs/README.md](Specs/README.md) says how to read a feature and run the specs, and
 [Specs/STEPS.md](Specs/STEPS.md) what each step means.
 

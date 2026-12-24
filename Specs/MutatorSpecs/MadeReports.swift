@@ -45,6 +45,21 @@ struct MadeReports {
         [("printed", scoreLine), ("Markdown", Self.after("## Mutation testing\n\n**", in: markdown, upTo: "**"))]
     }
 
+    /// The verdict in the Markdown report's section of checks, without the backslashes that keep Markdown from reading
+    /// a character as its own; nil without that section.
+    var markdownVerdict: String? {
+        Self.after("\n### Checks\n\n", in: markdown)?.replacing(#/\\([^\w\s])/#) { $0.output.1 }
+    }
+
+    /// What summary.json says of the check on the score, each key's value as JSON writes it; nil if it has none.
+    var gate: [String: String]? {
+        (Self.object(summary)?["gate"] as? [String: Any])?.mapValues { value in
+            if let text = value as? String { return text }
+            let data = (try? JSONSerialization.data(withJSONObject: value, options: .fragmentsAllowed)) ?? Data()
+            return String(bytes: data, encoding: .utf8) ?? ""
+        }
+    }
+
     /// What follows `prefix` in `text`, up to `end`, or without one to the end of its line; nil if `text` doesn't hold
     /// them.
     static func after(_ prefix: String, in text: String, upTo end: String? = nil) -> String? {
@@ -62,9 +77,10 @@ struct MadeReports {
     }
 
     /// The Markdown report's table of counts, in the words of the others; "no mutants" without one, which it leaves out
-    /// when there are none. nil if its total isn't the sum of its counts, or it names no such outcome.
+    /// when there are none. It follows the verdict of a run that has one, so it can be under that heading. nil if its
+    /// total isn't the sum of its counts, or it names no such outcome.
     private var markdownCounts: String? {
-        let table = markdownRows(under: "**Mutation score: ")
+        let table = markdownRows(under: "**Mutation score: ", passing: "### Checks")
         guard let header = table.first, let numbers = table.last?.compactMap(Int.init), table.count == 2 else {
             return table.isEmpty ? "no mutants" : nil
         }

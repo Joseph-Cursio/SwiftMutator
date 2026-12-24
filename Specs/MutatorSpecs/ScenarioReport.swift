@@ -20,6 +20,8 @@ struct ScenarioReport {
     private var mutants: [MutationTestOutcome.Mutation]?
     private var saysThereAreNone = false
     private var filesNoTestRan: [String] = []
+    /// The threshold the run's score is checked against, and which part of a run it is.
+    var check = ScenarioCheck()
     private var made: MadeReports?
 
     /// `Given mutants with these results:`.
@@ -59,21 +61,58 @@ struct ScenarioReport {
         filesNoTestRan.append(file)
     }
 
-    /// `When the reports are made`.
-    mutating func make() throws {
+    /// `Given {int} more mutants were taken out of the build with others`: build errors, as the reports name them.
+    mutating func takeOutWithOthers(_ count: Int) throws {
+        try requireNotMade()
+        try expect(!saysThereAreNone, "An earlier step says that no mutant has a result.")
+        try expect(count > 1, "A mutant taken out with others isn't alone: there must be 2 or more.")
+        var added = mutants ?? []
+        for _ in 0 ..< count {
+            var mutant = Self.mutant(in: Self.defaultFile, line: 1, column: added.count + 1, outcome: .buildError)
+            mutant.leftOutWithOthers = true
+            added.append(mutant)
+        }
+        mutants = added
+    }
+
+    /// A `Given` step about the threshold or the part of a run, which adds to what the steps before it said.
+    mutating func describeCheck(_ change: (inout ScenarioCheck) throws -> Void) throws {
+        try requireNotMade()
+        try change(&check)
+    }
+
+    /// `When the reports are made`, `When the run finishes` and `When the run is stopped before it finishes`. The
+    /// reports are of the results alone unless the run is `checked`: then its verdict is in them too.
+    mutating func make(checked: Bool = false, stoppedEarly: Bool = false) throws {
         guard let mutants else {
             throw StepFailure("There are no results: say what they are, or that no mutant has one.")
         }
         try expect(!mutants.isEmpty || saysThereAreNone, "The tables add up to no mutant.")
         let both = filesNoTestRan.filter { file in mutants.contains { $0.relativePath == file } }
         try expect(both.isEmpty, "A file no test ran has no mutant, but \(both.joined(separator: ", ")) has one.")
-        let outcome = MutationTestOutcome(
-            mutations: mutants,
-            coverage: Coverage(percent: 80, filesWithoutCoverage: filesNoTestRan.map(Self.path(of:))),
-            projectPath: Self.project.path,
-            mutatedProjectPath: Self.copy.path
+        try expect(made == nil, "The reports are already made: a run ends once.")
+        try expect(checked || !check.isDescribed, "Only a run that finishes, or is stopped, is checked.")
+        try expect(
+            !checked || stoppedEarly || !mutants.isEmpty,
+            "A run with nothing to test ends before this, and is never checked."
         )
-        let summary = RunSummary(of: outcome, ended: .finished, report: nil)
+        var outcome = try check.outcome(
+            of: mutants,
+            coverage: Coverage(percent: 80, filesWithoutCoverage: filesNoTestRan.map(Self.path(of:))),
+            project: Self.project,
+            copy: Self.copy
+        )
+        let checks = MutationTestObserver.checks(of: outcome, endedEarly: stoppedEarly)
+        // As `MutationTestObserver` does, which gives a run that ends early no verdict to show in its partial reports.
+        outcome.checks = checks.isEmpty || stoppedEarly ? nil : checks
+        let summary = RunSummary(
+            of: outcome,
+            ended: stoppedEarly ? .interrupted : .finished,
+            report: nil,
+            checks: checks
+        )
+        check.checks = checked ? checks : nil
+        check.wasStopped = stoppedEarly
         made = MadeReports(
             scoreLine: MuterTestReport.scoreLine(of: outcome),
             plain: Self.text(PlainTextReporter().report(from: outcome)),
@@ -91,6 +130,14 @@ struct ScenarioReport {
             throw StepFailure("There are no reports: a When step must come before this.")
         }
         return made
+    }
+
+    /// The verdict on the score, as the run prints it last and as the Markdown report shows it; nil for each without
+    /// one. The mark before the printed one is the one `Logger.scoreGateChecked(_:)` puts there.
+    func requireVerdicts() throws -> [MadeReports.Shown] {
+        let gate = try check.requireChecks().scoreGate
+        let printed = gate.flatMap { gate in gate.line.map { "\(gate.result.mark) \($0)" } }
+        return [("printed", printed), ("Markdown", try requireReports().markdownVerdict)]
     }
 
     /// The outcome a report's list of mutants names with `words`. A file no test ran has a row there too, which is no
