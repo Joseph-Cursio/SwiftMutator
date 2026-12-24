@@ -201,8 +201,7 @@ Feature: Failing a run whose score fell too far
       Then the verdict on the score drop is "❌ Mutation score 0.0% is 80.0 points below the baseline file muter.baseline.yml's 80.0%, more than the 2 allowed."
       And the run exits with status 2
 
-    # A person copies the command, and the shell splits a path with a space in two. #504
-    @wip
+    # A person copies the command, and the shell would split a path with a space in two.
     Scenario: The command a shard suggests quotes the baseline file's path
       Given mutants with these results:
         | outcome         |

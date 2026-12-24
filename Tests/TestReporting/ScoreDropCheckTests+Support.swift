@@ -89,9 +89,9 @@ extension ScoreDropCheckTests {
         ]
     }
 
-    func baseline(killed: Int, of scored: Int) -> BaselineFile {
+    func baseline(killed: Int, of scored: Int, at path: String = "muter.baseline.yml") -> BaselineFile {
         BaselineFile(
-            path: "muter.baseline.yml",
+            path: path,
             swiftMutator: "0.1.0",
             score: .init(killed: killed, scored: scored),
             scope: BaselineScope(operators: [], skipCoverage: false, configuration: .init()),

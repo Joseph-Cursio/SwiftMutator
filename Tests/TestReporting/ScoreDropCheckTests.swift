@@ -186,6 +186,31 @@ final class ScoreDropCheckTests: XCTestCase {
         XCTAssertEqual(verdict.drop, 50)
     }
 
+    // The command is there to paste. The sentence before it names the file as it is, as every other verdict does.
+    func test_theCommandAShardSuggests_quotesAPathTheShellWouldSplit() {
+        let shard = MutationTestOutcome.make(
+            [.failed],
+            shards: ShardScope(.make(index: 1, count: 2, mutantsInAllShards: 2))
+        )
+        for (path, word) in [
+            ("/ci/muter.baseline.yml", "/ci/muter.baseline.yml"),
+            ("/My Apps/muter.baseline.yml", "'/My Apps/muter.baseline.yml'"),
+            ("/Sam's/$HOME.yml", #"'/Sam'\''s/$HOME.yml'"#),
+        ] {
+            let verdict = ScoreDropCheck(
+                baseline: baseline(killed: 1, of: 2, at: path),
+                maxScoreDrop: 2,
+                judging: shard
+            )
+            XCTAssertEqual(
+                verdict.line,
+                "The score isn't compared with the baseline file \(path)'s: a shard's score isn't the whole run's. "
+                    + "Compare the merged report instead: swift-mutator report --baseline \(word) --max-score-drop 2 "
+                    + "<each shard's results file>"
+            )
+        }
+    }
+
     // A run that stopped says why itself; `report` says a stopped run's and a merge that lacks results aren't checked.
     func test_aRunThatStopped_isNotChecked() {
         let tested = outcome(killed: 1, of: 2)
