@@ -66,11 +66,12 @@ extension SimulatorWorkerSetup {
         let printingLookalikes = runs.compactMap { run in
             FailureLookalike.first(inPassingLog: run.testLog).map { (line: $0, log: run.testLog) }
         }
+        let counting = configuration.withoutCounting(signsPrintedIn: runs.map(\.testLog))
         return Workers(
             count: xcodeWorkers.count,
             unavailable: nil,
             configuration: printingLookalikes.isEmpty
-                ? configuration : configuration.withUnreliableFailedTestLines(printedIn: printingLookalikes.map(\.log)),
+                ? counting : counting.withUnreliableFailedTestLines(printedIn: printingLookalikes.map(\.log)),
             xcodeWorkers: xcodeWorkers,
             checkRunSeconds: runs.map(\.seconds).max(),
             lookalike: printingLookalikes.first?.line

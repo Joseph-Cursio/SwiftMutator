@@ -174,9 +174,9 @@ func configurationWithEveryFieldSet(
     .withMacWorkerFact(given: XCTestRun.unhostedFixture)
     // So `testFilterArguments` is set too, as for a property rerun's runs.
     .withPropertyTestFilter() ?? MuterConfiguration()
-    let goingToItsEnd = configuration.goingToEachRunsEnd().workedOutFromTheProject()
-    return failedTestLinesAreReliable
-        ? goingToItsEnd : goingToItsEnd.withUnreliableFailedTestLines(printedIn: [failedTestLookalikeLog])
+    let log = failedTestLookalikeLog
+    let every = configuration.goingToEachRunsEnd().workedOutFromTheProject().withoutCounting(signsPrintedIn: [log])
+    return failedTestLinesAreReliable ? every : every.withUnreliableFailedTestLines(printedIn: [log])
 }
 
 /// Every xcodebuild key set: never so in a run, which refuses a workspace with a project, but each is a key.

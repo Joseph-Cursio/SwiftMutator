@@ -148,13 +148,13 @@ struct MuterConfiguration: Equatable, Codable {
     /// changes no result, so a resume lets it change. A `var` only so `overriding` can copy `self` and change just this
     /// field.
     var propertySurvivorRerunLimit: Int?
-    /// Whether a line `FailedTestLine` matches shows a failed test, and whether the Swift runtime's trap message
-    /// (`TrapLine`) or xcodebuild's restart line (`XcodebuildRestartLine`) shows a crash. Not a configuration key:
-    /// false once a passing baseline, or a simulator worker's check run, has printed such a line, or one `CrashLine`
-    /// matches, as its tests print text shaped like a failure or a crash. Such a line then neither stops a mutant's
-    /// run nor counts a timed-out run killed; and runs no longer stop at their first failed test. A `var` only so
-    /// `withUnreliableFailedTestLines` can copy `self` and change just this field.
+    /// Whether a line shaped like a failed test's or a crash's can stop a mutant's run. Not a configuration key: false
+    /// once a passing baseline, or a simulator worker's check run, has printed one (`FailureLookalike`), as its tests
+    /// print such text. A `var` only so `withUnreliableFailedTestLines` can copy `self` and change just this field.
     var failedTestLinesAreReliable = true
+    /// The text those passing runs printed that would count a timed-out run killed, and then doesn't. Not a
+    /// configuration key; a `var` only so `withoutCounting(signsPrintedIn:)` can copy `self` and change just this one.
+    var signsPrintedWhilePassing: Set<FailureSign> = []
     /// Whether a mutant's run goes on past its first failed test, whatever `stopsAtFirstFailure` says, so that its log
     /// shows every test that fails. Not a configuration key, and apart from `stopAtFirstFailure`, as these runs keep
     /// the environment and the unbuffered output of the session's others. A `var` only so `goingToEachRunsEnd` can

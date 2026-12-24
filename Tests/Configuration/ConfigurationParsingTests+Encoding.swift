@@ -129,4 +129,18 @@ extension ConfigurationParsingTests {
             configurationWithEveryFieldSet(failedTestLinesAreReliable: false)
         )
     }
+
+    func test_withoutCounting_addsTheSignsOfEachLog_andKeepsEveryOtherField() {
+        let configuration = configurationWithEveryFieldSet()
+        var expected = configuration
+        expected.signsPrintedWhilePassing.formUnion([.signal, .trap])
+        XCTAssertEqual(expected.signsPrintedWhilePassing.count, 3, "the fixture's printed failure, and these")
+
+        XCTAssertEqual(
+            configuration.withoutCounting(signsPrintedIn: [
+                "error: Exited with signal code 4\n", "one\nFatal error: caught by the test", "nothing",
+            ]),
+            expected
+        )
+    }
 }

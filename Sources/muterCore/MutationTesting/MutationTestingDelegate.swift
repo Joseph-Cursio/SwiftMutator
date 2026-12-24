@@ -179,7 +179,7 @@ struct MutationTestingDelegate: MutationTestingIODelegate {
                 logFileUrl: testLogUrl,
                 withTimeout: timeLimit,
                 following: follower,
-                failedTestLinesAreReliable: configuration.failedTestLinesAreReliable
+                signsPrintedWhilePassing: configuration.signsPrintedWhilePassing
             )
             let quiet = (alwaysSkippingBuild || schemata != .null) && configuration.runsWithoutBuildingQuietly
             if quiet { run = Self.withoutXCTestProgressLines(run, in: testLogUrl) }

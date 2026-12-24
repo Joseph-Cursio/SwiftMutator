@@ -33,10 +33,10 @@ struct ScenarioTestRun {
     private var configuration = Self.testCommands[0].value
     private var result: Result?
 
-    /// `Given a mutant's test run logs:`.
+    /// `Given a mutant's test run logs:`. A doc string ends without a line break, unlike a test command's last line.
     mutating func write(_ text: String) throws {
         try requireNotClassified()
-        log = text
+        log = "\(text)\n"
     }
 
     /// `Given it exits with status {int}`.
@@ -76,7 +76,7 @@ struct ScenarioTestRun {
         guard outcome == .passed else {
             throw StepFailure("A baseline with this log doesn't pass: it is \"\(outcome.asMutationTestOutcome)\".")
         }
-        baselineLog = text
+        baselineLog = "\(text)\n"
     }
 
     /// `When the run is classified`: follows the log as a run does, unless a mutant's run goes to its end, then judges
@@ -90,9 +90,12 @@ struct ScenarioTestRun {
             throw StepFailure("The run doesn't end: say what status it exits with, or that it reaches the time limit.")
         }
         var configuration = configuration
-        let lookalike = baselineLog.flatMap(FailureLookalike.first)
-        if lookalike != nil {
-            configuration = configuration.withUnreliableFailedTestLines()
+        if let baselineLog {
+            configuration = configuration.withoutCounting(signsPrintedIn: [baselineLog])
+            let stoppingLine = FailureLookalike.first(inPassingLog: baselineLog)
+            if stoppingLine != nil {
+                configuration = configuration.withUnreliableFailedTestLines()
+            }
         }
         let ending = TestRunEnding()
         if configuration.stopsAtFirstFailure,
@@ -113,7 +116,7 @@ struct ScenarioTestRun {
                 testLog: log,
                 terminationStatus: status,
                 timeoutExecution: try ending.executionResult(),
-                failedTestLinesAreReliable: configuration.failedTestLinesAreReliable
+                signsPrintedWhilePassing: configuration.signsPrintedWhilePassing
             ),
             stoppingLine: ending.reason.flatMap(Self.line)
         )
@@ -133,7 +136,7 @@ struct ScenarioTestRun {
     private static func firstStop(in log: String, underXcodebuild: Bool) async throws -> TestRunEnding.Reason? {
         let lastLine = "Test Case '-[muterSpecs.\(UUID().uuidString) end]' failed (0.0 seconds)."
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("muterSpecs-\(UUID().uuidString).log")
-        try "\(log)\n\(lastLine)\n".write(to: url, atomically: true, encoding: .utf8)
+        try "\(log)\(lastLine)\n".write(to: url, atomically: true, encoding: .utf8)
         defer { try? FileManager.default.removeItem(at: url) }
         let follower = TestLogFollower(logFileUrl: url, readsXcodebuildCrashes: underXcodebuild)
         guard let stop = await follower.firstStop() else {

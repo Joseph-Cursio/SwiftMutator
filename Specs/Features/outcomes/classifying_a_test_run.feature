@@ -356,6 +356,22 @@ Feature: What a mutant's test run says of the mutant
         | a failed precondition        | Lib/Sum.swift:7: Precondition failed: negative                                        | mutant killed (runtime error) |
         | a test runner launched again | Restarting after unexpected exit, crash, or test timeout                              | mutant killed (runtime error) |
 
+    # Neither XCTest nor SwiftPM starts a new line first. Text inside a line doesn't stop a run, though.
+    Scenario Outline: With <what> after a test's own output on the same line, it is a kill
+      Given a mutant's test run logs:
+        """
+        <line>
+        Test Case '-[LibTests.LibTests testSum]' started.
+        """
+      And it reaches the time limit
+      When the run is classified
+      Then the outcome is "<outcome>"
+
+      Examples:
+        | what          | line                                                                                            | outcome                       |
+        | a failed test | ..........Test Case '-[LibTests.LibTests testAverage]' failed (0.095 seconds).                  | mutant killed (test failure)  |
+        | a crash       | ..........error: Process '/usr/bin/xctest LibTests.xctest' exited with unexpected signal code 5 | mutant killed (runtime error) |
+
     Scenario Outline: With only <what> in its log, it is a timeout
       Given a mutant's test run logs:
         """
@@ -367,28 +383,36 @@ Feature: What a mutant's test run says of the mutant
       Then the outcome is "time out"
 
       Examples:
-        | what                               | line                                                                                   |
-        | a known issue                      | ━ Test sum() recorded a known issue at SumTests.swift:12:5: Expectation failed: 1 == 2 |
-        | words like a crash's message       | checking that a Precondition failed message is shown                                   |
-        | the signal SwiftMutator stops with | error: Process '/usr/bin/xctest LibTests.xctest' exited with unexpected signal code 9  |
-        | a build error's marker             | Command failed with exit code 1.                                                       |
+        | what                               | line                                                                                       |
+        | a known issue                      | ━ Test sum() recorded a known issue at SumTests.swift:12:5: Expectation failed: 1 == 2     |
+        | words like a crash's message       | checking that a Precondition failed message is shown                                       |
+        | the signal SwiftMutator stops with | error: Process '/usr/bin/xctest LibTests.xctest' exited with unexpected signal code 9      |
+        | a signal that is no crash's        | error: Process '/usr/bin/xctest LibTests.xctest' exited with unexpected signal code 15     |
+        | a build error's marker             | Command failed with exit code 1.                                                           |
 
     # Unlike in a run that is stopped at the first of them.
-    Scenario: With both a crash and a failed test in its log, it is a kill by the failed test
+    Scenario Outline: With both <what> and a failed test in its log, it is a kill by the failed test
       Given stopAtFirstFailure is off
       And a mutant's test run logs:
         """
-        Lib/Sum.swift:12: Fatal error: Index out of range
+        <line>
         Test Case '-[LibTests.LibTests testAverage]' failed (0.095 seconds).
         """
       And it reaches the time limit
       When the run is classified
       Then the outcome is "mutant killed (test failure)"
 
-  Rule: Once a passing baseline prints a line like a failed test's or a crash's, no such line stops a run or kills
+      Examples:
+        | what                        | line                                                                                  |
+        | a test process that crashed | error: Process '/usr/bin/xctest LibTests.xctest' exited with unexpected signal code 5 |
+        | a fatal error               | Lib/Sum.swift:12: Fatal error: Index out of range                                     |
+
+  Rule: Once a passing baseline prints a line like a failed test's or a crash's, none stops a run, and what it printed doesn't kill
 
     A test can print such a line itself, as one of a test reporter does, or catch a crash. The passing baseline shows
-    that it does, whatever the mutant.
+    that it does, whatever the mutant. At the time limit, a failed test still counts, unless the baseline showed the
+    same test failing. A crash names no test, so it counts unless the baseline printed text of its kind. There are two
+    kinds: a test process that crashed, and a crash's message or a test runner launched again.
 
     Scenario Outline: <what> no longer stops a run
       Given the passing baseline logs:
@@ -427,22 +451,19 @@ Feature: What a mutant's test run says of the mutant
       Then the outcome is "time out"
 
       Examples:
-        | what                         | line                                                                       |
-        | Swift Testing's issue        | ✘ Test printed() recorded an issue at Sample.swift:3:5: Expectation failed |
-        | A fatal error                | LibTests/SumTests.swift:12: Fatal error: Index out of range                |
-        | A test runner launched again | Restarting after unexpected exit, crash, or test timeout                   |
+        | what                         | line                                                                                |
+        | XCTest's failed test         | Test Case '-[Sample.Reporter testPrinted]' failed (0.001 seconds).                  |
+        | Swift Testing's issue        | ✘ Test printed() recorded an issue at Sample.swift:3:5: Expectation failed          |
+        | A test process that crashed  | error: Process '/usr/bin/xctest Sample.xctest' exited with unexpected signal code 5 |
+        | A fatal error                | LibTests/SumTests.swift:12: Fatal error: Index out of range                         |
+        | A test runner launched again | Restarting after unexpected exit, crash, or test timeout                            |
 
-      # Both still do: #488.
-      @wip
-      Examples: Not yet
-        | what                        | line                                                                                |
-        | XCTest's failed test        | Test Case '-[Sample.Reporter testPrinted]' failed (0.001 seconds).                  |
-        | A test process that crashed | error: Process '/usr/bin/xctest Sample.xctest' exited with unexpected signal code 5 |
-
-    # The baseline's line isn't taken for a failed test's, as it starts with other text, and the run's is: #488.
-    @wip
-    Scenario: A failed test quoted in a line doesn't make a run that reaches the time limit a kill
-      Given a mutant's test run logs:
+    Scenario: A failed test that the baseline quotes in a line doesn't make a run that reaches the time limit a kill
+      Given the passing baseline logs:
+        """
+        log: Test Case '-[Sample.Reporter testPrinted]' failed (0.001 seconds).
+        """
+      And a mutant's test run logs:
         """
         log: Test Case '-[Sample.Reporter testPrinted]' failed (0.001 seconds).
         Test Case '-[LibTests.LibTests testSum]' started.
@@ -450,6 +471,27 @@ Feature: What a mutant's test run says of the mutant
       And it reaches the time limit
       When the run is classified
       Then the outcome is "time out"
+
+    Scenario Outline: After <printed> in the baseline, <what> still makes a run that reaches the time limit a kill
+      Given the passing baseline logs:
+        """
+        <baseline line>
+        """
+      And a mutant's test run logs:
+        """
+        <line>
+        Test Case '-[LibTests.LibTests testSum]' started.
+        """
+      And it reaches the time limit
+      When the run is classified
+      Then the outcome is "<outcome>"
+
+      Examples:
+        | printed               | baseline line                                                      | what          | line                                                                                  | outcome                       |
+        | a caught crash        | LibTests/SumTests.swift:12: Fatal error: Index out of range        | a failed test | Test Case '-[LibTests.LibTests testAverage]' failed (0.095 seconds).                  | mutant killed (test failure)  |
+        | a caught crash        | LibTests/SumTests.swift:12: Fatal error: Index out of range        | a crash       | error: Process '/usr/bin/xctest LibTests.xctest' exited with unexpected signal code 5 | mutant killed (runtime error) |
+        | a printed failed test | Test Case '-[Sample.Reporter testPrinted]' failed (0.001 seconds). | another       | Test Case '-[LibTests.LibTests testAverage]' failed (0.095 seconds).                  | mutant killed (test failure)  |
+        | a printed failed test | Test Case '-[Sample.Reporter testPrinted]' failed (0.001 seconds). | a crash       | error: Process '/usr/bin/xctest LibTests.xctest' exited with unexpected signal code 5 | mutant killed (runtime error) |
 
     Scenario: A summary that counts a failure still makes a run that reaches the time limit a kill
       Given the passing baseline logs:

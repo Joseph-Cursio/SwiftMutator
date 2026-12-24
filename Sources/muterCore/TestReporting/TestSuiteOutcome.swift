@@ -45,13 +45,13 @@ enum TestSuiteOutcome: String, Codable, CaseIterable {
         self == .passed && activated == .didNotRun ? .noCoverage : self
     }
 
-    /// `failedTestLinesAreReliable` is false once a passing baseline has printed a line shaped like a failed
-    /// test or a crash; see `MuterConfiguration.failedTestLinesAreReliable`.
+    /// `signsPrintedWhilePassing` are the signs of a kill that a passing baseline printed though no test failed; see
+    /// `MuterConfiguration.signsPrintedWhilePassing`.
     static func from(
         testLog: String,
         terminationStatus: Int32,
         timeoutExecution: TestingExecutionResult? = nil,
-        failedTestLinesAreReliable: Bool = true
+        signsPrintedWhilePassing: Set<FailureSign> = []
     ) -> Self {
         // Stopped because a test failed (stopAtFirstFailure): the mutant is killed, whatever the log shows. The
         // log ends where the run was killed, with no summary for testFailureRegEx, and the exit status is our SIGKILL.
@@ -67,7 +67,7 @@ enum TestSuiteOutcome: String, Codable, CaseIterable {
         }
 
         if timeoutExecution == .timeout {
-            return outcomeOfStoppedRun(testLog, failedTestLinesAreReliable: failedTestLinesAreReliable)
+            return outcomeOfStoppedRun(testLog, ignoring: signsPrintedWhilePassing)
         }
 
         if logContainsBuildError(testLog) {
@@ -83,57 +83,20 @@ enum TestSuiteOutcome: String, Codable, CaseIterable {
         return .passed
     }
 
-    /// A run stopped at the time limit has no exit status of its own, so only what its log already
-    /// shows can say the mutant was killed: a failure summary, XCTest's line for a failed test, or
-    /// Swift Testing's line for an issue as it is recorded. A run stopped before that test ended shows
-    /// nothing else. That last line counts only while such lines are reliable: a passing baseline that
-    /// printed one has tests that print text shaped like it. A crash is common here: after one,
-    /// xcodebuild collects diagnostics and relaunches the runner for each remaining test, which can take
-    /// several times as long as the baseline run the limit is derived from. A crash shows as SwiftPM's
-    /// report of a signal, the Swift runtime's message for a trap (`TrapLine`), or xcodebuild's restart line
-    /// (`XcodebuildRestartLine`), which also follows a crash with no message, such as a bad access. The last
-    /// two count only while failed-test lines are reliable: a passing baseline prints them when a test
-    /// catches a trap, or under a test plan that retries failed tests, and that makes the lines unreliable.
-    private static func outcomeOfStoppedRun(_ testLog: String, failedTestLinesAreReliable: Bool) -> Self {
-        let firstFailedTestLine = FailedTestLine.first(inLog: testLog)
-        let showsFailedTestLine = failedTestLinesAreReliable && firstFailedTestLine != nil
-        if logContainsTestFailure(testLog) || logContainsFailedTestCase(testLog) || showsFailedTestLine {
+    /// A run stopped at the time limit has no exit status of its own, so only what its log already shows can say the
+    /// mutant was killed: a summary that counts a failure, or for a run stopped before that, a sign of a failed test or
+    /// of a crash (`FailureSign`), but for those the passing baseline printed too. A crash is common here:
+    /// after one, xcodebuild collects diagnostics and relaunches the runner for each remaining test, which can take
+    /// several times as long as the baseline run the limit is derived from.
+    private static func outcomeOfStoppedRun(_ testLog: String, ignoring printed: Set<FailureSign>) -> Self {
+        if logContainsTestFailure(testLog) {
             return .failed
         }
-        let showsTrapOrRestart = failedTestLinesAreReliable
-            && (TrapLine.first(inLog: testLog) ?? XcodebuildRestartLine.first(inLog: testLog)) != nil
-        if logContainsSignal(testLog) || showsTrapOrRestart {
-            return .runtimeError
+        let signs = FailureSign.all(in: testLog).subtracting(printed)
+        if signs.contains(where: \.isFailedTest) {
+            return .failed
         }
-
-        return .timeout
-    }
-
-    /// XCTest's line for a failed test. A stopped run may end before the suite summary
-    /// `logContainsTestFailure` looks for, so a stopped run's log is also checked for this.
-    private static func logContainsFailedTestCase(_ testLog: String) -> Bool {
-        let entireTestLog = NSRange(testLog.startIndex..., in: testLog)
-        return failedTestCaseRegEx.numberOfMatches(in: testLog, options: [], range: entireTestLog) > 0
-    }
-
-    private static var failedTestCaseRegEx: NSRegularExpression {
-        NSRegularExpression.regexWithPattern(#"Test Case '[^']*' failed \("#)
-    }
-
-    /// SwiftPM's report of a test process killed by a signal (`exited with unexpected signal code 5`;
-    /// older versions say `Exited with signal code 4`). Signal 9 is left out: stopping a run sends SIGKILL
-    /// to the test processes before `swift test` itself, which can report that as a signal exit. Used only
-    /// for stopped runs: a finished run's exit status is better evidence.
-    private static func logContainsSignal(_ testLog: String) -> Bool {
-        let entireTestLog = NSRange(testLog.startIndex..., in: testLog)
-        return signalRegEx.numberOfMatches(in: testLog, options: [], range: entireTestLog) > 0
-    }
-
-    private static var signalRegEx: NSRegularExpression {
-        NSRegularExpression.regexWithPattern(
-            #"[Ee]xited with (unexpected )?signal code (?!9\b)[0-9]+"#,
-            .anchorsMatchLines
-        )
+        return signs.isEmpty ? .timeout : .runtimeError
     }
 
     private static func logContainsTestFailure(_ testLog: String) -> Bool {
