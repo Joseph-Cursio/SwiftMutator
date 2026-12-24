@@ -90,7 +90,24 @@ extension CompilerError {
         #"^[^:]*?error:\s+(/(?:(?!: ).)+?):([0-9]+):([0-9]+)\s+(\S.*?)\s*$"#
     )
 
-    private static func from(logLine: String) -> CompilerError? {
+    /// `[20 / 59] App` at the start of a line, when a file's path or a macro's expansion follows: Swift Build prints
+    /// how far it is, with thin spaces round the slash, and now and then the next diagnostic on the end of it. What it
+    /// is building is a target's name, which holds neither a slash nor a colon, so a path quoted after a label isn't
+    /// taken for a diagnostic here either.
+    private static let progress = NSRegularExpression.regexWithPattern(
+        #"^\[[0-9]+\s*/\s*[0-9]+\][^/:]*?(?=/|macro expansion )"#
+    )
+
+    private static func withoutProgress(_ line: String) -> String {
+        let whole = NSRange(line.startIndex..., in: line)
+        guard let match = progress.firstMatch(in: line, range: whole), let start = Range(match.range, in: line) else {
+            return line
+        }
+        return String(line[start.upperBound...])
+    }
+
+    private static func from(logLine printed: String) -> CompilerError? {
+        let logLine = withoutProgress(printed)
         let whole = NSRange(logLine.startIndex..., in: logLine)
         guard let match = diagnostic.firstMatch(in: logLine, range: whole)
             ?? driverDiagnostic.firstMatch(in: logLine, range: whole),
