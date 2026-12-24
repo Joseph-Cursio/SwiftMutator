@@ -160,9 +160,10 @@ To run its tests with it on:
   doesn't read as a mutant is a usage error, 64. One that names no mutant exits with 255 and lists
   the mutants near it, ready to paste, whatever operator it names, and one that names several lists
   them. A mutant's whole name, as those lists give it, names it alone, though another file's path may
-  end with its path. One of several mutants an operator makes at the same place is refused too: they share one
-  switch, so none can be tested on its own, and the lists name such a place without a `--mutant`
-  to paste. An absolute path may be spelled through a link, as `/tmp` is `/private/tmp`.
+  end with its path. One of several mutants an operator makes at the same place is refused too: they
+  share one switch, so none can be tested on its own, and the lists name such a place without a
+  `--mutant` to paste. An absolute path names that file alone, and may be spelled through a link, as
+  `/tmp` is `/private/tmp`, or a linked folder in the project.
 - **`run --mutant`** skips coverage, finds every mutant, and puts only that mutant's switch into a
   copy of its own, `<project>_mutant.noindex`, which it keeps for a look afterwards. A test plan's
   copy, and any fix in it, is left alone. `<project>_mutant.noindex` stays

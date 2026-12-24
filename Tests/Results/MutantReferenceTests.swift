@@ -77,7 +77,13 @@ final class MutantReferenceTests: XCTestCase {
         XCTAssertEqual(inTheProject.path, "/work/Foo/Sources/Bar.swift")
         XCTAssertEqual(
             inTheProject.relative(toFirstOf: roots),
-            MutantReference(path: "Sources/Bar.swift", line: 12, column: 9, mutationOperatorId: .swapTernary)
+            MutantReference(
+                path: "Sources/Bar.swift",
+                line: 12,
+                column: 9,
+                mutationOperatorId: .swapTernary,
+                wholePaths: ["Sources/Bar.swift"]
+            )
         )
         XCTAssertEqual(inTheCopy.relative(toFirstOf: roots), inTheProject.relative(toFirstOf: roots))
         XCTAssertEqual(elsewhere.relative(toFirstOf: roots), elsewhere)
@@ -104,16 +110,16 @@ final class MutantReferenceTests: XCTestCase {
 
         XCTAssertEqual(
             try MutantReference.parse("\(link)/Sources/Bar.swift:12:9").relative(toFirstOf: [resolvedRoot, copy]),
-            MutantReference(path: "Sources/Bar.swift", line: 12, column: 9)
+            MutantReference(path: "Sources/Bar.swift", line: 12, column: 9, wholePaths: ["Sources/Bar.swift"])
         )
         XCTAssertEqual(
             try MutantReference.parse("\(directory.canonicalPath)/Sources/Bar.swift:12")
                 .relative(toFirstOf: [URL(fileURLWithPath: link)]),
-            MutantReference(path: "Sources/Bar.swift", line: 12)
+            MutantReference(path: "Sources/Bar.swift", line: 12, wholePaths: ["Sources/Bar.swift"])
         )
         XCTAssertEqual(
             try MutantReference.parse("\(link)/Sources/Link.swift:3").relative(toFirstOf: [resolvedRoot]),
-            MutantReference(path: "Sources/Link.swift", line: 3)
+            MutantReference(path: "Sources/Link.swift", line: 3, wholePaths: ["Sources/Link.swift"])
         )
         let key = MutantKey(path: "Sources/Bar.swift", mutationOperatorId: .ror, line: 12, column: 9, occurrence: 0)
         XCTAssertEqual(
@@ -179,6 +185,13 @@ final class MutantReferenceTests: XCTestCase {
         for path in ["ar.swift", "o/Bar.swift", "Foo", "Sources/Foo", "Other/Bar.swift", "Sources/Foo/Bar.swift/"] {
             XCTAssertFalse(MutantReference(path: path, line: 12).matches(key), path)
         }
+    }
+
+    func test_aWholePath_matchesNoLongerOne() {
+        let reference = MutantReference(path: "Sources/Bar.swift", line: 12, wholePaths: ["Sources/Bar.swift"])
+
+        XCTAssertTrue(reference.matches(key("Sources/Bar.swift", line: 12, column: 9)))
+        XCTAssertFalse(reference.matches(key("Other/Sources/Bar.swift", line: 12, column: 9)))
     }
 
     func test_matchesAKey_onTheLine_andOnTheColumnOperatorAndRepeat_onlyWhenGiven() {

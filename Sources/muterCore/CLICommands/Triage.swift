@@ -212,9 +212,7 @@ struct Triage: ParsableCommand {
                 ? matches.unmatched.filter { wantedKeys.contains($0.mutant) }.map { (key: $0.mutant, entry: $0) }
                 : onMutants
         } else {
-            let wanted = reference.relative(
-                toFirstOf: [URL(fileURLWithPath: fileManager.currentDirectoryPath, isDirectory: true)]
-            )
+            let wanted = reference.relative(toFirstOf: likelyProjectFolders(ofTriageFile: triagePath))
             named = wanted.named(among: triage.entries, by: \.mutant).map { (key: $0.mutant, entry: $0) }
         }
 
@@ -241,6 +239,27 @@ struct Triage: ParsableCommand {
         (try? fileManager.contentsOfDirectory(atPath: outcome.projectPath)) != nil
             ? outcome.projectPath
             : fileManager.currentDirectoryPath
+    }
+
+    /// The folders the keys in the triage file at `path` may be relative to, the likeliest first, when no results say
+    /// which project they're for. A run reads the file by its default name in the project's folder, so one with that
+    /// name is taken to be there, wherever the command runs, unless only the current folder has a `muter.conf.yml`.
+    /// One with another name can be kept anywhere, so the command is taken to run in the project's folder. The file's
+    /// folder is resolved, as the current one is given.
+    private func likelyProjectFolders(ofTriageFile path: String) -> [URL] {
+        let current = fileManager.currentDirectoryPath
+        let folder = RepoRelativePath.resolve(path, under: current).deletingLastPathComponent.canonicalPath
+        let isAProject = { (folder: String) in
+            fileManager.fileExists(atPath: folder.appendingPathComponent(MuterConfiguration.fileNameWithExtension))
+        }
+        let folders = if path.lastPathComponent != TriageFile.fileName {
+            [current]
+        } else if isAProject(current), !isAProject(folder) {
+            [current, folder]
+        } else {
+            [folder, current]
+        }
+        return folders.map { URL(fileURLWithPath: $0, isDirectory: true) }
     }
 
     /// `reference` with an absolute path in the run's project, or in its copy, made relative as `--mutant` makes it.

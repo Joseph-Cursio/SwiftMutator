@@ -150,12 +150,12 @@ extension TriageCommandTests {
         XCTAssertEqual(try saved?.count, 1)
     }
 
-    private func save(labelsOn mutants: [MutantKey]) throws {
+    func save(labelsOn mutants: [MutantKey]) throws {
         try TriageFile(path: triagePath, entries: mutants.map { TriageEntry(mutant: $0, label: .equivalent) })
             .save(using: FileManager.default)
     }
 
-    private func write(_ results: [MutantResult]) throws {
+    func write(_ results: [MutantResult]) throws {
         let records: [any Encodable] = [
             ResultsHeader.make(projectPath: directory, mutantsDiscovered: results.count),
         ] + results + [ResultsEnd.make()]

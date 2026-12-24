@@ -320,7 +320,10 @@ swift-mutator triage 'Sources/Lint/Rules.swift:42:17 RelationalBoundary' --remov
 - **Removing a label.** `--remove` with `--results` removes the label on the mutant at the place those
   results show, or a label matching no mutant in them. Without `--results` it takes the key the file
   holds, which is older than what a report shows if the code moved: the report gives that key for a
-  label that followed its code. Either way it says what it removed.
+  label that followed its code. An absolute path is then taken from the folder of a
+  `muter.triage.yml`, unless only the current folder has a `muter.conf.yml`. For a file with another
+  name it is taken from the current folder, so run it in the project's own folder, not in one inside
+  it. Either way it says what it removed.
 - **Where the file is looked for.** A run reads `muter.triage.yml` in the folder it runs in.
   `swift-mutator report` reads the one in the run's project, then the current folder's, or the file
   `--triage <path>` names. `swift-mutator triage` writes to the run's project, or the current folder
