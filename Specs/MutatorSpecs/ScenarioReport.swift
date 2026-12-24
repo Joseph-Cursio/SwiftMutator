@@ -1,0 +1,161 @@
+import Foundation
+import Gherkin
+@testable import muterCore
+
+/// The results of a run's mutants, as a scenario's `Given` steps describe them, and the reports made of them. Nothing
+/// is run or saved: SwiftMutator's own reporters read the results.
+struct ScenarioReport {
+    /// The columns `Given mutants with these results:` can have. Only `outcome` is needed.
+    enum ResultColumn: String, CaseIterable {
+        case file, line, outcome, mutants
+    }
+
+    /// The file a mutant is in when a scenario doesn't say.
+    private static let defaultFile = "Sources/File.swift"
+    /// The project's folder and its mutated copy's, neither of which exists: no report needs a mutant's code.
+    private static let project = URL(fileURLWithPath: "/muterSpecs/project", isDirectory: true)
+    private static let copy = URL(fileURLWithPath: "/muterSpecs/copy", isDirectory: true)
+
+    /// nil until a `Given` step says what the results are, even that there are none.
+    private var mutants: [MutationTestOutcome.Mutation]?
+    private var saysThereAreNone = false
+    private var filesNoTestRan: [String] = []
+    private var made: MadeReports?
+
+    /// `Given mutants with these results:`.
+    mutating func add(_ table: DataTable) throws {
+        try requireNotMade()
+        try expect(!saysThereAreNone, "An earlier step says that no mutant has a result.")
+        let unknown = (table.header ?? []).filter { ResultColumn(rawValue: $0) == nil }
+        let columns = ResultColumn.allCases.map(\.rawValue).joined(separator: ", ")
+        try expect(
+            unknown.isEmpty,
+            "The results can have the columns \(columns), not \(unknown.joined(separator: ", "))."
+        )
+        var added = mutants ?? []
+        try expect(table.rows.count > 1, "The table has no results: \"Given no mutant has a result\" says so.")
+        for row in try table.hashes() {
+            let outcome = try Self.outcome(named: row[ResultColumn.outcome.rawValue] ?? "")
+            let file = row[ResultColumn.file.rawValue] ?? Self.defaultFile
+            let line = try Self.number(in: row, .line) ?? 1
+            for _ in 0 ..< (try Self.number(in: row, .mutants) ?? 1) {
+                added.append(Self.mutant(in: file, line: line, column: added.count + 1, outcome: outcome))
+            }
+        }
+        mutants = added
+    }
+
+    /// `Given no mutant has a result`.
+    mutating func haveNoResults() throws {
+        try requireNotMade()
+        try expect(mutants == nil, "An earlier step gives mutants with results.")
+        mutants = []
+        saysThereAreNone = true
+    }
+
+    /// `Given no test ran the file {word}`.
+    mutating func leaveOut(_ file: String) throws {
+        try requireNotMade()
+        filesNoTestRan.append(file)
+    }
+
+    /// `When the reports are made`.
+    mutating func make() throws {
+        guard let mutants else {
+            throw StepFailure("There are no results: say what they are, or that no mutant has one.")
+        }
+        try expect(!mutants.isEmpty || saysThereAreNone, "The tables add up to no mutant.")
+        let both = filesNoTestRan.filter { file in mutants.contains { $0.relativePath == file } }
+        try expect(both.isEmpty, "A file no test ran has no mutant, but \(both.joined(separator: ", ")) has one.")
+        let outcome = MutationTestOutcome(
+            mutations: mutants,
+            coverage: Coverage(percent: 80, filesWithoutCoverage: filesNoTestRan.map(Self.path(of:))),
+            projectPath: Self.project.path,
+            mutatedProjectPath: Self.copy.path
+        )
+        let summary = RunSummary(of: outcome, ended: .finished, report: nil)
+        made = MadeReports(
+            scoreLine: MuterTestReport.scoreLine(of: outcome),
+            plain: Self.text(PlainTextReporter().report(from: outcome)),
+            html: HTMLReporter().report(from: outcome),
+            markdown: MarkdownReporter().report(from: outcome),
+            xcode: XcodeReporter().report(from: outcome),
+            json: JsonReporter().report(from: outcome),
+            summary: String(bytes: try JSONEncoder().encode(summary), encoding: .utf8) ?? ""
+        )
+    }
+
+    /// The reports the `When` step made, or a failure saying that none came first.
+    func requireReports() throws -> MadeReports {
+        guard let made else {
+            throw StepFailure("There are no reports: a When step must come before this.")
+        }
+        return made
+    }
+
+    /// The outcome a report's list of mutants names with `words`. A file no test ran has a row there too, which is no
+    /// mutant's.
+    private static func outcome(named words: String) throws -> TestSuiteOutcome {
+        if words == AppliedMutationOperator.notCoveredWords { return .noCoverage }
+        let tested = TestSuiteOutcome.allCases.filter { $0 != .noCoverage }
+        guard let outcome = tested.first(where: { $0.asMutationTestOutcome == words }) else {
+            let known = tested.map(\.asMutationTestOutcome) + [AppliedMutationOperator.notCoveredWords]
+            throw StepFailure(
+                "No mutant's outcome is \"\(words)\". The outcomes are "
+                    + "\(known.map { "\"\($0)\"" }.joined(separator: ", "))."
+            )
+        }
+        return outcome
+    }
+
+    /// The number in `column`, nil without one. An outline can have no mutants of an outcome, but no line is 0.
+    private static func number(in row: [String: String], _ column: ResultColumn) throws -> Int? {
+        guard let text = row[column.rawValue] else { return nil }
+        guard let number = Int(text), number >= (column == .line ? 1 : 0) else {
+            throw StepFailure("\"\(text)\" can't be in the column \(column.rawValue).")
+        }
+        return number
+    }
+
+    private static func mutant(
+        in file: String,
+        line: Int,
+        column: Int,
+        outcome: TestSuiteOutcome
+    ) -> MutationTestOutcome.Mutation {
+        MutationTestOutcome.Mutation(
+            testSuiteOutcome: outcome,
+            mutationPoint: MutationPoint(
+                mutationOperatorId: .ror,
+                filePath: path(of: file),
+                position: MutationPosition(line: line, column: column)
+            ),
+            mutationSnapshot: MutationOperator.Snapshot(before: "<", after: "<=", description: "changed < to <="),
+            originalProjectDirectoryUrl: project,
+            mutatedProjectDirectoryURL: copy,
+            killingTests: nil,
+            reusedFrom: nil,
+            key: MutantKey(path: file, mutationOperatorId: .ror, line: line, column: column, occurrence: 0),
+            durationSeconds: nil
+        )
+    }
+
+    /// Where `file` is in the mutated copy.
+    private static func path(of file: String) -> String {
+        copy.appendingPathComponent(file).path
+    }
+
+    /// `report` without the colour codes a terminal gets.
+    private static func text(_ report: String) -> String {
+        report.split(separator: "\n", omittingEmptySubsequences: false)
+            .map { FailedTestLine.withoutColours(String($0)) }
+            .joined(separator: "\n")
+    }
+
+    /// A `Given` step after the `When` would change nothing, and a reader would think it had.
+    private func requireNotMade() throws {
+        guard made == nil else {
+            throw StepFailure("The reports are already made: this must come before the When step.")
+        }
+    }
+}

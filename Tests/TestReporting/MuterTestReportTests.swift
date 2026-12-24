@@ -129,7 +129,7 @@ final class MuterTestReportTests: MuterTestCase {
         XCTAssertEqual(exactMutationScore(from: killed(29, 50)), 58)
         XCTAssertEqual(mutationScore(from: killed(29, 50)), 58)
         XCTAssertEqual(mutationScore(from: killed(29, 100)), 29)
-        // Truncated, not rounded, until #89 decides.
+        // Truncated, not rounded, as #89 decided.
         XCTAssertEqual(mutationScore(from: killed(50, 75)), 66)
     }
 
