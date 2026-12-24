@@ -64,9 +64,7 @@ extension SimulatorWorkerSetup {
         }
         // The runs that printed a line shaped like a failed test or a crash, each with the first such line.
         let printingLookalikes = runs.compactMap { run in
-            (FailedTestLine.first(inLog: run.testLog) ?? CrashLine.first(inLog: run.testLog)
-                ?? TrapLine.first(inLog: run.testLog) ?? XcodebuildRestartLine.first(inLog: run.testLog))
-                .map { (line: $0, log: run.testLog) }
+            FailureLookalike.first(inPassingLog: run.testLog).map { (line: $0, log: run.testLog) }
         }
         return Workers(
             count: xcodeWorkers.count,

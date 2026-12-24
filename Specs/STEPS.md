@@ -2,7 +2,7 @@
 
 The phrases the feature files in `Features/` may use, what each one means to a reader, and what its step definition does. Keep the list small: a new phrase belongs here only when no existing one can say it. Steps describe what a user sees (the code, the mutants, the report's text), never how the tool is built, so no step names `schemataMappings` or a visitor.
 
-The step definitions are in `MutatorSpecs/MutatorSteps.swift` and, for the build and what is dropped for it, `MutatorSteps+Dropped.swift`, exactly the phrases below. What a scenario says of the build is in `ScenarioBuild.swift`, and the state a scenario builds up is in `MutatorSpecs/MutatorWorld.swift`. `MutatorSpecs/MutatorStepsTests.swift`, with `ExactCodeStepTests.swift` for the exact layout, runs each Then against a scenario that says something false, so a check that stopped checking would fail there. `ExcludeCallsStepTests.swift` checks that the `excludeCalls` setting reaches the operators, and `BuildStepTests.swift` that the build does, and that each platform and compiler is as described below. They need `@testable import muterCore`, as the operators and discovery are internal. Each scenario gets a world of its own and uses the real dependencies, never changing `current`, so scenarios run in parallel.
+The step definitions are in `MutatorSpecs/MutatorSteps.swift` and, for the build and what is dropped for it, `MutatorSteps+Dropped.swift`, and for a test run, `MutatorSteps+TestRun.swift`, exactly the phrases below. What a scenario says of the build is in `ScenarioBuild.swift`, what it says of a test run in `ScenarioTestRun.swift`, and the state a scenario builds up is in `MutatorSpecs/MutatorWorld.swift`. `MutatorSpecs/MutatorStepsTests.swift`, with `ExactCodeStepTests.swift` for the exact layout, runs each Then against a scenario that says something false, so a check that stopped checking would fail there. `ExcludeCallsStepTests.swift` checks that the `excludeCalls` setting reaches the operators, and `BuildStepTests.swift` that the build does, and that each platform and compiler is as described below, and `TestRunStepTests.swift` runs the steps about a test run as `MutatorStepsTests.swift` does the others. They need `@testable import muterCore`, as the operators and discovery are internal. Each scenario gets a world of its own and uses the real dependencies, never changing `current`, so scenarios run in parallel.
 
 A phrase is literal text with four parameters: `{int}`, `{float}`, `{word}` (anything up to whitespace) and `{string}` (in double or single quotes, which the value leaves out). That is a subset of Cucumber Expressions: `(s)` and `/` are literal, not optional text or alternatives, and `\{` stands for a brace. A phrase matches a step's whole text, whatever its keyword. A step two phrases match fails as ambiguous.
 
@@ -19,6 +19,14 @@ A phrase is literal text with four parameters: `{int}`, `{float}`, `{word}` (any
 | `Given the file is only in the target {word}` | The build system says that target alone holds the file. It must be one an earlier step lists. | `ProjectBuildConditions.customConditionsOfFile`. |
 | `Given a build file names the condition {word}` | A project file mentions it, so a target the build system doesn't report may set it. | `BuildConditions.undecidedConditions`. |
 | `Given the compiler is Swift {word}, in Swift {word} mode` | Its version, a Swift 6 one, and the language mode every target builds in. Without it, a run couldn't tell either. | `BuildConditions.compiler`, and `language` as `LanguageMode` gives it. |
+| `Given a mutant's test run logs:` and a doc string | What the test command wrote while the tests ran with the mutant switched on. Nothing is run. | The text, which the `When` step reads as a run does. |
+| `Given it exits with status {int}` | The run ends by itself, with this status, unless a line of its log stops it first. | The `terminationStatus`. It fails if the run already ends another way. |
+| `Given it reaches the time limit` | SwiftMutator stops the run there, unless a line of its log stops it first. | `TestRunEnding.Reason.timedOut`. |
+| `Given the tests run with {word}` | The test command: `SwiftPM`, as without this step, or `xcodebuild`, on a simulator, where a run can stop at a failed test. | A `MuterConfiguration` with that command. |
+| `Given stopAtFirstFailure is off` | The configuration's key is `false`, so no line of the log stops the run. | `MuterConfiguration.withoutStoppingAtFirstFailure()`. |
+| `Given the passing baseline logs:` and a doc string | What the tests wrote with no mutant on. It fails if a run with that log wouldn't pass. | `FailureLookalike.first(inPassingLog:)`, which decides `failedTestLinesAreReliable`. |
+
+Each of these but the first fails after the `When` step.
 
 ### When
 
@@ -26,6 +34,7 @@ A phrase is literal text with four parameters: `{int}`, `{float}`, `{word}` (any
 |---|---|---|
 | `When {word} looks for mutants` | One operator, named as reports and `--operators` name it, finds its mutants in the file, with no coverage, the default configuration but for `excludeCalls`, and the build the `Given` steps describe. As in a run, a mutant nested in a `some` body that has another is dropped. A name that isn't an operator fails, listing those that are. | `MutationOperator.Id(rawValue:)`, then `prepareSourceCode` and `discoverNewSchemataMappings(in:inFile:coverage:)`, which discovery runs for each file, with that one operator. So the file has the import and comments discovery adds, and mutants are dropped as in a run. |
 | `When every operator looks for mutants` | A run's discovery with every operator, so the rules between operators apply. | `DiscoverMutationPoints` with `state.mutationOperatorList = .allOperators`, as `operators(discoveredIn:by:)` does (Tests/MutationSteps/DiscoverMutationPointsTests+Operators.swift:149-159), on the code written to a file alone in a new temporary folder, which is removed afterwards. Unlike that test it prepares the file as a run does, with the import and comments discovery adds, and it reads "no mutation points" as no mutants. |
+| `When the run is classified` | SwiftMutator reads the log for a line that stops the run, then judges how the run ended. The run is taken to go on for long enough to be stopped: a real one that ends within about 0.1 seconds of the line is judged by its end. | `TestLogFollower.firstStop()` on the log in a temporary file, unless the configuration's runs don't stop, then `TestSuiteOutcome.from`, as `runTestProcess` calls it. |
 
 ### Then
 
@@ -40,6 +49,9 @@ The tables list every mutant, in the order of the file (by line, then column), u
 | `Then the mutants come from these operators, in any order:` and a one-column table | Which operators gave the run's mutants, one row per mutant. | `mutationOperatorId` of each discovered mutant, compared as a multiset. |
 | `Then the dropped mutants are:` and a table with `line`, `operator`, `before`, `after`, `description` and `reason` columns, any of which may be left out | The mutants found but left out of the run, as they can't be tested, which the run counts. `reason` is what `--verbose` says. Any other column fails. It fails when every operator looked and no mutant was left, as discovery then stops without giving them. | `droppedMutants` of the visitor, with those nested in a `some` body, or of the run's state; the reason is the end of `DroppedMutant.line`. |
 | `Then no mutants are dropped` | None were left out that way. It fails as the step above does. | `droppedMutants` is empty. |
+| `Then the outcome is {string}` | What reports call the mutant: `mutant survived`, `mutant killed (test failure)`, `mutant killed (runtime error)`, `build error` or `time out`. Words no outcome has fail as such. | `TestSuiteOutcome.asMutationTestOutcome`. |
+| `Then the run stops at {string}` | The line of the log SwiftMutator ends the run at, whole. | The line `TestRunEnding.Reason` holds. |
+| `Then the run goes to its end` | No line stops it: it exits by itself, or reaches the time limit. | As above, with no line. |
 
 ### Tags
 
@@ -62,7 +74,6 @@ From the mapping of every operator, the outcomes and the score. Each is listed w
 | `Then the mutants are reported at:` and a `line` / `column` table | `shared/where_mutants_are_reported.feature` |
 | `Then the mutants have distinct switch ids` | `shared/operator_interplay.feature` |
 | `Given the tests never ran {line}:{column} to {line}:{column}` | `exclusions/coverage.feature` |
-| `Given a mutant's test run exits with status {n} and logs:`, `When the run is classified`, `Then the mutant is "{words}"` | `outcomes/classifying_a_test_run.feature` |
 | `Given mutants with these results:`, `When the report is built`, `Then the mutation score is {n}%` | `outcomes/mutation_score.feature` |
 
 ## What the vocabulary can't say well

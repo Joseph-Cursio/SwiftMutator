@@ -341,8 +341,8 @@ compare with.
 ## Behavior
 
 [Specs/Features](Specs/Features) says exactly what SwiftMutator does, as Gherkin scenarios: each
-gives some Swift code and the mutants SwiftMutator makes of it. They run as tests, locally and in
-CI, so they can't drift from the code the way prose can. Where
+gives some Swift code and the mutants SwiftMutator makes of it, or a test run's log and what it says of
+the mutant. They run as tests, locally and in CI, so they can't drift from the code the way prose can. Where
 [Docs/mutation_operators.md](Docs/mutation_operators.md) says why an operator exists, a feature
 shows what it does, edge cases included.
 
@@ -387,6 +387,11 @@ That is every operator. Of the ways code is left out:
   whose mutants are dropped, and which it can't tell about, whose mutants stay.
 - [No place for a switch](Specs/Features/exclusions/no_place_for_a_switch.feature): where a mutant goes
   outside a function's body, and the code that can't hold one, whose mutants are dropped too.
+
+Of what a run makes of its results:
+
+- [A mutant's test run](Specs/Features/outcomes/classifying_a_test_run.feature): when it is a kill, a
+  survivor, a build error or a timeout, and which lines of its log stop it early.
 
 The other ways, the rules between operators, and how a run counts its results are to come.
 [Specs/README.md](Specs/README.md) says how to read a feature and run the specs, and
