@@ -92,7 +92,7 @@ struct SelectMutant: MutationStep {
     static func select(_ reference: MutantReference, among keys: [MutantKey], roots: [URL]) throws -> MutantKey {
         let wanted = reference.relative(toFirstOf: roots)
         let sharing = Dictionary(keys.map { (place(of: $0), 1) }, uniquingKeysWith: +)
-        let matches = keys.filter(wanted.matches)
+        let matches = wanted.named(among: keys) { $0 }
         let places = Self.places(of: matches)
 
         guard let place = places.first else {
