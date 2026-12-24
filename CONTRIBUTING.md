@@ -55,8 +55,10 @@ it.
 improvement review's runs used swiftly's Swift 6.3.3, with `SDKROOT` set to the Command Line
 Tools' `MacOSX26.5.sdk`. The acceptance and regression tests still need Xcode.
 
-Linux: the package builds with Swift 6.4 (`swift:6.4-noble`), but some unit tests fail there.
-[#130](https://github.com/Joseph-Cursio/SwiftMutator/issues/130) tracks that.
+Linux: the package builds with Swift 6.4 (`swift:6.4-noble`), and the tests that need macOS skip
+there. `make check` needs a Mac. Without one, run `swiftlint lint --strict`,
+`swift build --build-tests` and `"$(swift build --show-bin-path)/muterTests-test-runner"`, and say in
+the pull request that nothing was run on macOS.
 
 ## Building and testing
 
@@ -126,8 +128,7 @@ with nothing to mutate, and 3 for the one whose baseline fails.
 
 Run the acceptance tests when you change how a user runs SwiftMutator or what it prints. Run the
 regression tests when you change the reports, which adding or changing an operator does. Run both
-before a pull request that touches either. CI runs neither on a pull request, and runs both on
-`main` once a day.
+before a pull request that touches either: CI runs them only when someone starts them.
 
 To re-record the regression snapshots, run `make regression-test`, read how each report in
 `RegressionTests/samples` differs from its snapshot, delete the snapshots in
@@ -163,57 +164,57 @@ don't commit it.
 ## Continuous integration
 
 GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs these on every pull
-request and every push to `main`:
+request, all on Linux:
 
 - **SwiftLint**, in SwiftLint's own 0.65.1 container, with the rules `.swiftlint.yml` takes from
   `../SwiftLintConfig`.
 - **Unit tests on Linux**, with Swift 6.4. It builds the package and its tests, then runs the unit
   tests and the specs, with snapshots never recorded. The tests that need macOS skip there.
 - **Unused imports**, on Linux with Swift 6.4: SwiftLint's `unused_import` rule, over the Swift files
-  a pull request changes, and over every file on `main`. It sees only the code Linux compiles. So an
-  import that only macOS code needs belongs in the same `#if` as that code, where nothing checks it.
+  a pull request changes, and over every file in a run by hand. It sees only the code Linux compiles.
+  So an import that only macOS code needs belongs in the same `#if` as that code. CI doesn't look at
+  it there; `make check` does, in the files the branch changes.
 
 A pull request can't be merged into `main` until all three pass. A ruleset on `main` requires them by
 name, so renaming one needs the ruleset changed too. It doesn't require the branch to be up to date
 with `main`, and the maintainer can bypass it.
 
-**The macOS jobs don't run on pull requests,** as GitHub often had no macOS runner for them, and a
-pull request then waited until they were run again. So run `make test` on a Mac before you open
-one: no job on a pull request runs the tests that need macOS. These run on every push to `main`:
+**Nothing runs on `main` or on a schedule, and nothing on macOS runs by itself.** GitHub often had no
+macOS runner for those jobs: in 29 of the 30 runs on `main` up to 2026-12-24, at least one was
+cancelled for want of one, and the run failed. So run `make check` on a Mac before you open a pull
+request: no job on it runs the tests that need macOS. To run every job on a branch of this
+repository, use `gh workflow run CI --ref <branch>`. Do that for a change to the dependencies, or one
+that Swift 6.3 may not accept, as a Mac with a newer Xcode doesn't show that. Such a run adds these
+to the ones above:
 
 - **Unit tests** on `macos-26` with Xcode 26.6 (Swift 6.3), and on `xcode-27` with Xcode 27.0
   (Swift 6.4), each with the specs. The first is one Swift release and one macOS release behind
   the current ones, so a failure only there usually means code that needs the newest toolchain, or
   a `Package.resolved` without [its pin for Swift 6.3](#packageresolveds-pin-for-swift-63). GitHub
-  still calls the `xcode-27` image a preview. Each job restores `.build` as the last run on `main`
-  left it, for the same toolchain and `Package.resolved`, so the dependencies aren't built again.
-  Only a run on `main` saves it.
+  still calls the `xcode-27` image a preview. If CI was run on `main` in the last week, for the same
+  toolchain and `Package.resolved`, each job restores the `.build` it left. Otherwise the
+  dependencies are built again.
 - **SwiftLint analyzer**, on `xcode-27` with SwiftLint 0.65.1: the shared config's other analyzer
   rules, which need a compiler log too, through
   [Scripts/ci-swiftlint-analyze.sh](Scripts/ci-swiftlint-analyze.sh). Any finding fails it, and
-  so does a file SwiftLint couldn't analyze. To run the rules locally, use
-  `../SwiftLintConfig/scripts/swiftlint-analyze.sh`.
+  so does a file SwiftLint couldn't analyze. `make check` runs the same rules.
 
-After a merge, check `main`'s run, as its macOS results don't show on the pull request. If GitHub
-cancelled a job because no runner took it, run it again with `gh run rerun <run> --failed`. To run every job on
-a branch of this repository before merging, as for a change to the dependencies or one that Swift
-6.3 may not accept, use `gh workflow run CI --ref <branch>`.
+If GitHub cancelled a job because no runner took it, run it again with `gh run rerun <run> --failed`.
 
 [.github/workflows/regression-tests.yml](.github/workflows/regression-tests.yml) runs
-`make regression-test` on `main` once a day and by hand, on `xcode-27`, in about 15 minutes.
+`make regression-test` by hand, on `xcode-27`, in about 15 minutes.
 [.github/workflows/acceptance-tests.yml](.github/workflows/acceptance-tests.yml) runs
 `make acceptance-test` the same way, on `macos-26` with Xcode 26.6, in about 30 minutes; on
-`xcode-27` it took twice as long. Neither runs on a pull request, so neither blocks anything. A daily
-acceptance run that fails or is cancelled, as when no macOS runner takes it, opens an issue. If one
-fails, the run's summary lists the failed tests, or the run of SwiftMutator that exited with the
-wrong status, and the reports or samples, mismatched snapshots and logs are attached to the run. A
-failed regression run means the reports on `main` no longer match the snapshots.
+`xcode-27` it took twice as long. If one fails, the run's summary lists the failed tests, or the run
+of SwiftMutator that exited with the wrong status, and the reports or samples, mismatched snapshots
+and logs are attached to the run. A failed regression run means the branch's reports no longer match
+the snapshots.
 
-So run the acceptance and regression tests locally before a pull request that calls for them. If a
-unit-test job fails,
-the run's summary lists the errors and failing tests, and the full logs and any mismatched
-snapshots are attached to the run. SwiftLint's violations show as annotations on the pull
-request's files.
+Nothing runs those two by itself, so run them on a Mac before a pull request that calls for them.
+
+If a unit-test job fails, the run's summary lists the errors and failing tests, and the full logs and
+any mismatched snapshots are attached to the run. SwiftLint's violations show as annotations on the
+pull request's files.
 
 ## Pull requests
 
@@ -221,8 +222,7 @@ request's files.
    a branch of your fork, cut from `main`. Branches here are named `<kind>/<name>`, where the kind
    is one of `fix`, `feat`, `docs`, `perf`, `test`, `ci` and `chore`.
 2. Add or update tests for every change in behavior, and docs for every change a user sees.
-3. Run the unit tests and SwiftLint, and the acceptance and regression tests if the change calls
-   for them.
+3. Run `make check`, and the acceptance and regression tests if the change calls for them.
 4. Open a pull request against `main`. The template asks what changed and why, the issue it
    closes, and what you tested.
 

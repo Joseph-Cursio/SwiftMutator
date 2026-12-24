@@ -1,6 +1,6 @@
 # SwiftMutator
 
-[![CI](https://github.com/Joseph-Cursio/SwiftMutator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Joseph-Cursio/SwiftMutator/actions/workflows/ci.yml)
+[![CI](https://github.com/Joseph-Cursio/SwiftMutator/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/Joseph-Cursio/SwiftMutator/actions/workflows/ci.yml)
 
 Automated [mutation testing](https://en.wikipedia.org/wiki/Mutation_testing) for Swift.
 
@@ -413,10 +413,10 @@ The other ways, the rules between operators and what stops a run are to come.
 `make test` runs the unit tests (the `muterTests` target), and
 `swift test --filter '^muterSpecs\.'` runs the [specs](#behavior), with the runner from
 [SwiftGherkin](https://github.com/Joseph-Cursio/SwiftGherkin). CI runs both on Linux for every pull
-request and every push to `main`, and on two Xcode versions for every push to `main` (see
-[ci.yml](.github/workflows/ci.yml)).
+request ([ci.yml](.github/workflows/ci.yml)). `make check` runs them on a Mac with SwiftLint and its
+analyzer rules, as nothing on macOS runs by itself.
 [CONTRIBUTING.md](CONTRIBUTING.md) covers the toolchain you need, the acceptance and regression
-tests, which CI doesn't run, and pull requests. [Docs/Architecture.md](Docs/Architecture.md) says
+tests, which CI runs only by hand, and pull requests. [Docs/Architecture.md](Docs/Architecture.md) says
 how the code is laid out: the steps of a run, how a mutant is switched on, and the results file.
 
 To run SwiftMutator from Xcode, open `Package.swift` (`make project`), edit the `swift-mutator`

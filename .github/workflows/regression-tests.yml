@@ -1,11 +1,10 @@
 # Runs `make regression-test`: SwiftMutator on three projects in Repositories/, each report compared with its snapshot.
-# At about 15 minutes that's too slow to hold up a pull request, so this runs on main once a day and by hand, and blocks
-# nothing. A failure means main's reports no longer match the snapshots: see CONTRIBUTING.md on re-recording them.
+# At about 15 minutes that's too slow to hold up a pull request, so this runs only by hand
+# (`gh workflow run "Regression tests" --ref <branch>`), and blocks nothing: run `make regression-test` on a Mac instead.
+# A failure means the branch's reports no longer match the snapshots: see CONTRIBUTING.md on re-recording them.
 name: Regression tests
 
 on:
-  schedule:
-    - cron: '17 6 * * *'
   workflow_dispatch:
 
 permissions:

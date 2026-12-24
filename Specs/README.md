@@ -2,7 +2,7 @@
 
 What SwiftMutator does, written as Gherkin scenarios that run as tests, so the documentation can't quietly become wrong. Each scenario gives some Swift code and says exactly which mutants SwiftMutator makes of it, or gives a test run's log and says what it makes of that.
 
-**Status: executed by `swift test`.** Every scenario is a test case of the `muterSpecs` target, run against muterCore, and CI runs them on macOS and Linux after the unit suite. A file that doesn't parse fails the run, naming its file and line, rather than being left out.
+**Status: executed by `swift test`.** Every scenario is a test case of the `muterSpecs` target, run against muterCore, and CI runs them on Linux after the unit suite, as `make check` does on a Mac. A file that doesn't parse fails the run, naming its file and line, rather than being left out.
 
 ## Running them
 
