@@ -63,12 +63,20 @@ Linux: the package builds with Swift 6.4 (`swift:6.4-noble`), but some unit test
 ```
 swift build          # debug build
 make test            # the unit tests: swift test --filter 'muterTests'
+make check           # lint, the unit tests, the specs and the analyzer rules
 swiftlint lint
 ../SwiftLintConfig/scripts/swiftlint-analyze.sh   # the analyzer rules
 ```
 
-SwiftLint's rules come from the shared configuration in `../SwiftLintConfig`, which must be
-checked out next to this repository; `.swiftlint.yml` lists only this package's paths.
+`make check` ([Scripts/check.sh](Scripts/check.sh)) runs SwiftLint, a build of every target, the unit
+tests, the specs, `unused_import` over the files changed since the branch left `main`, and the other
+analyzer rules over every file. It says which of them failed, and keeps their output in
+`.build/check-logs`. It took about half an hour on an 8-core Mac, two thirds of that on the analyzer
+rules, which come last.
+
+SwiftLint's rules come from a shared configuration, which must be checked out next to this
+repository: `git clone https://github.com/Joseph-Cursio/SwiftLintConfig.git ../SwiftLintConfig`.
+`.swiftlint.yml` lists only this package's paths.
 
 `make test` runs only the `muterTests` target. A plain `swift test` also runs the acceptance and
 regression targets. Their tests read samples that the scripts below generate, and they skip

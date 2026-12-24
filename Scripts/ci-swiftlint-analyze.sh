@@ -2,12 +2,14 @@
 # Runs one of SwiftLint's analyzer rules over this package, from the compiler log of a `swift build --build-tests -v`,
 # and fails unless SwiftLint analyzed every file it was given: a file the log holds no compile command for is dropped
 # without a word. CI runs it in two jobs: "Unused imports", on Linux, and "SwiftLint analyzer", the other rules on
-# macOS. ../SwiftLintConfig/scripts/swiftlint-analyze.sh is the way to run every rule locally.
+# macOS. `make check` runs both on a Mac, and ../SwiftLintConfig/scripts/swiftlint-analyze.sh runs every rule over every
+# file.
 #
 #   Scripts/ci-swiftlint-analyze.sh <compile.log> <rule> all [--jobs N]
 #   Scripts/ci-swiftlint-analyze.sh <compile.log> <rule> changed-since <commit> [--jobs N]
 #
-# `all` is every file .swiftlint.yml lints; `changed-since` those of them changed, added or renamed since <commit>.
+# `all` is every file .swiftlint.yml lints; `changed-since` those of them changed, added or renamed since <commit>, committed
+# or not.
 # --jobs N gives the files to SwiftLint in batches of 10, a new process for each, N at once: only for a rule that looks
 # at one file at a time, as unused_import does. A process keeps about 150 MB for every file unused_import has looked at,
 # so one that is given hundreds runs out of memory. A collecting rule (capture_variable, unused_declaration) needs every
@@ -16,7 +18,7 @@
 set -euo pipefail
 
 die() { echo "error: $*" >&2; exit 2; }
-usage() { sed -n '7,8p' "$0" | sed 's/^# *//' >&2; exit 2; }
+usage() { sed -n '8,9p' "$0" | sed 's/^# *//' >&2; exit 2; }
 
 [ $# -ge 3 ] || usage
 [ -f "$1" ] || die "No compiler log at $1."
@@ -97,7 +99,10 @@ if [ "$scope" = all ]; then
     cp "$work/lintable" "$work/files"
 else
     # Unquoted, as find lists them: git otherwise quotes a path with a byte above 0x7F, which then matches nothing.
-    git -c core.quotePath=false diff --name-only --diff-filter=AMR "$base" HEAD | LC_ALL=C sort -u > "$work/changed"
+    {
+        git -c core.quotePath=false diff --name-only --diff-filter=AMR "$base"
+        git -c core.quotePath=false ls-files --others --exclude-standard
+    } | LC_ALL=C sort -u > "$work/changed"
     LC_ALL=C comm -12 "$work/lintable" "$work/changed" > "$work/files"
 fi
 count=$(wc -l < "$work/files" | tr -d ' ')
