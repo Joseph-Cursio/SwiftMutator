@@ -392,8 +392,10 @@ Of what a run makes of its results:
 
 - [A mutant's test run](Specs/Features/outcomes/classifying_a_test_run.feature): when it is a kill, a
   survivor, a build error or a timeout, and which lines of its log stop it early.
+- [The mutation score](Specs/Features/outcomes/mutation_score.feature): what counts for and against it,
+  when there is none, each file's score, and which mutants a report lists to act on.
 
-The other ways, the rules between operators, and how a run counts its results are to come.
+The other ways, the rules between operators, and what stops a run are to come.
 [Specs/README.md](Specs/README.md) says how to read a feature and run the specs, and
 [Specs/STEPS.md](Specs/STEPS.md) what each step means.
 

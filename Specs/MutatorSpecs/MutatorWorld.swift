@@ -21,6 +21,8 @@ final class MutatorWorld {
     private var droppedMutants: [DroppedMutant]?
     /// The test run a scenario about its outcome describes.
     var testRun = ScenarioTestRun()
+    /// The mutants' results a scenario about the reports describes, and the reports made of them.
+    var report = ScenarioReport()
 
     /// `Given the Swift file:`.
     func write(_ text: String) {

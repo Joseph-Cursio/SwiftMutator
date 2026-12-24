@@ -50,6 +50,7 @@ enum MutatorSteps {
         }
         try defineStepsAboutTheBuild(in: &registry)
         try defineStepsAboutATestRun(in: &registry)
+        try defineStepsAboutTheReports(in: &registry)
         return registry
     }
 
