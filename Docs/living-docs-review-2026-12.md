@@ -134,7 +134,7 @@ Checked on 2026-12-24, for `--max-score-drop`, and now pinned in Specs/Features/
 - Docs/ci-checks.md didn't say that a shard is compared when no other holds a mutant, nor that the verdict gives the baseline file's whole path. It says both now. **(run)**
 - The same exception for a shard was missing from Docs/partial-runs.md and, for `report`, from Docs/results-file.md. Docs/ci-checks.md and Docs/results-file.md called the verdict on new survivors the last line, but the score drop's follows it, and Docs/ci-checks.md didn't say that a run with only mutants of code no test ran writes no baseline file. All are fixed. **(run)**
 - Fixed since: a `--sample` that holds every mutant is compared, and the feature says so (#506). **(run)**
-- Bug found, and `@wip` in the feature: the `report` command a shard's run suggests doesn't quote the baseline file's path, so it fails for one with a space (#504). **(run)**
+- Bug found, and since fixed: the `report` command a shard's run suggests didn't quote the baseline file's path, so it failed for one with a space (#504). **(run)**
 - Bugs found beside it, which the feature doesn't cover: a `--sample` that holds every mutant isn't compared (#506), and a run with only mutants of code no test ran doesn't say that `--write-baseline` saved no file (#507). **(run)**
 - Left to the unit tests: `report --max-score-drop`, a baseline file that records no mutant scored, and a run with only mutants of code no test ran.
 - Fixed since: a run with only mutants of code no test ran says that `--write-baseline` saved no file (#507). **(run)**

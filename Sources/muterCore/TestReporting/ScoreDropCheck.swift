@@ -253,8 +253,8 @@ struct ScoreDropCheck: Equatable, Sendable {
 
         case .shard:
             return "a shard's score isn't the whole run's. Compare the merged report instead: "
-                + "swift-mutator report --baseline \(baseline) --max-score-drop \(ScoreGate.shown(maxScoreDrop)) "
-                + "<each shard's results file>"
+                + "swift-mutator report --baseline \(Logger.shellWord(baseline)) "
+                + "--max-score-drop \(ScoreGate.shown(maxScoreDrop)) <each shard's results file>"
 
         case .sample:
             return "a sample's score (--sample) isn't the whole project's."
