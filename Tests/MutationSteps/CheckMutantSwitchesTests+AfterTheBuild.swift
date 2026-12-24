@@ -45,7 +45,9 @@ extension CheckMutantSwitchesTests {
 
         try await assertThrowsMuterError(CheckMutantSwitchesAfterTheBuild().run(with: state)) { error in
             guard case let .literal(reason) = error else { return XCTFail("\(error)") }
-            XCTAssertTrue(reason.contains("make the test plan again with `swift-mutator mutate-without-running`"))
+            XCTAssertTrue(reason.contains(
+                "make the test plan again with `swift-mutator mutate-without-running --discard-fixes`, as the build"
+            ), reason)
         }
     }
 

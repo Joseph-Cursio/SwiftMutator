@@ -164,6 +164,7 @@ The hashes are shortened here. The plan holds no date, host name, absolute path 
 - A file the plan mutates changed in the project since the plan was made, or was removed (see [When the project changed](#when-the-project-changed)).
 - The plan's copy isn't there. This is checked once the copy is locked, since another run of the project could be making it until then, or when the folder the copy should be in isn't there either, so that it can't be locked. If the copy was moved, or the project without it, move the copy to where the message says. Otherwise make the plan again with `swift-mutator mutate-without-running`.
 - The plan is tested with `swift test`, and its copy was made by a SwiftMutator so old that its code never reads which mutant is on, so every mutant would survive. Make the plan again.
+- The copy's code lacks the switch of a mutant the run would test, as after an edit that removed it, or a file with mutants can't be read. Such a mutant would survive whatever the tests do. The message names each file and up to 10 of its mutants. Put the files back as they were, or make them readable. Otherwise make the plan again with `swift-mutator mutate-without-running --discard-fixes`, which removes any fix made by hand in the copy, so keep those elsewhere first.
 
 ## When the project changed
 

@@ -44,12 +44,12 @@ extension ExitCode {
     /// project's copy. Nothing was copied or removed. The same command can go ahead once that run has ended.
     static let anotherRunHoldsTheLock = ExitCode(6)
 
-    /// SwiftMutator refused to test a test plan, because it might not describe the project or can't be tested as it
-    /// is: one in a newer format, run in another folder than its project's that has a configuration, whose mutated
-    /// files changed in the project since it was made, or whose copy of the project isn't there. Nothing was tested.
-    /// The message names what would let it through. A folder without a configuration stops on that first, as an
-    /// error. `mutate-without-running` exits with it too when it won't make the plan again over a copy fixed by hand
-    /// (`PlanCopyFixedByHand`), which `--discard-fixes` lets it remove.
+    /// SwiftMutator refused to test a test plan, because it might not describe the project or can't be tested as it is:
+    /// one in a newer format, run in another folder than its project's that has a configuration, whose mutated files
+    /// changed in the project since it was made, or whose copy of the project isn't there, is an older SwiftMutator's
+    /// or has lost a mutant's switch. Nothing was tested. The message names what would let it through. A folder without
+    /// a configuration stops on that first, as an error. `mutate-without-running` exits with it too when it won't make
+    /// the plan again over a copy fixed by hand (`PlanCopyFixedByHand`), which `--discard-fixes` lets it remove.
     static let testPlanRefused = ExitCode(7)
 
     /// SwiftMutator refused `--baseline`'s file (`BaselineRefused`): there is none at the path, it can't be read, it
