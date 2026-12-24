@@ -116,6 +116,25 @@ final class ResumeRefusedTests: XCTestCase {
         XCTAssertEqual(ResumeRefusal.glob(matching: "Docs/a*b.md"), #"Docs/a\*b.md"#)
     }
 
+    // The keycap emoji is a `*` and two marks after it.
+    func test_anIgnoringGlob_matchesOnlyItsOwnFile_whateverMarkFollowsAWildcard() {
+        let paths = [
+            "Docs/[\u{301}x].md",
+            "Docs/*\u{FE0F}\u{20E3}.md",
+            "Docs/a*\u{FE0F}\u{20E3}.md",
+            "q?\u{301}.md",
+            "qq\u{301}.md",
+            "back\\\u{301}slash",
+        ]
+        let changes = paths.map { ProjectTree.FileChange(path: $0, kind: .changed) }
+
+        for changedPath in paths {
+            let glob = ResumeRefusal.glob(matching: changedPath)
+
+            XCTAssertEqual(changes.partition(by: [glob]).waived.map(\.path), [changedPath], glob)
+        }
+    }
+
     func test_anIgnoringFlag_isQuotedForAShell() {
         let description = "\(ResumeRefusal.filesChanged([.init(path: "it's here.md", kind: .added)]))"
 
