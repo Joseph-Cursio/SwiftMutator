@@ -13,18 +13,26 @@ enum FailedTestLine {
     /// argument quoted inside another line, doesn't match.
     static func matches(_ line: some StringProtocol) -> Bool {
         // Each check rules out almost every line before any regex runs.
-        if line.contains("recorded an issue"), firstMatch(swiftTestingIssueRegEx, in: withoutColours(line)) {
+        if line.contains("recorded an issue"), firstMatch(swiftTestingIssueRegEx, in: plainText(line)) {
             return true
         }
         return line.hasPrefix("Test Case '") && firstMatch(xctestFailureRegEx, in: String(line))
     }
 
-    /// The first line of `log` that shows a failed test, without colour codes.
+    /// The first line of `log` that shows a failed test, as `plainText(_:)` gives it.
     static func first(inLog log: String) -> String? {
         // "\r\n" is a single Character, so a log with those line breaks isn't split at "\n" alone.
         log.split { $0 == "\n" || $0 == "\r\n" }
             .first(where: matches)
-            .map(withoutColours)
+            .map(plainText)
+    }
+
+    /// `line` without its ANSI colour codes, nor any zero-width spaces (U+200B) at its start. Under xcodebuild, some of
+    /// the lines Swift Testing or a test writes start with one or more of these invisible characters, different lines
+    /// in each run. A build that fails does so before any test writes a line, so a build error's marker after one is a
+    /// test's text, and what looks for a marker leaves them in.
+    static func plainText(_ line: some StringProtocol) -> String {
+        String(withoutColours(line).drop { $0 == "\u{200B}" })
     }
 
     /// `line` without its ANSI colour codes.
@@ -91,7 +99,7 @@ enum FailedTestLine {
         let tests: [FailedTest]
         /// How many distinct tests the log shows failing, uncapped.
         let total: Int
-        /// The first line that shows one, without colour codes, at most `lineLengthLimit` characters.
+        /// The first line that shows one, as `plainText(_:)` gives it, at most `lineLengthLimit` characters.
         let firstLine: String?
 
         /// The first `limit` tests, each by its name and location, and how many more failed.
@@ -137,7 +145,7 @@ enum FailedTestLine {
             let identity = TestIdentity(test)
             guard !ignoring.contains(identity) else { continue }
             if firstLine == nil {
-                firstLine = String(withoutColours(line).prefix(lineLengthLimit))
+                firstLine = String(plainText(line).prefix(lineLengthLimit))
             }
             if seen.insert(identity).inserted, tests.count < limit {
                 tests.append(test)
@@ -213,7 +221,7 @@ enum FailedTestLine {
 
     private static func failure(in line: some StringProtocol) -> Failure? {
         if line.contains("recorded an issue") {
-            let text = withoutColours(line)
+            let text = plainText(line)
             if let issue = match(swiftTestingIssueRegEx, in: text) {
                 return swiftTestingFailure(issue, in: text)
             }
@@ -245,7 +253,7 @@ enum FailedTestLine {
     /// line that starts that way ends it too, leaving the location unknown.
     private static func locationAfterArguments(onLines lines: ArraySlice<Substring>) -> String? {
         for line in lines {
-            let text = withoutColours(line)
+            let text = plainText(line)
             guard text.unicodeScalars.first?.isASCII ?? true else { return nil }
             if let found = match(issueLocationRegEx, in: text), let location = Range(found.range(at: 1), in: text) {
                 return String(text[location])

@@ -61,8 +61,9 @@ struct TestLogFollower {
     var pollInterval: TimeInterval = 0.1
 
     /// The first line that shows a failed test (`FailedTestLine`) or a crash (`CrashLine`, and under xcodebuild
-    /// `TrapLine` and `XcodebuildRestartLine`), without colour codes, as the reason to stop the run. Nil once the
-    /// calling task is cancelled, or if the log can't be opened: the run then goes to its end.
+    /// `TrapLine` and `XcodebuildRestartLine`), as the reason to stop the run, its text as
+    /// `FailedTestLine.plainText(_:)` gives it. Nil once the calling task is cancelled, or if the log can't be opened:
+    /// the run then goes to its end.
     func firstStop() async -> TestRunEnding.Reason? {
         guard let reader = try? FileHandle(forReadingFrom: logFileUrl) else { return nil }
         defer { try? reader.close() }
@@ -71,10 +72,10 @@ struct TestLogFollower {
             if let bytes = try? reader.read(upToCount: Self.readSize), !bytes.isEmpty {
                 for line in lines.append(bytes) {
                     if FailedTestLine.matches(line) {
-                        return .failedTest(line: FailedTestLine.withoutColours(line))
+                        return .failedTest(line: FailedTestLine.plainText(line))
                     }
                     if showsACrash(line) {
-                        return .crashed(line: FailedTestLine.withoutColours(line))
+                        return .crashed(line: FailedTestLine.plainText(line))
                     }
                 }
                 continue

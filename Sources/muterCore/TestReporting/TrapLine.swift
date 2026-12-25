@@ -11,12 +11,13 @@ enum TrapLine {
     static func matches(_ line: some StringProtocol) -> Bool {
         // Rules out almost every line before the regex runs.
         guard messages.contains(where: { line.contains($0) }) else { return false }
-        let text = FailedTestLine.withoutColours(line)
+        let text = FailedTestLine.plainText(line)
         return regEx.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 
-    /// The first line of `log` that holds the runtime's message, after `: ` or at its start, colour codes aside
-    /// (`matches(_:)`), so a line that would stop a run is the one a passing run's lookalike check finds.
+    /// The first line of `log` that holds the runtime's message, after `: ` or at its start, colour codes and
+    /// zero-width spaces aside (`matches(_:)`), so a line that would stop a run is the one a passing run's lookalike
+    /// check finds.
     static func first(inLog log: String) -> String? {
         log.split(whereSeparator: \.isNewline)
             .first(where: matches)

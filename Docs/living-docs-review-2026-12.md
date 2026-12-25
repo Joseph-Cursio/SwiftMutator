@@ -112,7 +112,7 @@ Confirmed by running on 2026-12-23, for how a test run is classified, and now pi
 - Bug found, since fixed, and pinned in the feature: once a passing baseline printed XCTest's line for a failed test, or SwiftPM's for a crash, such a line still made a timed-out run a kill (#488). **(run)**
 - Open question 5's first part, on a status other than 0 with no failure, is `@undecided` in the feature. So is `exit(0)`, filed as a bug (#494). Its second part is settled: a counted failure outranks a build error's marker. Words such as `with 1 failure` that a passing test prints no longer count either (#493). What a passing test's marker on a line of its own should do is `@undecided`. **(run)**
 - A mutant's run with xcodebuild ends with `** TEST EXECUTE FAILED **` for a failed test and a crash alike, and never with `** TEST FAILED **`, so the summary's count decides. Parallel testing prints none, so a failed test is a runtime error there, `@wip` for #356. Real runs on macOS with Xcode 27.3. **(run)**
-- Bug found that the feature can't show, as the character is invisible: under xcodebuild, some of Swift Testing's lines start with a zero-width space, and a failed test's line that does isn't recognised (#492). **(run)**
+- Bug found, since fixed, that the feature can't show, as the character is invisible: under xcodebuild, some of Swift Testing's lines start with a zero-width space, and a failed test's line that did wasn't recognised (#492). **(run)**
 
 Checked on 2026-12-23, for how the score is counted, and now pinned in Specs/Features/outcomes/mutation_score.feature:
 

@@ -28,6 +28,12 @@ final class TrapLineTests: XCTestCase {
         XCTAssertEqual(TrapLine.first(inLog: "one\r\n\(line)\r\ntwo"), line)
     }
 
+    // As xcodebuild's output has before some of what a test process writes.
+    func test_aMessageAfterZeroWidthSpaces_matches() {
+        XCTAssertTrue(TrapLine.matches("\u{200B}\u{200B}Fatal error: Index out of range"))
+        XCTAssertFalse(TrapLine.matches("the\u{200B}Fatal error: Index out of range"))
+    }
+
     func test_otherLines_dontMatch_andAreNotFound() {
         let lines = [
             "Test Case '-[AppTests.SumTests testFatalErrors]' passed (0.001 seconds).",
