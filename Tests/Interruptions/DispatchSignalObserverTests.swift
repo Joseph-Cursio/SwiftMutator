@@ -28,8 +28,8 @@ final class DispatchSignalObserverTests: XCTestCase {
         #if canImport(Darwin)
         XCTAssertTrue(DispatchSignalObserver.isIgnored(disposition(of: SIGUSR2)))
         #else
-        // On Linux, libdispatch's manager thread replaces SIG_IGN with a handler of its own, the first time a source
-        // registers for the signal, which may be before or after this check. Either way the default action is gone.
+        // On Linux, Dispatch replaces SIG_IGN with a handler of its own the first time a source registers for the
+        // signal in a process, which may have been in another test. Either way the default action is gone.
         XCTAssertNotEqual(DispatchSignalObserver.handlerAddress(of: disposition(of: SIGUSR2)), 0, "SIG_DFL")
         #endif
     }
@@ -51,6 +51,26 @@ final class DispatchSignalObserverTests: XCTestCase {
 
         XCTAssertEqual(
             DispatchSignalObserver.handlerAddress(of: disposition(of: SIGUSR2)),
+            unsafeBitCast(doNothing, to: Int.self)
+        )
+    }
+
+    // On Linux, Dispatch replaces a signal's handler as the first source in a process registers for it, a little after
+    // `resume()`. So this needs a signal no other test observes, and looks again once Dispatch has had time to.
+    // SIGWINCH does nothing by default.
+    func test_stoppingAtOnce_givesBackAHandler_thatDispatchDoesNotReplaceLater() {
+        let doNothing: @convention(c) (Int32) -> Void = { _ in }
+        var earlierAction = sigaction()
+        sigaction(SIGWINCH, nil, &earlierAction)
+        defer { sigaction(SIGWINCH, &earlierAction, nil) }
+        Foundation.signal(SIGWINCH, doNothing)
+        observer.start(observing: [SIGWINCH], on: queue) { _ in }
+
+        queue.sync { observer.stop() }
+        Thread.sleep(forTimeInterval: 0.05)
+
+        XCTAssertEqual(
+            DispatchSignalObserver.handlerAddress(of: disposition(of: SIGWINCH)),
             unsafeBitCast(doNothing, to: Int.self)
         )
     }
