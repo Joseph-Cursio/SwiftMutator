@@ -208,8 +208,11 @@ enum MutantDiff {
     /// their own: a condition or a return value over several lines isn't found at its place, as `before` gives it on
     /// one line.
     private static func isPlacedWhereItsChangeStarts(_ mutationOperatorId: MutationOperator.Id) -> Bool {
-        [.negateConditional, .flipBooleanLiteral, .arithmeticOperator, .replaceReturnValue, .replaceNilCoalescing]
-            .contains(mutationOperatorId)
+        [
+            .negateConditional, .flipBooleanLiteral, .arithmeticOperator, .replaceReturnValue, .replaceNilCoalescing,
+            .swapRange,
+        ]
+        .contains(mutationOperatorId)
     }
 
     /// Whether a swapped ternary is placed at a `?`, as only a later link of a chain is. A first link is placed where

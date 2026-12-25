@@ -325,8 +325,8 @@ For one run:
 
 Every operator runs by default: `RelationalOperatorReplacement`, `RelationalBoundary`,
 `RemoveSideEffects`, `ChangeLogicalConnector`, `SwapTernary`, `NegateConditional`,
-`ChangeArithmeticOperator`, `FlipBooleanLiteral`, `ReplaceBooleanValue`, `ReplaceReturnValue` and
-`ReplaceNilCoalescing`. `swift-mutator operator all` explains them, as does
+`ChangeArithmeticOperator`, `FlipBooleanLiteral`, `ReplaceBooleanValue`, `ReplaceReturnValue`,
+`ReplaceNilCoalescing` and `SwapRangeOperator`. `swift-mutator operator all` explains them, as does
 [Docs/mutation_operators.md](mutation_operators.md). To use fewer, name them in
 `muter.conf.yml`, or on the command line for one run, where `--operators` and `--skip-operators`
 take several names separated by spaces:

@@ -231,10 +231,10 @@ is read as the run starts, and replaced at the end.
   override them, discovers or judges other mutants, so the file is refused as the run starts, with
   status 8, and every difference listed. An `--exclude` adds to `exclude`, so a run with one needs a
   baseline file written with it. An upgrade that adds an operator that runs by default, as
-  `ReplaceBooleanValue`, `ReplaceReturnValue` and `ReplaceNilCoalescing` did, changes the operators
+  `ReplaceNilCoalescing` and `SwapRangeOperator` did, changes the operators
   of a run that names none, so a file written before it is refused until a whole run writes a new
   one; to keep the old file meanwhile, leave the new operator out, as with
-  `skipOperators: [ReplaceNilCoalescing]` in `muter.conf.yml`. An upgrade
+  `skipOperators: [SwapRangeOperator]` in `muter.conf.yml`. An upgrade
   that changes what an operator's mutants are, as `RelationalOperatorReplacement`'s Kaminski set
   did, isn't refused, as the operators are the same: the file's survivors of the old mutants are
   not tested, and the new mutants' survivors are new, so the check fails. Its mutants are harder

@@ -13,7 +13,7 @@ day, three of them with a fix. It has things SwiftMutator doesn't, such as a Son
 Its default run uses three of its seven operators: logical operators, negated conditions and
 swapped ternaries. So by default it doesn't replace relational operators, as in `==` becoming `!=`,
 or remove calls, arithmetic or boolean literals. `--operator-tier experimental` runs all seven.
-SwiftMutator runs its eleven by default.
+SwiftMutator runs its twelve by default.
 
 SwiftMutator differs in how it keeps tests apart. Each of its workers tests in its own full
 copy of the project, `.git` included, unless a run of the tests with no mutant on writes nothing

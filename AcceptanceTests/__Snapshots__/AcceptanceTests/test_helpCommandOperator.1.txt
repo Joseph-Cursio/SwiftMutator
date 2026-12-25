@@ -9,7 +9,7 @@ ARGUMENTS:
                           SwapTernary, NegateConditional,
                           ChangeArithmeticOperator, FlipBooleanLiteral,
                           ReplaceBooleanValue, ReplaceReturnValue,
-                          ReplaceNilCoalescing
+                          ReplaceNilCoalescing, SwapRangeOperator
                               For all operators use: all
 
 OPTIONS:

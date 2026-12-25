@@ -12,6 +12,7 @@ extension DisableTagTests {
             ("return a ?? b", .replaceNilCoalescing), ("return a ? b : c", .swapTernary),
             ("return a ? \\.b : \\.c.d", .swapTernary), ("let x = a && b", .logicalOperator),
             ("x = a && b", .logicalOperator), ("a && b", .logicalOperator),
+            ("return a[b..<c]", .swapRange),
             ("return a\n        && b", .logicalOperator), ("return a && b is C & D", .logicalOperator),
         ]
         for (line, operatorId) in cases {

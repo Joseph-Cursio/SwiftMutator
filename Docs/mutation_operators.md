@@ -536,12 +536,55 @@ func displayName(for user: User) -> String {
 }
 ```
 
+## Swap Range Operator
+The swap range operator, `SwapRangeOperator`, swaps the two range operators, based on this table:
+
+Original Operator | Changed Operator
+------------------|-----------------
+`...`|`..<`
+`..<`|`...`
+
+The purpose of this operator is to highlight whether your tests check where a range ends. `0...5` includes 5 and `0..<5` doesn't, so the mutant does one step too many or one too few, and survives unless some test notices. It does for ranges what [`RelationalBoundary`](#relational-boundary) does for comparisons. A range with one end, as `2...` or `..<5`, is left alone: `..<5` and `...5` would swap, but Swift has no `5..<`.
+
+The two operators make values of different types, `Range` and `ClosedRange`, and a syntax tree has no types. Much code takes only one of the two, as SwiftUI's `lineLimit(2...4)` does, and a swap there wouldn't compile. So a range is swapped only where Swift takes either:
+
+* **What a `for` loop goes through,** as in `for index in 0..<count`.
+* **A subscript's one argument,** as in `items[0..<3]`.
+* **A pattern,** as in `case 200..<300:`, `if case .failed(400...499) = reply` and `0...9 ~= digit`.
+* **What a member is called on,** as in `(0..<count).map { … }` and `(1...5).contains(level)`.
+* **What a few calls are given:** `Array`, `ContiguousArray`, `Set`, `zip`, `append(contentsOf:)`, `replaceSubrange`, `removeSubrange`, `IndexSet(integersIn:)` and `NSRange`.
+
+Anywhere else a range is left alone: one that is stored, returned or compared, a branch of a `?:`, or the argument of any other call. So `let valid = 0..<5` gets no mutant, even if all that reads `valid` would take either. Four kinds of member are left out too:
+
+* **`lowerBound` and `upperBound`,** which give the same value for both ranges, so no test could tell.
+* **`clamped(to:)`,** which takes a range of the same type, and **`formatted()`,** which only a range of dates made with `..<` has.
+* **`randomElement()`.** What it gives is chance, so the mutant would be killed in one run and survive in the next. `Int.random(in: 0..<5)` is left alone for the same reason.
+
+A few mutants still don't compile, and are [left out as build errors](what-gets-mutated.md#mutants-that-dont-compile), at the cost of a rebuild: one of a range given to a member or subscript that your project adds to only one of the two types, and one of a range whose type shows in what the member gives, where the code around it needs one type: a stored property or a `some` type, as in `let steps = (0..<5).lazy.map { $0 * 2 }`, a branch of a `?:`, what a closure returns, a type written out, as in `return (0..<count).dropFirst()` from a function that returns `Range<Int>`, or an index, as in `return (0..<count).firstIndex(where: isFree)` from one that returns `Int?`.
+
+A swap from `..<` to `...` often reads past the end of an array, as `for index in 0..<items.count { use(items[index]) }` does, and crashes. That kills the mutant, as any test that runs the loop would.
+
+### Mutating a range
+```swift
+for page in 1...pageCount {
+    // something happens here
+}
+```
+
+becomes
+
+```swift
+for page in 1..<pageCount {
+    // something happens here
+}
+```
+
 ## Where a changed operator is placed
 
-`ChangeArithmeticOperator`, `ChangeLogicalConnector`, `RelationalBoundary` and `RelationalOperatorReplacement`'s swap each change one operator. The line and column they give it, which reports show and `--mutant` and `triage` take, are the operator's own wherever it follows its left operand on the same line. The four operators differ in two ways:
+`ChangeArithmeticOperator`, `SwapRangeOperator`, `ChangeLogicalConnector`, `RelationalBoundary` and `RelationalOperatorReplacement`'s swap each change one operator. The line and column they give it, which reports show and `--mutant` and `triage` take, are the operator's own wherever it follows its left operand on the same line. They differ in two ways:
 
-* **The place of an operator that starts a line,** or that only a comment comes before there. `ChangeArithmeticOperator` places the mutant at the operator. The other three place it at the end of the last line of code above, after any comment on that line.
-* **The text of the change, when a comment is beside the operator:** one that follows it on its line, or any between the last line of code above and an operator that starts a line. `ChangeArithmeticOperator` leaves the comment out. The other three keep it, with the line break and indentation between it and the operator if it's on a line above.
+* **The place of an operator that starts a line,** or that only a comment comes before there. `ChangeArithmeticOperator` and `SwapRangeOperator` place the mutant at the operator. The other three place it at the end of the last line of code above, after any comment on that line.
+* **The text of the change, when a comment is beside the operator:** one that follows it on its line, or any between the last line of code above and an operator that starts a line. `ChangeArithmeticOperator` and `SwapRangeOperator` leave the comment out. The other three keep it, with the line break and indentation between it and the operator if it's on a line above.
 
 So for these two statements:
 
@@ -553,13 +596,13 @@ let either = isOpen || /* or */ isReady
 
 `ChangeLogicalConnector` places the first mutant on line 1, after the comment, as `changed && to ||`, and names the second `changed || /* or */ to &&`. With `-` in their place, `ChangeArithmeticOperator` would place the first on line 2, at the `-`, and name both `changed - to +`.
 
-The comment itself stays in the mutated code either way. The three are older than `ChangeArithmeticOperator`, and keep their places and text so that the results files, baselines and triage entries that name them still match. The [Stryker and SARIF reports](reports.md#the-stryker-and-sarif-reports) give the operator's own place, without the comment, for all four.
+The comment itself stays in the mutated code either way. The three are older than the other two, and keep their places and text so that the results files, baselines and triage entries that name them still match. The [Stryker and SARIF reports](reports.md#the-stryker-and-sarif-reports) give the operator's own place, without the comment, for all five.
 
-The place also decides what a [`muter:disable-next-line`](what-gets-mutated.md#leaving-code-out) leaves out. For `ChangeArithmeticOperator`, that is the operators on the next line. For the other three, an operator that starts the line after that is left out too, as it is reported on the line the comment leaves out.
+The place also decides what a [`muter:disable-next-line`](what-gets-mutated.md#leaving-code-out) leaves out. For `ChangeArithmeticOperator` and `SwapRangeOperator`, that is the operators on the next line. For the other three, an operator that starts the line after that is left out too, as it is reported on the line the comment leaves out.
 
 ## What each operator catches and costs
 
-SwiftMutator has no tiers of operators: all eleven run by default, and `--operators`, `--skip-operators` and the `operators` and `skipOperators` keys narrow a run. These numbers, from each run's `results.jsonl`, are why. Killed and survived are shares of the mutants tested, so they leave out build errors.
+SwiftMutator has no tiers of operators: all twelve run by default, and `--operators`, `--skip-operators` and the `operators` and `skipOperators` keys narrow a run. These numbers, from each run's `results.jsonl`, are why. Killed and survived are shares of the mutants tested, so they leave out build errors.
 
 Operator | SwiftProjectLint: mutants | Killed | Survived | Timed out | Build errors | SwiftCloneDetector: mutants | Killed | Survived | Timed out | Build errors
 ---------|-----|-----|-----|---|---|-----|-----|-----|---|---
@@ -569,6 +612,7 @@ Operator | SwiftProjectLint: mutants | Killed | Survived | Timed out | Build err
 `ReplaceBooleanValue` | 1180 | 80% | 19% | 4 | 0 | 54 | 74% | 26% | 0 | 0
 `ReplaceReturnValue` | 500 | 87% | 12% | 2 | 0 | 75 | 85% | 15% | 0 | 0
 `ReplaceNilCoalescing` | 240 | 60% | 40% | 0 | 2 | 7 | 43% | 57% | 0 | 0
+`SwapRangeOperator` | 25 | 80% | 20% | 0 | 0 | 13 | 85% | 15% | 0 | 0
 `RemoveSideEffects` | 94 | 81% | 18% | 1 | 0 | 45 | 89% | 11% | 0 | 0
 `FlipBooleanLiteral` | 1335 | 79% | 20% | 6 | 0 | 25 | 72% | 28% | 0 | 0
 `SwapTernary` | 19 | 79% | 21% | 0 | 0 | 23 | 52% | 48% | 0 | 0
@@ -576,15 +620,16 @@ Operator | SwiftProjectLint: mutants | Killed | Survived | Timed out | Build err
 `ChangeLogicalConnector` | 51 | 61% | 39% | 0 | 0 | 27 | 63% | 37% | 0 | 0
 `RelationalBoundary` | 29 | 48% | 52% | 0 | 0 | 88 | 35% | 65% | 0 | 0
 
-Measured on 5 November 2026, on SwiftProjectLint `76fcfca9` at 4 workers and SwiftCloneDetector `e03e865` with all eight. On SwiftProjectLint, the two new operators ran in full, and the six older ones as a random sample of 500 of their 5,534 mutants, so their counts there are small. `FlipBooleanLiteral`'s run there came before the last changes to `ChangeArithmeticOperator`, which don't touch its mutants: four plans since find the same ones, but for up to 2 fewer or 1 more as coverage runs reach a little more or less of the project. `ReplaceBooleanValue` ran alone, in full, on 8 November, on the same commits of both projects. So did `ReplaceReturnValue`, later that day: on SwiftProjectLint a random sample of 500 of its 1,267 mutants (seed 124), on SwiftCloneDetector all 75. `ReplaceNilCoalescing` ran alone, in full, on 20 November, on the same commits: on SwiftProjectLint the 240 of its mutants that the tests reach, as 27 more weren't tested, and on SwiftCloneDetector all 7.
+Measured on 5 November 2026, on SwiftProjectLint `76fcfca9` at 4 workers and SwiftCloneDetector `e03e865` with all eight. On SwiftProjectLint, the two new operators ran in full, and the six older ones as a random sample of 500 of their 5,534 mutants, so their counts there are small. `FlipBooleanLiteral`'s run there came before the last changes to `ChangeArithmeticOperator`, which don't touch its mutants: four plans since find the same ones, but for up to 2 fewer or 1 more as coverage runs reach a little more or less of the project. `ReplaceBooleanValue` ran alone, in full, on 8 November, on the same commits of both projects. So did `ReplaceReturnValue`, later that day: on SwiftProjectLint a random sample of 500 of its 1,267 mutants (seed 124), on SwiftCloneDetector all 75. `ReplaceNilCoalescing` ran alone, in full, on 20 November, on the same commits: on SwiftProjectLint the 240 of its mutants that the tests reach, as 27 more weren't tested, and on SwiftCloneDetector all 7. `SwapRangeOperator` ran alone, in full, on 24 December, on the same commits with 4 workers: all 25 of its mutants on SwiftProjectLint, and on SwiftCloneDetector the 13 of its 14 whose code the tests ran.
 
 `RelationalOperatorReplacement`'s first row is its sufficient set, which gives each comparison two mutants, a swap and a constant or two constants. It ran alone on 8 November, on the same commits: on SwiftProjectLint a random sample of 500 of its 3,694 mutants (seed 124), on SwiftCloneDetector all of them. Its second row was measured on 5 November, when it gave each comparison one mutant, `==` swapped for `!=` and `<` reversed to `>`. `NegateConditional`'s row is from then too, and its counts no longer hold, as it now leaves every comparison to `RelationalOperatorReplacement`, not only `==` and `!=`. `ReplaceBooleanValue`'s row, from a run of it alone, holds the comparisons it now leaves to `RelationalOperatorReplacement` in a run of both.
 
-* **Nearly every mutant builds.** 3 of these 5,287 mutants were build errors, 2 of them `ReplaceNilCoalescing`'s, of kinds its section names. On its own five projects, swift-mutation-testing counts 12.1% of its arithmetic mutants and 11.5% of its boolean-literal ones as unviable, and it keeps both out of its default tier. Its rules and its projects differ, so the figures aren't like for like.
+* **Nearly every mutant builds.** 3 of these 5,325 mutants were build errors, 2 of them `ReplaceNilCoalescing`'s, of kinds its section names. On its own five projects, swift-mutation-testing counts 12.1% of its arithmetic mutants and 11.5% of its boolean-literal ones as unviable, and it keeps both out of its default tier. Its rules and its projects differ, so the figures aren't like for like.
 * **Kill rates don't sort the operators into tiers.** `SwapTernary` is 79% on one project and 52% on the other, a wider gap than between most operators. `ChangeLogicalConnector` and `SwapTernary` are in swift-mutation-testing's default tier, yet here they score below `RemoveSideEffects`, which isn't. A low rate can also be an operator doing its job: a `RelationalBoundary` mutant survives unless a test checks the edge value.
 * **The sufficient set asks more of the tests.** It gave about 1.8 times as many mutants as the reversal and the swap did, 3,694 on SwiftProjectLint against an estimated 2,050, and 213 on SwiftCloneDetector against 115, and the tests killed far fewer: 58% against 86%, and 55% against 77%. Each of its mutants is wrong on only part of the inputs, as `a != b` for `a < b` is only where `a > b`, so it survives unless a test checks that part, where a reversal was wrong almost everywhere. None failed to build.
 * **Survivors can cluster.** 55 of `ChangeArithmeticOperator`'s 76 survivors on SwiftProjectLint track a depth: a recursive call's `depth + 1`, or a counter such as `typeNestingDepth -= 1`.
 * **The cost differs more than the catch.** `FlipBooleanLiteral` gave 1,335 mutants on one project and 25 on the other. The two new operators together add 28% to SwiftProjectLint's mutants and 20% to SwiftCloneDetector's. On SwiftProjectLint a mutant took 8.6 s on average under the six older operators, 9.4 s under `FlipBooleanLiteral` and 14.1 s under `ChangeArithmeticOperator`. `ReplaceBooleanValue` gave 1,180 mutants, two for each of 590 values, on SwiftProjectLint, at 7.0 s each, so 46 minutes at 4 workers, and 54 on SwiftCloneDetector. `ReplaceReturnValue` gave 1,267, one for each value, on SwiftProjectLint, about as many as `FlipBooleanLiteral` and `ReplaceBooleanValue`, at 5.4 s each, so about 29 minutes at 4 workers for all of them, and 75 on SwiftCloneDetector. `ReplaceNilCoalescing` gave 240 on SwiftProjectLint, at 12.3 s each, so about 12 minutes at 4 workers, and 7 on SwiftCloneDetector.
+* **Most range kills are crashes.** 23 of `SwapRangeOperator`'s 31 kills on the two projects are crashes, as when `0...items.count` reads past the end of an array, so they show only that a test runs the line. 4 of its 7 survivors are loops that run a set number of times, as `for _ in 0..<4`, which no test checks for one more, and 2 change nothing, as one more element in an array that is only read up to its old end.
 * **Arithmetic times out most.** On SwiftProjectLint 3.7% of its mutants timed out, against 0.8% for the six older operators and 0.4% for `FlipBooleanLiteral`. All 8 were `+=` or `-=`, as in `index += 1`, and running them again took 14 of that 32-minute run's minutes.
 
 A project that finds an operator too costly can turn it off, as with `skipOperators: [FlipBooleanLiteral]`. Two projects are few, and numbers from more could change this.

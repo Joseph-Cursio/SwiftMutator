@@ -169,7 +169,7 @@ final class MutantReferenceTests: XCTestCase {
                     "\(word) isn't an operator: give one of RelationalOperatorReplacement, RelationalBoundary, "
                         + "RemoveSideEffects, ChangeLogicalConnector, SwapTernary, NegateConditional, "
                         + "ChangeArithmeticOperator, FlipBooleanLiteral, ReplaceBooleanValue, ReplaceReturnValue, "
-                        + "ReplaceNilCoalescing.",
+                        + "ReplaceNilCoalescing, SwapRangeOperator.",
                     text
                 )
             }

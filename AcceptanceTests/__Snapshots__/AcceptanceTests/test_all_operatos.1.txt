@@ -312,3 +312,32 @@ return user.nickname ?? user.fullName
 becomes
 
 return user.fullName
+
+
+Swap Range Operator
+
+This operator will swap the range operators in your code based on this table:
+
++-------------------+------------------+
+| Original Operator | Changed Operator |
++-------------------+------------------+
+|        ...        |        ..<       |
+|        ..<        |        ...       |
++-------------------+------------------+
+
+The two make ranges of different types, so a range is swapped only where Swift takes either: what a for loop goes through, a subscript, a case pattern, what a member such as contains or map is called on, and a few calls, such as Array(0..<count).
+A range with one end, as 2..., is left alone.
+
+The purpose of this operator is to highlight whether your tests check where a range ends.
+
+Mutating a range
+
+for page in 1...pageCount {
+    // something happens here
+}
+
+becomes
+
+for page in 1..<pageCount {
+    // something happens here
+}

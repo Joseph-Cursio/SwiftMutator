@@ -30,6 +30,7 @@ Specs/
       replace_boolean_value.feature            replaces a Bool value with true, then with false
       replace_nil_coalescing.feature           replaces a ?? b with its fallback, b
       replace_return_value.feature             replaces what a body returns with nil, [], [:], "" or 0
+      swap_range_operator.feature              moves the end of a range by one value
       swap_ternary.feature                     swaps the two branches of a ternary
     exclusions/      the ways code is left out of a run, so far:
       compiler_directives.feature              drops the mutants in a #if branch the build doesn't compile
@@ -86,6 +87,8 @@ So far:
   is empty already or that a result builder may take.
 - [RemoveSideEffects](Features/operators/remove_side_effects.feature): which lines it removes, in
   which bodies, the calls it never removes, and the lines it keeps because the code needs them.
+- [SwapRangeOperator](Features/operators/swap_range_operator.feature): where it turns `...` into
+  `..<` and back, and the ranges it leaves alone, mostly because the code there takes only one kind.
 
 That is every operator. Of the ways code is left out:
 
