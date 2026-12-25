@@ -19,4 +19,16 @@ extension ReplaceNilCoalescingOperatorTests {
             }
         }
     }
+
+    // A chain of ternaries is as long, though the file's tree holds it as one sequence.
+    func test_aLongChainOfTernaries_doesNotOverflowTheStack() async {
+        for (term, hasNone) in [(".zero", true), ("name", false)] {
+            let code = "(" + String(repeating: "isOn ? \(term) : ", count: 1_500) + "\(term))"
+            let answers = await Task.detached {
+                let value = Parser.parse(source: code).statements.first?.item.as(ExprSyntax.self)
+                return [value?.takesItsTypeFromItsContext, value?.hasNoTypeOfItsOwn]
+            }.value
+            XCTAssertEqual(answers, [hasNone, hasNone], term)
+        }
+    }
 }
