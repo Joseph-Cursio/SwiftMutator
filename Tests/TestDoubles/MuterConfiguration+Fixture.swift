@@ -174,9 +174,9 @@ func configurationWithEveryFieldSet(
     .withMacWorkerFact(given: XCTestRun.unhostedFixture)
     // So `testFilterArguments` is set too, as for a property rerun's runs.
     .withPropertyTestFilter() ?? MuterConfiguration()
-    let log = failedTestLookalikeLog
-    let every = configuration.goingToEachRunsEnd().workedOutFromTheProject().withoutCounting(signsPrintedIn: [log])
-    return failedTestLinesAreReliable ? every : every.withUnreliableFailedTestLines(printedIn: [log])
+    let logs = [failedTestLookalikeLog, printedMarkerLog]
+    let every = configuration.goingToEachRunsEnd().workedOutFromTheProject().withoutCounting(signsPrintedIn: logs)
+    return failedTestLinesAreReliable ? every : every.withUnreliableFailedTestLines(printedIn: logs)
 }
 
 /// Every xcodebuild key set: never so in a run, which refuses a workspace with a project, but each is a key.
@@ -189,6 +189,9 @@ private let everyXcodebuildKey = XcodebuildChoice(
 
 /// A passing baseline's log with a line shaped like a failed test, which the test printed itself.
 let failedTestLookalikeLog = "✘ Test parsesAFailure() recorded an issue at ParserTests.swift:4:5: printed by the test"
+
+/// A passing baseline's log with a build error's marker, which a test printed.
+private let printedMarkerLog = "xcodebuild: error: printed by the test"
 
 extension muterCore.XCTestRun {
     /// An `.xctestrun` in a test plan's format whose one test target has parallel testing on.

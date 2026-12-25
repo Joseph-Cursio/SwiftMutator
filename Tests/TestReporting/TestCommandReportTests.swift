@@ -57,7 +57,7 @@ final class TestCommandReportTests: XCTestCase {
                 XCTAssertEqual(TestCommandReport.countsAFailure(in: log), counts, log)
                 XCTAssertEqual(TestCommandReport.saysTheTestsFailed(in: log), !counts, log)
             }
-            XCTAssertFalse(TestCommandReport.showsABuildError(in: line), line)
+            XCTAssertFalse(BuildErrorMarker.isIn(line), line)
         }
     }
 
@@ -85,7 +85,7 @@ final class TestCommandReportTests: XCTestCase {
     func test_aMarkerWhereTheTestCommandWritesIt_showsABuildError() {
         for line in Self.buildErrors {
             for log in [line, "one\n\(line)\ntwo", "one\r\n\(line)\r\ntwo"] {
-                XCTAssertTrue(TestCommandReport.showsABuildError(in: log), log)
+                XCTAssertTrue(BuildErrorMarker.isIn(log), log)
             }
             XCTAssertFalse(TestCommandReport.countsAFailure(in: line), line)
         }
@@ -97,7 +97,7 @@ final class TestCommandReportTests: XCTestCase {
         let starts = ["/p/T.swift:5: error: -[LibTests.ATests testA] : failed - ", "↳ ", "\u{100135}  ", "   ", "log: "]
         for marker in Self.buildErrors.map({ $0.trimmingCharacters(in: .whitespaces) }) {
             for start in starts {
-                XCTAssertFalse(TestCommandReport.showsABuildError(in: "one\n\(start)\(marker)\ntwo"), start + marker)
+                XCTAssertFalse(BuildErrorMarker.isIn("one\n\(start)\(marker)\ntwo"), start + marker)
             }
         }
     }
@@ -108,7 +108,7 @@ final class TestCommandReportTests: XCTestCase {
             "Command failed with exit code 12.",
             "error: no such module",
         ] {
-            XCTAssertFalse(TestCommandReport.showsABuildError(in: "one\n\(line)\ntwo"), line)
+            XCTAssertFalse(BuildErrorMarker.isIn("one\n\(line)\ntwo"), line)
         }
     }
 
@@ -126,7 +126,7 @@ final class TestCommandReportTests: XCTestCase {
     func test_aLongLineThatHoldsTheirFirstWordsManyTimes_isSearchedQuickly() {
         let start = Date()
         XCTAssertFalse(TestCommandReport.countsAFailure(in: String(repeating: "Test ", count: 60_000)))
-        XCTAssertFalse(TestCommandReport.showsABuildError(in: "[1/2] " + String(repeating: "error: x ", count: 30_000)))
+        XCTAssertFalse(BuildErrorMarker.isIn("[1/2] " + String(repeating: "error: x ", count: 30_000)))
         XCTAssertLessThan(Date().timeIntervalSince(start), 20)
     }
 }

@@ -38,12 +38,16 @@ enum TestSuiteOutcome: String, Codable, CaseIterable {
     }
 
     /// `signsPrintedWhilePassing` are the signs of a kill that a passing baseline printed though no test failed; see
-    /// `MuterConfiguration.signsPrintedWhilePassing`.
+    /// `MuterConfiguration.signsPrintedWhilePassing`. `buildErrorsPrintedWhilePassing` are the
+    /// build errors' markers it printed, and `statusIsTheTestCommandsOwn` is whether a status of 0 can only mean that
+    /// the build and the tests passed (`MuterConfiguration.exitStatusIsTheTestCommandsOwn`).
     static func from(
         testLog: String,
         terminationStatus: Int32,
         timeoutExecution: TestingExecutionResult? = nil,
-        signsPrintedWhilePassing: Set<FailureSign> = []
+        signsPrintedWhilePassing: Set<FailureSign> = [],
+        buildErrorsPrintedWhilePassing: Set<BuildErrorMarker> = [],
+        statusIsTheTestCommandsOwn: Bool = false
     ) -> Self {
         // Stopped because a test failed (stopAtFirstFailure): the mutant is killed, whatever the log shows. The
         // log ends where the run was killed, with no summary to count it, and the exit status is our SIGKILL.
@@ -62,11 +66,16 @@ enum TestSuiteOutcome: String, Codable, CaseIterable {
             return outcomeOfStoppedRun(testLog, ignoring: signsPrintedWhilePassing)
         }
 
-        // The baseline passed, so a failed test that is counted is the mutant's, whatever else the log holds.
+        // The baseline passed, so a failed test that is counted is the mutant's, whatever else the log holds. A build
+        // that failed never counts one, so it says more than a build error's marker, which a test's message can hold.
         if TestCommandReport.countsAFailure(in: testLog) {
             return .failed
         }
-        if TestCommandReport.showsABuildError(in: testLog) {
+        // A test can print a marker too, on a line that looks just like the test command's own. A script can build in
+        // each run, and can drop the status, so there every marker counts.
+        let nothingFailedToBuild = statusIsTheTestCommandsOwn && terminationStatusIsSuccess(terminationStatus)
+        let printedByTests = statusIsTheTestCommandsOwn ? buildErrorsPrintedWhilePassing : []
+        if !nothingFailedToBuild, BuildErrorMarker.isIn(testLog, besides: printedByTests) {
             return .buildError
         }
         if TestCommandReport.saysTheTestsFailed(in: testLog) {

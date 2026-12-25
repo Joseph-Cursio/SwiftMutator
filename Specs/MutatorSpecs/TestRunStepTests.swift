@@ -19,6 +19,7 @@ struct TestRunStepTests {
 
     static let failedTest = "Test Case '-[LibTests.LibTests testSum]' failed (0.095 seconds)."
     static let crash = "error: Process 'LibTests.xctest' exited with unexpected signal code 5"
+    static let marker = "Command failed with exit code 1."
     static let run = logs([failedTest])
     static let exits = "    And it exits with status 1\n"
     static let classified = "    When the run is classified\n"
@@ -38,10 +39,17 @@ struct TestRunStepTests {
         Case("    Given the tests run with buck\n", "SwiftPM or xcodebuild, not \"buck\""),
         Case(run + exits + "    Then the outcome is \"mutant survived\"\n", "a When step must come before this"),
         Case(baseline("Executed 3 tests, with 1 failure (0 unexpected) in 0.1 (0.1) seconds"), "doesn't pass"),
+        Case("    Given a script runs the tests\n" + baseline(marker), "doesn't pass"),
+        Case(baseline(marker) + "    And a script runs the tests\n", "doesn't pass"),
+        Case(
+            "    Given a script runs the tests\n    And the tests run with SwiftPM\n",
+            "already run with another command"
+        ),
     ]
 
     static let givens: [String] = [
         run, exits, "    And it reaches the time limit\n", "    And the tests run with xcodebuild\n",
+        "    And a script runs the tests\n",
         "    And stopAtFirstFailure is off\n", baseline("Fatal error"),
     ]
 
@@ -49,6 +57,7 @@ struct TestRunStepTests {
         Case("", "stops at \"\(crash)\""),
         Case("    Given stopAtFirstFailure is off\n    And the tests run with xcodebuild\n", "goes to its end"),
         Case("    Given the tests run with xcodebuild\n    And stopAtFirstFailure is off\n", "goes to its end"),
+        Case("    Given a script runs the tests\n", "goes to its end"),
         Case(baseline("Fatal error"), "goes to its end"),
         Case(baseline("all passed"), "stops at \"\(crash)\""),
     ]

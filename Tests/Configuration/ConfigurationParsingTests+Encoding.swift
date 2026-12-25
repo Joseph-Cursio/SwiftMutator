@@ -134,11 +134,14 @@ extension ConfigurationParsingTests {
         let configuration = configurationWithEveryFieldSet()
         var expected = configuration
         expected.signsPrintedWhilePassing.formUnion([.signal, .trap])
+        expected.buildErrorsPrintedWhilePassing.insert(.bucksFailedCommand)
         XCTAssertEqual(expected.signsPrintedWhilePassing.count, 3, "the fixture's printed failure, and these")
+        XCTAssertEqual(expected.buildErrorsPrintedWhilePassing.count, 2, "the fixture's, and this")
 
         XCTAssertEqual(
             configuration.withoutCounting(signsPrintedIn: [
                 "error: Exited with signal code 4\n", "one\nFatal error: caught by the test", "nothing",
+                "one\nCommand failed with exit code 1.\ntwo",
             ]),
             expected
         )

@@ -150,7 +150,7 @@ first of these that applies decides:
 | What the run shows | Verdict |
 |---|---|
 | Its log counts a failed test or an issue in a whole summary, or in Swift Testing's line for a failed test or suite | Killed by a failed test, whatever the exit status |
-| A line of its log starts with a build error's marker: `xcodebuild: error:`, `error: terminated(`, `error: … failed with a nonzero exit code`, `Command … failed with a nonzero exit code`, `Testing cancelled because the build failed` or `Command failed with exit code 1.` | Build error, even when the log ends with `** TEST FAILED **` |
+| A line of its log starts with a build error's marker: `xcodebuild: error:`, `error: terminated(`, `error: … failed with a nonzero exit code`, `Command … failed with a nonzero exit code`, `Testing cancelled because the build failed` or `Command failed with exit code 1.` | Build error, even when the log ends with `** TEST FAILED **`, unless `swift` or `xcodebuild` itself exits with 0 |
 | Its log says `** TEST FAILED **` | Killed by a failed test, whatever the exit status |
 | It exits with a status other than 0 | Killed by a crash, even when the log shows no crash, or nothing at all |
 | It exits with 0 | Survived, whatever else the log shows, or not covered when [its code never ran](running.md#whether-a-mutants-code-ran) |
@@ -168,9 +168,16 @@ first of these that applies decides:
   issue.`, at the end of a line. So a passing test that prints `done with 1 failure` doesn't kill its
   mutant. A marker can also follow SwiftPM's progress, as in `[7 / 88] Lib`, or what xcbeautify puts
   before an error, such as a cross.
-- **A counted failure outranks a build error's marker**, as a failed test's message can hold one. A
-  passing test whose output has a marker at the start of a line, printed or in the message of a failure
-  it expects, still makes its mutant's run a build error, which the score leaves out.
+- **A counted failure outranks a build error's marker**, as a failed test's message can hold one.
+- **A passing test can print a marker** at the start of a line, too, or have one in the message of a
+  failure it expects. When `executable` is `swift` or `xcodebuild`, a status of 0 shows that the build
+  didn't fail, so the marker decides nothing. A script can drop its test command's status, as one that
+  pipes the output to another command does without `set -o pipefail`. So there the marker still makes the
+  run a build error, which the score leaves out.
+- **A marker the passing baseline printed too doesn't count** when `swift` or `xcodebuild` exits with
+  another status, so a crash is still a kill. SwiftMutator goes by which marker it is, not by the rest
+  of its line, which can hold a path or a time that differs in each run. A script's markers all count,
+  so one whose tests print one with no mutant on usually fails its baseline, and the run stops.
 - **`** TEST FAILED **` is what `xcodebuild test` prints.** SwiftMutator runs mutants with
   `test-without-building`, which prints `** TEST EXECUTE FAILED **` for a failed test and for a crash. So
   there the count decides. With parallel testing there is no count, and a failed test is reported as a

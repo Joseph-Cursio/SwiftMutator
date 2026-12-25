@@ -179,6 +179,7 @@ extension PerformMutationTesting {
         var muterConfiguration = state.selectedMutant == nil ? configured : configured.withoutStoppingAtFirstFailure()
         // A passing run can't show a failed test or a crash, so these tests print text shaped like one. Under a
         // mutant that text could count a timed-out run killed, although every test passed, so it doesn't for this run.
+        // Nor does a build error's marker that they print make a run a build error.
         muterConfiguration = muterConfiguration.withoutCounting(signsPrintedIn: [testLog])
         // Nor does any line stop a run once a line that could is among it: one that starts as a failed test's or a
         // crash's does. The tests such lines show failing don't count among a mutant's failed tests either. Checked

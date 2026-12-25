@@ -67,8 +67,9 @@ struct SimulatorWorkerSetup {
         /// Why the run tests one mutant at a time though it was to have simulators, or workers on this Mac, or nil.
         let unavailable: String?
         /// The effective configuration, with failed-test lines unreliable if a check run printed a line that looks
-        /// like a failed test or a crash, and with what each printed that would count a timed-out run killed in
-        /// `signsPrintedWhilePassing`.
+        /// like a failed test or a crash, with what each printed that would count a timed-out run killed in
+        /// `signsPrintedWhilePassing`, and with the build errors' markers each printed in
+        /// `buildErrorsPrintedWhilePassing`.
         let configuration: MuterConfiguration
         /// The workers the mutants run on, each on its simulator, or all on this Mac, once their check runs have
         /// passed; none when the run tests on the test command's destination, after a fallback too.

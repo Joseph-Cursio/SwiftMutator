@@ -7,13 +7,13 @@ import Foundation
 
 extension MutationTestingDelegate {
     /// Runs `process`, which writes its log to `logFileUrl`, until it exits, its time limit, or, with a `follower` of
-    /// that log, its first failed test or crash.
+    /// that log, its first failed test or crash. `configuration` says how to read its log and its exit status.
     func runTestProcess(
         _ process: Process,
         logFileUrl: URL,
         withTimeout timeout: TimeInterval?,
         following follower: TestLogFollower?,
-        signsPrintedWhilePassing: Set<FailureSign>
+        using configuration: MuterConfiguration
     ) async throws -> TestRun {
         let ending = TestRunEnding()
         let locker = mutatedProjectLocker
@@ -53,7 +53,9 @@ extension MutationTestingDelegate {
             testLog: testExecutionLog,
             terminationStatus: exit.status,
             timeoutExecution: executionResult,
-            signsPrintedWhilePassing: signsPrintedWhilePassing
+            signsPrintedWhilePassing: configuration.signsPrintedWhilePassing,
+            buildErrorsPrintedWhilePassing: configuration.buildErrorsPrintedWhilePassing,
+            statusIsTheTestCommandsOwn: configuration.exitStatusIsTheTestCommandsOwn
         )
         let underXcodebuild = follower?.readsXcodebuildCrashes == true
         let note: String? = switch ending.reason {
