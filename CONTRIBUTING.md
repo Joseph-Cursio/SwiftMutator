@@ -92,6 +92,10 @@ output, update the snapshot file and check the diff. Don't loosen the test.
 `make project` opens the package in Xcode (`xed .`). You can run the unit tests there. Don't run
 the acceptance or regression targets from Xcode: they depend on files the scripts generate.
 
+To run SwiftMutator from Xcode, edit the `swift-mutator` scheme, and under Run set a custom working
+directory, the project to test, in Options, and the command and its flags in Arguments Passed on
+Launch.
+
 ### Package.resolved's pin for Swift 6.3
 
 `Package.resolved` pins `xctest-dynamic-overlay` 1.13.1, which only Swift 6.3 uses, and Swift 6.4
