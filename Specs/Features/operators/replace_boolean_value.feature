@@ -244,7 +244,6 @@ Feature: ReplaceBooleanValue replaces a Bool value with true, and in a second mu
         | a !== b    |
         | a && b     |
         | !isVisible |
-        | !true      |
         | a + 1 < b  |
         | a < b + 1  |
 
@@ -361,7 +360,8 @@ Feature: ReplaceBooleanValue replaces a Bool value with true, and in a second mu
 
   Rule: A literal, and an if or switch that gives a value, are left alone
 
-    FlipBooleanLiteral flips a literal.
+    FlipBooleanLiteral flips a literal, and the one inside a constant such as !true or Bool(false). That does what one
+    of this operator's pair would, and the other would change nothing, so no test could kill it.
 
     Scenario Outline: <value> is left alone
       Given the Swift file:
@@ -377,8 +377,28 @@ Feature: ReplaceBooleanValue replaces a Bool value with true, and in a second mu
         | (false)                            |
         | try true                           |
         | unsafe true                        |
+        | !true                              |
+        | Bool(false)                        |
+        | .init(true)                        |
+        | Bool(!false)                       |
         | if a { b } else { c }              |
         | switch a { case 1: b; default: c } |
+
+    Scenario Outline: In a run, <value> gets one mutant, which flips its literal
+      Given the Swift file:
+        """swift
+        func f() -> Bool { return <value> }
+        """
+      When every operator looks for mutants
+      Then the mutants come from these operators, in any order:
+        | FlipBooleanLiteral |
+      And the mutated code is:
+        | return <mutated> |
+
+      Examples:
+        | value       | mutated    |
+        | !true       | !false     |
+        | Bool(false) | Bool(true) |
 
     Scenario: A return inside an if statement is replaced
       Given the Swift file:
@@ -531,10 +551,10 @@ Feature: ReplaceBooleanValue replaces a Bool value with true, and in a second mu
         | ReplaceBooleanValue |
         | ReplaceBooleanValue |
 
-  Rule: Bool() is false already, so it gets only true
+  Rule: Bool() is false already, so it gets only true, and !Bool() only false
 
-    A second mutant, false, would change nothing, and no test could kill it. FlipBooleanLiteral flips only literals, so
-    the true is kept.
+    A second mutant would change nothing, and no test could kill it. FlipBooleanLiteral flips only literals, so the
+    first is kept.
 
     Scenario Outline: <value> becomes only true
       Given the Swift file:
@@ -554,6 +574,16 @@ Feature: ReplaceBooleanValue replaces a Bool value with true, and in a second mu
         | .init()      |
         | (Bool())     |
 
+    Scenario: !Bool() becomes only false
+      Given the Swift file:
+        """swift
+        func f() -> Bool { return !Bool() }
+        """
+      When ReplaceBooleanValue looks for mutants
+      Then the changes are:
+        | before  | after |
+        | !Bool() | false |
+
     Scenario Outline: <value> becomes true, and in a second mutant false
       Given the Swift file:
         """swift
@@ -567,6 +597,7 @@ Feature: ReplaceBooleanValue replaces a Bool value with true, and in a second mu
 
       Examples:
         | value         |
+        | Bool(flag)    |
         | Bool(text)!   |
         | Bool.random() |
 

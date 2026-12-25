@@ -162,14 +162,6 @@ enum EmptyValue: Equatable {
     }
 }
 
-extension ExprSyntax {
-    /// Whether this is a call of `Bool`'s initializer with no arguments, which makes `false`: `Bool()`, `Swift.Bool()`,
-    /// `Bool.init()`, or `.init()`, which is that where a Bool is expected.
-    var makesFalse: Bool {
-        callsAnInitializerWithNoArguments { $0.standardTypeName(unless: []) == "Bool" }
-    }
-}
-
 private extension ExprSyntax {
     /// Whether this is `T()` or `T.init()`, with no arguments, for a type `isMeant` accepts; or `.init()`, which names
     /// none, and is the expected type's.

@@ -189,6 +189,7 @@ final class ReplaceBooleanValueOperatorTests: MuterTestCase {
     func test_aBoolMadeWithNoArguments_isFalse_soItBecomesOnlyTrue() throws {
         for value in [
             "Bool()", "Swift.Bool()", "Bool.init()", ".init()", "Bool( )", "(Bool())", "try Bool()", "unsafe (Bool())",
+            "(Bool)()", "Bool.self.init()", "Bool(Bool())", "!(!Bool())", "`Bool`()", "Swift.`Bool`()",
         ] {
             for code in ["func f() throws -> Bool { return \(value) }", "struct S { let isOn: Bool = \(value) }"] {
                 let snapshots = try visitor(walking: code).schemataMappings.mutationSchemata.map(\.snapshot)
@@ -198,10 +199,35 @@ final class ReplaceBooleanValueOperatorTests: MuterTestCase {
         }
     }
 
-    func test_aCallThatOnlyLooksLikeAnEmptyBool_getsThePair() throws {
+    func test_aNegatedBoolMadeWithNoArguments_isTrue_soItBecomesOnlyFalse() throws {
+        for value in ["!Bool()", "!(Bool.init())", "Bool(!Bool())"] {
+            XCTAssertEqual(
+                try mutants(of: "func f() -> Bool { return \(value) }"),
+                ["return false"],
+                value
+            )
+        }
+    }
+
+    // `Self` is `Bool` in an extension of it, and something else in a type nested there.
+    func test_selfMadeWithNoArguments_isFalse_onlyInAnExtensionOfBool() throws {
+        let method = "static func f() -> Bool { return Self() }"
+        for (code, after) in [
+            ("extension Bool { \(method) }", ["true"]),
+            ("extension Swift.Bool { \(method) }", ["true"]),
+            ("extension Flag { \(method) }", ["true", "false"]),
+            ("extension Bool { struct Flag { \(method) } }", ["true", "false"]),
+        ] {
+            let snapshots = try visitor(walking: code).schemataMappings.mutationSchemata.map(\.snapshot)
+            XCTAssertEqual(snapshots.map(\.after), after, code)
+        }
+    }
+
+    func test_aCallThatOnlyLooksLikeAConstantBool_getsThePair() throws {
         for value in [
-            "Bool(true)", ".init(isOn)", "Bool { true }", "Flag()", "Flag.init()", "Flags.Bool()", "Bool.random()",
-            "Bool().negated", "!Bool()", "a.Bool()",
+            "Bool(isOn)", ".init(isOn)", "Bool { true }", "Flag()", "Flag(true)", "Flag.init()", "Flags.Bool()",
+            "Bool.random()", "Bool().negated", "a.Bool()", "Bool(\"true\")!", "Bool(truncating: true)", "~true",
+            "Bool(true, false)", "true && Bool()", "Flag.self.init(true)", "Swift.Flag(true)",
         ] {
             XCTAssertEqual(try values(in: "func f() -> Bool { return \(value) }"), [value], value)
         }

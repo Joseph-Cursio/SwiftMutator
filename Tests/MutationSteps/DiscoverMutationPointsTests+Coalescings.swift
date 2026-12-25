@@ -14,6 +14,9 @@ extension DiscoverMutationPointsTests {
             ("func f(d: () -> Double?) -> Double { return d() ?? .zero }\n", "return .zero"),
             ("func f(b: () -> Bool?) -> Bool { return b() ?? Bool() }\n", "return Bool()"),
             ("func f(b: () -> Bool?) -> Bool { return b() ?? .init() }\n", "return .init()"),
+            ("func f(b: () -> Bool?) -> Bool { return b() ?? Bool(false) }\n", "return Bool(false)"),
+            ("func f(b: () -> Bool?) -> Bool { return b() ?? !false }\n", "return !false"),
+            ("extension Bool { func f(b: () -> Bool?) -> Bool { return b() ?? Self() } }\n", "return Self()"),
         ]
     }
 
@@ -54,6 +57,9 @@ extension DiscoverMutationPointsTests {
             [.replaceNilCoalescing],
             [.replaceNilCoalescing],
             [.replaceNilCoalescing, .replaceBooleanValue],
+            [.replaceNilCoalescing, .replaceBooleanValue],
+            [.replaceNilCoalescing, .replaceBooleanValue, .flipBooleanLiteral],
+            [.replaceNilCoalescing, .replaceBooleanValue, .flipBooleanLiteral],
             [.replaceNilCoalescing, .replaceBooleanValue],
         ]
         XCTAssertEqual(coalescedValues.count, expected.count)
@@ -153,11 +159,24 @@ extension DiscoverMutationPointsTests {
             [.replaceReturnValue],
             [.replaceBooleanValue, .replaceBooleanValue],
             [.replaceBooleanValue, .replaceBooleanValue],
+            [.replaceBooleanValue, .flipBooleanLiteral, .replaceBooleanValue],
+            [.replaceBooleanValue, .flipBooleanLiteral, .replaceBooleanValue],
+            [.replaceBooleanValue, .replaceBooleanValue],
         ]
         XCTAssertEqual(coalescedValues.count, expected.count)
         for ((code, _), operators) in zip(coalescedValues, expected) {
             let schemata = try await schemata(discoveredIn: code, by: others)
             XCTAssertEqual(schemata.map(\.mutationOperatorId), operators, code)
+        }
+    }
+
+    // A first `??` falls back on the second, not on the constant at the end, so no other mutant is just that constant.
+    func test_aChainOfCoalescingsThatEndsInAConstantBool_keepsBothBools() async throws {
+        for constant in ["false", "Bool()", "Self()"] {
+            let code = "extension Bool { func f(b: () -> Bool?) -> Bool { return b() ?? b() ?? \(constant) } }\n"
+            let schemata = try await schemata(discoveredIn: code, by: [.replaceNilCoalescing, .replaceBooleanValue])
+            let bools = schemata.filter { $0.mutationOperatorId == .replaceBooleanValue }
+            XCTAssertEqual(bools.map(\.snapshot.after), ["true", "false"], constant)
         }
     }
 

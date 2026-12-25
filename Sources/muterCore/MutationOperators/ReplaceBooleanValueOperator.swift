@@ -5,7 +5,8 @@ import SwiftSyntax
 /// of a body that returns it, or a `let` or `var`'s initial value. The tree has no types, so a value counts when its
 /// type is written as `Bool`, or when the last thing it works out is a comparison, `&&`, `||` or `!` and the type
 /// written, if any, is an optional Bool. Under any other type written, the operator is an overload that gives that
-/// type. `Bool()` is `false` already, so it gets only `true`.
+/// type. `Bool()` is `false` already, so it gets only `true`, and `!Bool()` only `false`. A literal is
+/// FlipBooleanLiteral's, and so is a constant made from one, as `!true` or `Bool(false)`.
 enum ReplaceBooleanValueOperator {
     final class Visitor: MuterVisitor {
         /// Whether to leave a value whose last operator is a comparison, `==`, `!=`, `<`, `<=`, `>` or `>=`, alone, as
@@ -62,9 +63,8 @@ enum ReplaceBooleanValueOperator {
             ]
             // The pair is one value's: a directive that leaves out where either is placed leaves out both.
             guard !mutants.contains(where: { isLeftOutByADirective($0.position, in: value.root) }) else { return next }
-            let unneeded = value.withoutParenthesesOrMarkers.makesFalse
-                ? .false
-                : literalLeftToReplaceNilCoalescing(value)
+            // A constant's own value in its place would change nothing.
+            let unneeded = value.constantBool.map(\.keyword) ?? literalLeftToReplaceNilCoalescing(value)
             for (keyword, position) in mutants where keyword != unneeded {
                 let after = keyword == .true ? "true" : "false"
                 add(
@@ -91,9 +91,9 @@ enum ReplaceBooleanValueOperator {
             return !places.contains { isLeftOutByADirective($0, in: value.root) }
         }
 
-        /// The Bool literal that is the fallback of the whole `??` term `value` is, inside any parentheses, `try` and
-        /// `unsafe`, when ReplaceNilCoalescing mutates it, so its mutant is the one with that literal. A fallback of
-        /// `Bool()` is `false`. Not when a directive leaves that mutant out.
+        /// The Bool that the fallback of the whole `??` term `value` is always gives, as `false`, `!true` or `Bool()`
+        /// does, when ReplaceNilCoalescing mutates it, so its mutant does what the one with that literal does. Not when
+        /// a directive leaves that mutant out.
         private func literalLeftToReplaceNilCoalescing(_ value: ExprSyntax) -> Keyword? {
             guard leavesCoalescingsAlone, let coalescing = NilCoalescing(wholeOf: value) else { return nil }
             if !hasLookedForACoalescingOperator {
@@ -101,13 +101,13 @@ enum ReplaceBooleanValueOperator {
                 hasLookedForACoalescingOperator = true
             }
             guard !declaresACoalescingOperator else { return nil }
-            let fallback = coalescing.fallback.withoutParenthesesOrMarkers
             guard !isLeftOutByADirective(coalescing, in: value.root) else { return nil }
-            if fallback.makesFalse {
-                return .false
-            }
-            guard let literal = fallback.as(BooleanLiteralExprSyntax.self)?.literal.tokenKind else { return nil }
-            return literal == .keyword(.true) ? .true : .false
+            // The fallback as it is in the file, where `Self` can be told to be Bool: the folded one has no parents.
+            // A last `??` in a chain falls back on the last element, and an earlier one on more.
+            guard let last = coalescing.sequence.elements.last,
+                  last.trimmedLength == coalescing.fallback.trimmedLength
+            else { return nil }
+            return last.constantBool?.keyword
         }
 
         /// The literal in place of `value`, kept apart from a name or keyword it would otherwise touch
@@ -118,15 +118,20 @@ enum ReplaceBooleanValueOperator {
     }
 }
 
+private extension ConstantBool {
+    /// The literal of the same value.
+    var keyword: Keyword { value ? .true : .false }
+}
+
 private extension ExprSyntax {
     /// Whether this value is a Bool, as far as the code shows: its type is written as `Bool`, or what it works out last
     /// is a comparison, `&&`, `||` or `!` and no type is written, or an optional Bool is. Any other type written says
-    /// the operator is an overload that gives that type, as a query builder's `==` does. A literal is
-    /// `FlipBooleanLiteral`'s, and an `if` or `switch` expression is left alone, and so are its branches, which aren't
-    /// sites of their own.
+    /// the operator is an overload that gives that type, as a query builder's `==` does. A literal, and a constant made
+    /// from one, is `FlipBooleanLiteral`'s, and an `if` or `switch` expression is left alone, and so are its branches,
+    /// which aren't sites of their own.
     func counts(asABooleanWrittenAs writtenType: TypeSyntax?) -> Bool {
         let core = withoutValueWrapping
-        guard !core.is(BooleanLiteralExprSyntax.self), !core.is(IfExprSyntax.self), !core.is(SwitchExprSyntax.self)
+        guard core.constantBool?.isFromALiteral != true, !core.is(IfExprSyntax.self), !core.is(SwitchExprSyntax.self)
         else {
             return false
         }
