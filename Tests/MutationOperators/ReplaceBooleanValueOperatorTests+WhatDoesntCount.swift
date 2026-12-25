@@ -38,8 +38,21 @@ extension ReplaceBooleanValueOperatorTests {
         ] {
             XCTAssertEqual(try values(in: code), [], code)
         }
-        // A negated literal is a `!`, as a comparison of literals is a comparison.
-        XCTAssertEqual(try values(in: "func f() { let x = !true }"), ["!true"])
+        // A comparison of literals is a comparison.
+        XCTAssertEqual(try values(in: "func f() { let x = true == false }"), ["true == false"])
+    }
+
+    // FlipBooleanLiteral's mutant of the literal inside does what one of the pair would, and the other would change
+    // nothing.
+    func test_aConstantMadeFromALiteral_isLeftAlone() throws {
+        for value in [
+            "!true", "!false", "!(false)", "!(!true)", "Bool(true)", "Bool(false)", "Swift.Bool(true)",
+            "Bool.init(false)", ".init(true)", "(Bool)(false)", "Bool.self.init(true)", "Bool(!false)",
+            "!Bool(true)", "Bool(Bool(true))", "Bool(booleanLiteral: true)", "try (Bool(true))",
+        ] {
+            XCTAssertEqual(try values(in: "func f() throws -> Bool { return \(value) }"), [], value)
+        }
+        XCTAssertEqual(try values(in: "func f() { let x = !true }"), [])
     }
 
     // A closure that doesn't write its return type is mostly a predicate passed to `filter`, `sorted` or `contains`.
