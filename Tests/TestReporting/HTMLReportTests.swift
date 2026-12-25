@@ -164,4 +164,36 @@ final class HTMLReportTests: MuterTestCase {
         XCTAssertTrue(html.contains("<title>not covered</title>"), html)
         XCTAssertFalse(html.contains("skipped (no coverage)"), html)
     }
+
+    // Basket sorts before Price by path, but no test ran it, so it is listed after the files with mutants, as in
+    // the plain, Markdown and JSON reports.
+    func test_filesWithoutCoverage_areListedAfterTheFilesWithMutants_inHTML() {
+        let price = MutationTestOutcome.Mutation.make(
+            testSuiteOutcome: .passed,
+            point: .make(filePath: "/project_mutated/Sources/Price.swift", position: 3),
+            mutatedProjectDirectoryURL: URL(fileURLWithPath: "/project_mutated")
+        )
+        let outcome = MutationTestOutcome(
+            mutations: [price],
+            coverage: .make(percent: 50, filesWithoutCoverage: ["/project_mutated/Sources/Basket.swift"]),
+            mutatedProjectPath: "/project_mutated"
+        )
+
+        let html = sut.report(from: outcome)
+
+        let applied = html.range(of: "<table id=\"applied-operators\">").map { $0.lowerBound ..< html.endIndex }
+        let priceRow = "<td class=\"left-aligned\">Sources/Price.swift</td>"
+        let basketRow = "<td class=\"left-aligned\">Sources/Basket.swift</td>"
+        guard
+            let scoredPrice = html.range(of: priceRow)?.lowerBound,
+            let scoredBasket = html.range(of: basketRow)?.lowerBound,
+            let applied,
+            let appliedPrice = html.range(of: "Sources/Price.swift:", range: applied)?.lowerBound,
+            let appliedBasket = html.range(of: basketRow, range: applied)?.lowerBound
+        else {
+            return XCTFail(html)
+        }
+        XCTAssertLessThan(scoredPrice, scoredBasket, "The scores by file list Basket before Price")
+        XCTAssertLessThan(appliedPrice, appliedBasket, "The list of every mutant lists Basket before Price")
+    }
 }
