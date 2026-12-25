@@ -31,8 +31,9 @@ extension ExprSyntax {
     /// Whether this needs its type from where it is, as Swift can't tell it from the expression alone, or would
     /// give it a default that needn't be the left side's, inside any parentheses, `try`, `await`, `unsafe` and prefix
     /// operators: `nil`, a number, string or regex literal, an array or dictionary literal, a closure, an implicit
-    /// member such as `.zero` or `.init()`, and operators between such terms, as in `0 + 1`. `true` and `false` are
-    /// always Bools.
+    /// member such as `.zero` or `.init()`, operators between such terms, as in `0 + 1`, a ternary whose branches all
+    /// do, and a tuple with an element that does. `true` and `false` are always Bools, and so are a comparison, `&&`
+    /// and `||`, whatever they compare.
     var takesItsTypeFromItsContext: Bool {
         // The terms still to look at, listed rather than recursed into: a chain of operators folds into a tree as deep
         // as the chain is long, and a generated one can overflow a discovery thread's stack.
@@ -41,10 +42,15 @@ extension ExprSyntax {
             let core = term.withoutParenthesesOrAnyMarker
             if let prefix = core.as(PrefixOperatorExprSyntax.self) {
                 terms.append(prefix.expression)
+            } else if let branches = core.ternaryBranches {
+                terms += branches
+            } else if let elements = core.elementsOfATuple {
+                guard elements.contains(where: \.takesItsTypeFromItsContext) else { return false }
             } else if let infix = core.as(InfixOperatorExprSyntax.self) {
                 guard infix.operator.is(BinaryOperatorExprSyntax.self) else { return false }
                 terms += [infix.leftOperand, infix.rightOperand]
             } else if let sequence = core.as(SequenceExprSyntax.self) {
+                guard !sequence.elements.contains(where: \.alwaysGivesABool) else { return false }
                 terms += sequence.elements.filter { !$0.is(BinaryOperatorExprSyntax.self) }
             } else if !core.isALiteralOrImplicitMember {
                 return false
@@ -77,18 +83,59 @@ extension ExprSyntax {
         return nil
     }
 
-    /// Whether Swift can't give this a type alone, inside any parentheses, `try`, `await` and `unsafe`: `nil`, an empty
-    /// array or dictionary literal, an implicit member such as `.zero`, or a closure. A number or string literal, or
-    /// one with elements, has a default type of its own.
+    /// Whether Swift can't give this a type alone, inside any parentheses, `try`, `await` and `unsafe`: `nil`, an
+    /// implicit member such as `.zero`, a closure, an array literal with no element that has a type, an empty one
+    /// included, a dictionary literal with no key, or no value, that has one, a ternary with no branch that has one,
+    /// and a tuple with an element that has none. A number or string literal has a default type of its own, and one
+    /// element or branch with a type gives it to the others: `[.zero, size]` is an array of what `size` is.
     var hasNoTypeOfItsOwn: Bool {
-        let core = withoutParenthesesOrAnyMarker
-        if let array = core.as(ArrayExprSyntax.self) {
-            return array.elements.isEmpty
+        // Listed rather than recursed into, as in `takesItsTypeFromItsContext`: a chain of ternaries can be long. The
+        // rest goes only as deep as the brackets in the code do.
+        var terms = [self]
+        while let term = terms.popLast() {
+            let core = term.withoutParenthesesOrAnyMarker
+            if let branches = core.ternaryBranches {
+                terms += branches
+            } else if let array = core.as(ArrayExprSyntax.self) {
+                terms += array.elements.map(\.expression)
+            } else if let dictionary = core.as(DictionaryExprSyntax.self) {
+                guard dictionary.hasNoTypeOfItsOwn else { return false }
+            } else if let elements = core.elementsOfATuple {
+                guard elements.contains(where: \.hasNoTypeOfItsOwn) else { return false }
+            } else if !core.is(NilLiteralExprSyntax.self), !core.is(ClosureExprSyntax.self),
+                      !core.isRootedInAnImplicitMember {
+                return false
+            }
         }
-        if let dictionary = core.as(DictionaryExprSyntax.self), case .colon = dictionary.content {
-            return true
-        }
-        return core.is(NilLiteralExprSyntax.self) || core.is(ClosureExprSyntax.self) || core.isRootedInAnImplicitMember
+        return true
+    }
+
+    /// What this gives when it is a ternary, one value for each branch, those of a ternary in the last branch too; nil
+    /// when it isn't one. Only the sequence around a `??` is folded, and a ternary in its fallback is in parentheses,
+    /// as `??` binds tighter, so it is still as the file has it: `isOn ? a : isOff ? b : c` is the one sequence `isOn`,
+    /// `? a :`, `isOff`, `? b :`, `c`, whose last branch is all that follows the last `:`.
+    private var ternaryBranches: [ExprSyntax]? {
+        guard let elements = self.as(SequenceExprSyntax.self).map({ Array($0.elements) }),
+              let last = elements.lastIndex(where: { $0.is(UnresolvedTernaryExprSyntax.self) })
+        else { return nil }
+        let rest = elements[(last + 1)...]
+        let lastBranch = rest.count == 1
+            ? Array(rest)
+            : [ExprSyntax(SequenceExprSyntax(elements: ExprListSyntax(Array(rest))))]
+        return elements.compactMap { $0.as(UnresolvedTernaryExprSyntax.self)?.thenExpression } + lastBranch
+    }
+
+    /// The values in this tuple, when it is one of two or more, as `(0, 1)`; one is only a value in parentheses.
+    private var elementsOfATuple: [ExprSyntax]? {
+        guard let elements = self.as(TupleExprSyntax.self)?.elements, elements.count > 1 else { return nil }
+        return elements.map(\.expression)
+    }
+
+    /// Whether this is an operator that gives a Bool whatever is on either side of it. Each binds less tightly than
+    /// `??`, so in a fallback it is in parentheses, in a sequence that isn't folded, as a ternary is.
+    private var alwaysGivesABool: Bool {
+        guard let name = self.as(BinaryOperatorExprSyntax.self)?.operator.text else { return false }
+        return ["==", "!=", "<", "<=", ">", ">=", "===", "!==", "~=", "&&", "||"].contains(name)
     }
 
     /// The expression inside any parentheses, `try`, `await` and `unsafe` (`withoutParenthesesOrMarkers`), and inside
@@ -140,5 +187,13 @@ extension ExprSyntax {
             stack.append(contentsOf: node.children(viewMode: .sourceAccurate))
         }
         return false
+    }
+}
+
+private extension DictionaryExprSyntax {
+    /// Whether no key, or no value, has a type of its own (`ExprSyntax.hasNoTypeOfItsOwn`), as in an empty one.
+    var hasNoTypeOfItsOwn: Bool {
+        guard let elements = content.as(DictionaryElementListSyntax.self) else { return true }
+        return elements.allSatisfy(\.key.hasNoTypeOfItsOwn) || elements.allSatisfy(\.value.hasNoTypeOfItsOwn)
     }
 }

@@ -67,7 +67,7 @@ Confirmed by running on 2026-12-23, for ReplaceNilCoalescing, and now pinned in 
 - Any operator that isn't Swift's own keeps a `??` in its sequence from being replaced, even one the file declares with its precedence, and `return(a) ?? .low` becomes `return.low`. Docs/mutation_operators.md said neither (#385), and now does. **(run)**
 - Docs/mutation_operators.md said that a test which only ever gives the left side a value can't tell `a ?? b` from `b`. It can, when the value differs from the fallback. It also said that everything left alone wouldn't compile, where `let y = 0` and `([]).isEmpty` do. Both are now put right. Checked with the compiler. **(run)**
 - A `muter:` comment that left out only the line with the `??` left `return a ?? 0` with no mutant from any operator. Fixed with #460. **(run)**
-- A ternary or an array made only of implicit members, as `on ? .zero : .unit` or `[.zero]`, is put where nothing gives it a type, and doesn't compile. Not fixed: #465, `@wip` in the feature. **(run)**
+- A ternary or an array made only of implicit members, as `on ? .zero : .unit` or `[.zero]`, is put where nothing gives it a type, and doesn't compile. Fixed since, for #465: it is left alone, as is a tuple with such a value in it, and the feature pins it. **(run)**
 
 Confirmed by running on 2026-12-23, for SwapTernary, and now pinned in Specs/Features/operators/swap_ternary.feature:
 

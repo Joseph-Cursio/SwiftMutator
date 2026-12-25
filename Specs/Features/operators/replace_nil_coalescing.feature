@@ -336,9 +336,13 @@ Feature: ReplaceNilCoalescing replaces a ?? b with its fallback, b
         | x ?? 9        | g(xs.map { x in x ?? 9 })                   |
         | x.names ?? [] | g(xs.map { (x) -> [Int] in x.names ?? [] }) |
 
-    # Nothing gives .zero its type in either, so the mutants are build errors: #465.
-    @wip
-    Scenario Outline: <code> is left alone, as its fallback is made only of values with no type
+  Rule: A fallback made of several values has a type if one of them gives it
+
+    Nothing gives `.zero` its type in `let y = on ? .zero : .unit` or in `[.zero].count`, so neither compiles. In
+    `on ? .zero : size` or `[.zero, size]`, `size` does. A tuple's values each need their own. In a `let`, a number,
+    string, array or dictionary literal doesn't count as having a type, so `on ? 0 : 1` is left alone there.
+
+    Scenario Outline: <code> is left alone
       Given the Swift file:
         """swift
         func f() { <code> }
@@ -347,9 +351,44 @@ Feature: ReplaceNilCoalescing replaces a ?? b with its fallback, b
       Then there are no mutants
 
       Examples:
-        | code                              |
-        | let y = x ?? (on ? .zero : .unit) |
-        | g((x ?? [.zero]).count)           |
+        | code                                          |
+        | let y = x ?? (on ? .zero : .unit)             |
+        | let y = x ?? (on ? .zero : off ? .unit : nil) |
+        | let y = x ?? (on ? 0 : 1)                     |
+        | let y = x ?? (.zero, size)                    |
+        | g((x ?? (on ? .zero : .unit)).width)          |
+        | g((x ?? [.zero]).count)                       |
+        | g((x ?? [1: .zero]).count)                    |
+        | g(xs.map { x in x.sizes ?? [.zero] })         |
+
+    Scenario Outline: <before> is replaced in <code>
+      Given the Swift file:
+        """swift
+        func f() { <code> }
+        """
+      When ReplaceNilCoalescing looks for mutants
+      Then the changes are:
+        | before   |
+        | <before> |
+
+      Examples:
+        | before                               | code                                         |
+        | x ?? (on ? .zero : size)             | let y = x ?? (on ? .zero : size)             |
+        | x ?? (on ? .zero : off ? size : nil) | let y = x ?? (on ? .zero : off ? size : nil) |
+        | x ?? (on ? .zero : size)             | g((x ?? (on ? .zero : size)).width)          |
+        | x ?? (on ? 0 : 1)                    | g((x ?? (on ? 0 : 1)).description)           |
+        | x ?? [.zero, size]                   | g((x ?? [.zero, size]).count)                |
+        | x ?? [1: .zero, 2: size]             | g((x ?? [1: .zero, 2: size]).count)          |
+
+    # A comparison is a Bool, whatever it compares.
+    Scenario: A comparison of literals has a type of its own
+      Given the Swift file:
+        """swift
+        func f() { let y = x ?? ("\(state)" == "ready") }
+        """
+      When ReplaceNilCoalescing looks for mutants
+      Then the mutated code is:
+        | let y = ("\(state)" == "ready") |
 
   Rule: A try or await stays, and the ?? is left alone where nothing would be left for it to cover
 
