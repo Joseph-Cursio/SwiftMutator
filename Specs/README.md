@@ -34,6 +34,7 @@ Specs/
       swap_ternary.feature                     swaps the two branches of a ternary
     exclusions/      the ways code is left out of a run, so far:
       compiler_directives.feature              drops the mutants in a #if branch the build doesn't compile
+      coverage.feature                         leaves out the code, and the files, no test ran
       muter_directives.feature                 leaves out what a muter: comment covers
       no_place_for_a_switch.feature            drops the mutants in code that can't hold a switch and compile
     outcomes/        what a run makes of its results, so far:
@@ -49,7 +50,7 @@ Specs/
   MutatorSpecs/      the muterSpecs target: the step definitions, their own tests, and the tests that run every feature
 ```
 
-Planned, from a mapping of the whole tool: `shared/` (how operators split the work, and where a report places each mutant), the rest of `exclusions/` (coverage, file excludes, choosing operators), `schemata/`, and the rest of `outcomes/` (flaky tests).
+Planned, from a mapping of the whole tool: `shared/` (how operators split the work, and where a report places each mutant), the rest of `exclusions/` (file excludes, choosing operators), `schemata/`, and the rest of `outcomes/` (flaky tests).
 
 The parser and runner are [SwiftGherkin](https://github.com/Joseph-Cursio/SwiftGherkin)'s, not Cucumber's: a package with no dependencies of its own, which only the muterSpecs target uses, so the specs run in Swift Testing wherever the unit tests do. The features need little of Gherkin, so it reads English keywords only, and its step phrases are a subset of Cucumber Expressions (STEPS.md says which). It is stricter than Cucumber wherever a slip would let a scenario pass having checked nothing: a scenario with no steps fails, an outline needs at least one example row, and a line under a Scenario, Background or Examples that looks like a step or keyword written wrongly (`then` in lower case, `Scenario` without its colon) is a parse error, not description.
 
@@ -98,6 +99,9 @@ That is every operator. Of the ways code is left out:
   whose mutants are dropped, and which it can't tell about, whose mutants stay.
 - [No place for a switch](Features/exclusions/no_place_for_a_switch.feature): where a mutant goes
   outside a function's body, and the code that can't hold one, whose mutants are dropped too.
+- [Coverage](Features/exclusions/coverage.feature): which mutants are left out because the tests
+  never ran the code they change, down to one branch of a ternary, and which files are left out
+  whole, by `coverageThreshold` or because the coverage data doesn't name them.
 
 Of what a run makes of its results:
 

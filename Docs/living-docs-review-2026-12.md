@@ -169,6 +169,16 @@ Checked on 2026-12-24, for what stops a run, and now pinned in Specs/Features/ou
 - The statuses are those of errors the scenarios make, not of runs that meet them, but for a failed baseline, the build errors and the mutants never switched on, which run SwiftMutator's own mutation testing. **(run)**
 - Left to the unit tests: a stop by a signal, the build errors that don't count because the mutant was taken out of the build or because the run was resumed, that a run with xcodebuild or of a test plan goes on when no run shows whether code ran, the fallback to one worker when the default count's copies fail, what the results file and `summary.json` record of a stop, and the statuses of `report`.
 
+Checked on 2026-12-25, for code no test ran, and now pinned in Specs/Features/exclusions/coverage.feature:
+
+- The plan's behaviours all hold: coverage is judged by the code a mutant changes, so a ternary with one branch unrun is still swapped, and a `??` whose fallback never ran is still replaced; RemoveSideEffects goes by the statement it removes; and a file at or below `coverageThreshold` is left out. **(run)**
+- The code in the scenarios about code no test ran was also compiled and run with Swift's own coverage, which left out the same mutants. **(run)**
+- Coverage doesn't show all code that never ran: a later condition of an `if` or `guard`, and the arguments of an optional call, have no count of their own, so their mutants are made when the code around them ran. **(run)**
+- Docs/configuration.md said that a file with no lines to run is never left out. With `swift test` the data doesn't name such a file, as one of protocols alone, so it is left out, though it has nothing to mutate. It also said that only the files the data names are kept, and left out the exception for values. Both are corrected. **(run)**
+- A file the coverage data doesn't name is left out, unless it holds only globals' and static properties' values and is beside one the data names, as Docs/what-gets-mutated.md says. **(run)**
+- Open question: a mutant with no place for a switch in code no test ran is counted nowhere, though without coverage it is counted as dropped (item 21 below, #390). That is `@undecided` in the feature. **(run)**
+- Left to the unit tests: that a file the data names with no lines to run isn't at or below any threshold, that a file of values in a folder the tests don't use is left out, that a run with `--baseline` compares the mutants coverage left out, how the counts Swift gets wrong, as in a result builder, are worked out again; code that ran inside code that didn't, as a local function's; code shared by two binaries; and that a file coverage leaves out whole reports no drops.
+
 ## Where the docs and the code disagree
 
 **Operators**
