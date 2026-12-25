@@ -59,7 +59,8 @@ final class TestSuiteResultParsingTests: MuterTestCase {
     }
 
     // The rules for a run that ended by itself, in order, as Docs/results-and-logs.md gives them: a counted failure, a
-    // build error's marker, `** TEST FAILED **`, then the exit status, whatever else the log says.
+    // build error's marker, `** TEST FAILED **`, then the exit status, whatever else the log says. A script ran these:
+    // see `test_aMarkerInARunWhoseStatusIsTheTestCommandsOwn_isATestsTextIfTheStatusIs0`.
     func test_aFinishedRun_isClassifiedByTheFirstRuleThatApplies() {
         let buildError = "Testing cancelled because the build failed.\n"
         let failure = "Executed 3 tests, with 1 failure (0 unexpected) in 0.1 (0.1) seconds\n"

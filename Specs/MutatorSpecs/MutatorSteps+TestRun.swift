@@ -16,6 +16,9 @@ extension MutatorSteps {
         try registry.define("the tests run with {word}") { world, context in
             try world.testRun.runTests(with: context.arguments[0].text)
         }
+        try registry.define("a script runs the tests") { world, _ in
+            try world.testRun.runTestsWithAScript()
+        }
         try registry.define("stopAtFirstFailure is off") { world, _ in
             try world.testRun.goToTheEnd()
         }

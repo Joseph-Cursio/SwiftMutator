@@ -37,6 +37,18 @@ final class ConfigurationParsingTests: MuterTestCase {
         XCTAssertEqual(configuration.buildSystem, .xcodebuild)
     }
 
+    func test_theExitStatusIsTheTestCommandsOwn_onlyIfExecutableIsSwiftOrXcodebuild() {
+        for (executable, isItsOwn) in [
+            "/usr/bin/swift": true, "swift": true, "/usr/bin/xcodebuild": true,
+            "/project/run-tests.sh": false, "/usr/bin/xcrun": false, "/project/swift.sh": false,
+        ] {
+            for buildSystem in [nil, BuildSystem.swift, .xcodebuild] {
+                let configuration = MuterConfiguration(executable: executable, arguments: [], buildSystem: buildSystem)
+                XCTAssertEqual(configuration.exitStatusIsTheTestCommandsOwn, isItsOwn, executable)
+            }
+        }
+    }
+
     func test_explicitBuildSystem_overridesWrapperExecutableName() throws {
         // A wrapper executable whose filename isn't `xcodebuild` would otherwise resolve to `.unknown`;
         // the explicit `buildSystem:` key forces the correct build system.

@@ -27,6 +27,10 @@ struct ScenarioTestRun {
         ),
     ]
 
+    /// A script that runs the tests, which SwiftMutator knows nothing of.
+    private static let script = MuterConfiguration(executable: "/bin/run-tests.sh", arguments: [])
+
+    private var hasATestCommand = false
     private var log: String?
     private var end: End?
     private var baselineLog: String?
@@ -59,8 +63,23 @@ struct ScenarioTestRun {
             let names = Self.testCommands.map(\.key).joined(separator: " or ")
             throw StepFailure("The tests can run with \(names), not \"\(name)\".")
         }
+        try run(command)
+    }
+
+    /// `Given a script runs the tests`.
+    mutating func runTestsWithAScript() throws {
+        try requireNotClassified()
+        try run(Self.script)
+    }
+
+    private mutating func run(_ command: MuterConfiguration) throws {
+        guard !hasATestCommand else {
+            throw StepFailure("The tests already run with another command.")
+        }
+        hasATestCommand = true
         let goesToItsEnd = configuration.stopAtFirstFailure == .disabled
         configuration = goesToItsEnd ? command.withoutStoppingAtFirstFailure() : command
+        try requirePassingBaseline()
     }
 
     /// `Given stopAtFirstFailure is off`.
@@ -69,14 +88,25 @@ struct ScenarioTestRun {
         configuration = configuration.withoutStoppingAtFirstFailure()
     }
 
-    /// `Given the passing baseline logs:`. One that didn't pass would have ended mutation testing before any mutant.
+    /// `Given the passing baseline logs:`.
     mutating func writeBaseline(_ text: String) throws {
         try requireNotClassified()
-        let outcome = TestSuiteOutcome.from(testLog: text, terminationStatus: 0)
+        baselineLog = "\(text)\n"
+        try requirePassingBaseline()
+    }
+
+    /// A baseline that didn't pass would have ended mutation testing before any mutant. Whether one does can depend on
+    /// the test command, so this is checked again when that changes.
+    private func requirePassingBaseline() throws {
+        guard let baselineLog else { return }
+        let outcome = TestSuiteOutcome.from(
+            testLog: baselineLog,
+            terminationStatus: 0,
+            statusIsTheTestCommandsOwn: configuration.exitStatusIsTheTestCommandsOwn
+        )
         guard outcome == .passed else {
             throw StepFailure("A baseline with this log doesn't pass: it is \"\(outcome.asMutationTestOutcome)\".")
         }
-        baselineLog = "\(text)\n"
     }
 
     /// `When the run is classified`: follows the log as a run does, unless a mutant's run goes to its end, then judges
@@ -116,7 +146,9 @@ struct ScenarioTestRun {
                 testLog: log,
                 terminationStatus: status,
                 timeoutExecution: try ending.executionResult(),
-                signsPrintedWhilePassing: configuration.signsPrintedWhilePassing
+                signsPrintedWhilePassing: configuration.signsPrintedWhilePassing,
+                buildErrorsPrintedWhilePassing: configuration.buildErrorsPrintedWhilePassing,
+                statusIsTheTestCommandsOwn: configuration.exitStatusIsTheTestCommandsOwn
             ),
             stoppingLine: ending.reason.flatMap(Self.line)
         )

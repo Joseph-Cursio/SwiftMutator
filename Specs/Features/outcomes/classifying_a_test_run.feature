@@ -169,7 +169,7 @@ Feature: What a mutant's test run says of the mutant
       When the run is classified
       Then the outcome is "mutant killed (test failure)"
 
-    Scenario Outline: A log with "<marker>" is a build error, whatever the status
+    Scenario Outline: A log with "<marker>" is a build error
       Given a mutant's test run logs:
         """
         <line>
@@ -185,7 +185,6 @@ Feature: What a mutant's test run says of the mutant
         | failed with a nonzero exit code            | Command CompileSwift failed with a nonzero exit code | 65     |
         | Testing cancelled because the build failed | Testing cancelled because the build failed.          | 65     |
         | Command failed with exit code 1.           | Command failed with exit code 1.                     | 1      |
-        | Testing cancelled because the build failed | Testing cancelled because the build failed.          | 0      |
 
     Scenario: A build error is one even when the log says that the tests failed
       Given a mutant's test run logs:
@@ -215,8 +214,37 @@ Feature: What a mutant's test run says of the mutant
         | its message              | SumTests.swift:5: error: -[LibTests.LibTests testSum] : failed - The output is |
         | what another test prints | Test Case '-[LibTests.LibTests testPrint]' started.                            |
 
-    Scenario Outline: A build error's marker inside <what> decides nothing
-      Given a mutant's test run logs:
+    # Neither ends with 0 after a build that failed, so a test printed it.
+    Scenario Outline: A build error's marker decides nothing when <command> itself exits with 0
+      Given the tests run with <command>
+      And a mutant's test run logs:
+        """
+        Command failed with exit code 1.
+        ✔ Test run with 6 tests in 1 suite passed after 0.001 seconds.
+        """
+      And it exits with status 0
+      When the run is classified
+      Then the outcome is "mutant survived"
+
+      Examples:
+        | command    |
+        | SwiftPM    |
+        | xcodebuild |
+
+    # A script can drop its test command's status, as one that pipes the output to another command does.
+    Scenario: A script's run with a build error's marker is a build error even when it exits with 0
+      Given a script runs the tests
+      And a mutant's test run logs:
+        """
+        Testing cancelled because the build failed.
+        """
+      And it exits with status 0
+      When the run is classified
+      Then the outcome is "build error"
+
+    Scenario Outline: A build error's marker inside <what> decides nothing, even in a script's run
+      Given a script runs the tests
+      And a mutant's test run logs:
         """
         <line>
         ✔ Test run with 6 tests in 1 suite passed after 0.001 seconds.
@@ -230,10 +258,28 @@ Feature: What a mutant's test run says of the mutant
         | a line that a test prints | log: Command failed with exit code 1. |
         | a known issue's comment   | ↳ Command failed with exit code 1.    |
 
-    # The line can't be told from the test command's own. Should a passing summary outrank it, as a failing one does?
+    # The rest of the line can differ in each run, as the path of a temporary folder does here.
+    Scenario: A build error's marker that the passing baseline printed too doesn't hide a crash
+      Given the passing baseline logs:
+        """
+        error: SwiftCompile /tmp/A1B2/Broken.swift failed with a nonzero exit code
+        ✔ Test run with 6 tests in 1 suite passed after 0.001 seconds.
+        """
+      And stopAtFirstFailure is off
+      And a mutant's test run logs:
+        """
+        error: SwiftCompile /tmp/C3D4/Broken.swift failed with a nonzero exit code
+        error: Process 'LibTests.xctest' exited with unexpected signal code 5
+        """
+      And it exits with status 1
+      When the run is classified
+      Then the outcome is "mutant killed (runtime error)"
+
+    # The line can't be told from the test command's own, and the script may have dropped a failed build's status.
     @undecided
-    Scenario: A passing test that prints a build error's marker on a line of its own makes the run a build error
-      Given a mutant's test run logs:
+    Scenario: A passing test that prints a build error's marker on a line of its own makes a script's run a build error
+      Given a script runs the tests
+      And a mutant's test run logs:
         """
         Command failed with exit code 1.
         ✔ Test run with 6 tests in 1 suite passed after 0.001 seconds.
