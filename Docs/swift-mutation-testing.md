@@ -8,12 +8,7 @@ of the four issues this project's maintainer reported to it
 [#135](https://github.com/ericodx/swift-mutation-testing/issues/135),
 [#187](https://github.com/ericodx/swift-mutation-testing/issues/187),
 [#188](https://github.com/ericodx/swift-mutation-testing/issues/188)) was closed within about a
-day, three of them with a fix. It has things SwiftMutator doesn't, among them:
-
-- on SwiftPM packages, recovery from mutants that don't compile, without giving up its shared
-  build;
-- a quality gate for CI: a minimum score, and no new survivors against a committed baseline;
-- a SonarQube report.
+day, three of them with a fix. It has things SwiftMutator doesn't, such as a SonarQube report.
 
 Its default run uses three of its seven operators: logical operators, negated conditions and
 swapped ternaries. So by default it doesn't replace relational operators, as in `==` becoming `!=`,

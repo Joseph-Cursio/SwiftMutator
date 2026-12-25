@@ -157,8 +157,9 @@ when the lock file shows them, and leaves everything as it was. The lock has the
 before the copy's name ended in `.noindex`, so an older SwiftMutator, running in
 `<project>_mutated`, and this one exclude each other too. This one names the older run's folder,
 `<project>_mutated`, but an older one it refuses names its own, not `<project>_mutated.noindex`.
-It exits with status 6: run the same command again once that run has ended. A test plan has a copy
-of its own, `<project>_plan.noindex`, locked by `<project>_plan.lock`, as `run --mutant` has
+It exits with status 6: run the same command again once that run has ended. A
+[test plan](running.md#test-plans) has a copy of its own, `<project>_plan.noindex`, locked by
+`<project>_plan.lock`, as [`run --mutant`](running.md#testing-one-mutant) has
 `<project>_mutant.noindex`, so a run of the project and a run of its plan don't exclude each other,
 and neither removes the other's copy. The lock goes when SwiftMutator exits, however it exits, so it never needs clearing; the
 file stays, made with the permissions your umask gives new files, so anyone who can remove the copy

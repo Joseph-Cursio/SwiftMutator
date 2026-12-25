@@ -31,14 +31,16 @@ The mutation score is the share of mutants caught, which
 [isn't code coverage](Docs/mutation_score_vs_test_code_coverage.md).
 
 SwiftMutator tests SwiftPM packages and xcodebuild projects, for any platform xcodebuild tests on.
-Another test command, such as `make` or `fastlane`, runs as it is, without coverage, workers or
-`stopAtFirstFailure`. Only Swift files are mutated: Objective-C code is tested, never mutated.
+Another test command, such as `make` or `fastlane`, runs as it is, without coverage, parallel workers
+or stopping at the first failed test. Only Swift files are mutated: Objective-C code is tested, never
+mutated.
 
 ## Install
 
 SwiftMutator has no release or Homebrew formula yet
 ([#121](https://github.com/Joseph-Cursio/SwiftMutator/issues/121)), so build it from source. That
-needs Xcode 26.6 or later, on macOS 15.6 or later. The binary it builds runs on macOS 13 or later.
+needs Xcode 26.6 or later, which runs on macOS 26.2 or later. The binary it builds runs on macOS 13
+or later.
 
 ```bash
 git clone https://github.com/Joseph-Cursio/SwiftMutator.git
@@ -51,8 +53,8 @@ make install prefix=$(brew --prefix)  # or into Homebrew's bin
 `make uninstall`, with the same `prefix`, removes it.
 
 As a run starts, it asks GitHub's API whether there is a newer release, which `--skip-update-check`
-skips. That is the only request SwiftMutator makes itself, though your test command may make its own.
-It sends nothing about your code, and SwiftMutator collects no analytics.
+skips. That is the only request SwiftMutator makes itself, and it sends nothing about your code,
+though your test command may make its own. SwiftMutator collects no analytics.
 
 ## Quick start
 
@@ -62,7 +64,8 @@ swift-mutator init      # writes muter.conf.yml, with the test command it guesse
 swift-mutator run       # tests a copy of the project, and prints a report
 ```
 
-Check that the command `init` wrote runs your tests, and that they pass. For a package, it is:
+Check that the command `init` wrote runs your tests, and that they pass. For a package, it is usually
+this, with the path of your own `swift`:
 
 ```yaml
 executable: /usr/bin/swift
@@ -71,8 +74,12 @@ arguments:
 ```
 
 The file lists every other key too, commented out, with what it does.
-[Setting up](Docs/getting-started.md#setting-up) says how `init` chooses the command, and what to add
-for packages with plugins or macros. To read a report, start with
+[Setting up](Docs/getting-started.md#setting-up) says how `init` chooses the command, and what an
+Xcode project that uses package plugins or macros needs.
+
+A run leaves two folders beside the project: [the copy it tested
+in](Docs/getting-started.md#the-copy-a-run-tests-in), `MyProject_mutated.noindex`, and its logs,
+`MyProject_muter_logs`. To read a report, start with
 [Triaging survivors](Docs/reports.md#triaging-survivors).
 
 ## Before a long run
