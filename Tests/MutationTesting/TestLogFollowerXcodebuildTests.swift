@@ -55,6 +55,22 @@ final class TestLogFollowerXcodebuildTests: XCTestCase {
         XCTAssertEqual(stop, .failedTest(line: issue))
     }
 
+    // xcodebuild's output has an invisible character, U+200B, at the start of some lines, up to several times.
+    func test_underXcodebuild_aLineAfterZeroWidthSpaces_stopsIt_andIsNamedWithoutThem() async throws {
+        let issue = "✘ Test parse() recorded an issue at ParserTests.swift:8:5: Expectation failed: 1 == 2"
+        try write("\u{200B}◇ Test parse() started.\n\u{200B}\u{200B}\(issue)\n")
+
+        let failure = await firstStop(underXcodebuild: true)
+
+        XCTAssertEqual(failure, .failedTest(line: issue))
+
+        try write("◇ Test parse() started.\n\u{200B}\(trapLine)\n")
+
+        let crash = await firstStop(underXcodebuild: true)
+
+        XCTAssertEqual(crash, .crashed(line: trapLine))
+    }
+
     // Parallel testing's line reads the same for a crash and a failed test, so it never stops a run; nor do text that
     // only mentions a trap, or the restart line inside another line.
     func test_underXcodebuild_parallelTestingsLinesAndTextInsideOtherLines_dontStopIt() async throws {
