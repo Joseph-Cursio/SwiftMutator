@@ -15,6 +15,7 @@ enum MutationOperator {
         case replaceBooleanValue = "ReplaceBooleanValue"
         case replaceReturnValue = "ReplaceReturnValue"
         case replaceNilCoalescing = "ReplaceNilCoalescing"
+        case swapRange = "SwapRangeOperator"
 
         var visitor: VisitorInitializer {
             switch self {
@@ -50,6 +51,9 @@ enum MutationOperator {
 
             case .replaceNilCoalescing:
                 return { ReplaceNilCoalescingOperator.Visitor(sourceCodeInfo: $1, configuration: $0, coverage: $2) }
+
+            case .swapRange:
+                return { SwapRangeOperator.Visitor(sourceCodeInfo: $1, configuration: $0, coverage: $2) }
             }
         }
 
@@ -71,6 +75,7 @@ enum MutationOperator {
             case .replaceBooleanValue: "Replace Boolean Value"
             case .replaceReturnValue: "Replace Return Value"
             case .replaceNilCoalescing: "Replace Nil Coalescing"
+            case .swapRange: "Swap Range Operator"
             }
         }
 
@@ -112,6 +117,9 @@ enum MutationOperator {
             case .replaceNilCoalescing:
                 return "Replaces a nil-coalescing expression with its fallback, so the code always takes the value on "
                     + "the right."
+
+            case .swapRange:
+                return "Swaps a range that includes its end for one that stops before it, and the other way round."
             }
         }
     }

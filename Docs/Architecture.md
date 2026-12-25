@@ -85,10 +85,11 @@ are in `MutationTestHandler.swift`.
 
 ## Operators
 
-[`MutationOperators`](../Sources/muterCore/MutationOperators) holds the eleven operators:
+[`MutationOperators`](../Sources/muterCore/MutationOperators) holds the twelve operators:
 `RelationalOperatorReplacement` (`ROROperator.swift`), `RelationalBoundary`, `RemoveSideEffects`,
 `ChangeLogicalConnector`, `SwapTernary`, `NegateConditional`, `ChangeArithmeticOperator`,
-`FlipBooleanLiteral`, `ReplaceBooleanValue`, `ReplaceReturnValue` and `ReplaceNilCoalescing`.
+`FlipBooleanLiteral`, `ReplaceBooleanValue`, `ReplaceReturnValue`, `ReplaceNilCoalescing` and
+`SwapRangeOperator`.
 `ReplaceBooleanValue` and `ReplaceReturnValue` find the values a body returns in `ValueSite.swift`;
 `ReplaceNilCoalescing` finds a `??`'s term by folding its sequence in `NilCoalescing.swift`, as
 `RelationalOperatorReplacement`'s constants find a comparison in `Comparison.swift`. Each is a SwiftSyntax visitor, built on

@@ -17,10 +17,11 @@ class TokenAwareVisitor: MuterVisitor {
         }
 
         // The older operators keep the place their recorded results name, before any line break and comment.
-        let position = startLocation(for: node, afterLeadingTrivia: mutationOperatorId == .arithmeticOperator)
+        let isAnOlderOperator = SourceLines.keepsCommentsBeside(mutationOperatorId)
+        let position = startLocation(for: node, afterLeadingTrivia: !isAnOlderOperator)
         // The token's text, as a comment beside the operator would read as part of the change. The older operators keep
         // the node's, comment and all, which is what triage labels and recorded results compare with.
-        let before = mutationOperatorId == .arithmeticOperator ? `operator`.text : node.description.trimmed
+        let before = isAnOlderOperator ? node.description.trimmed : `operator`.text
         let snapshot = MutationOperator.Snapshot(
             before: before,
             after: oppositeOperator,

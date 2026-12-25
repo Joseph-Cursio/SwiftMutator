@@ -59,10 +59,9 @@ with the items SwiftMutator adds, which are listed after the notes:
   out](what-gets-mutated.md#code-an-if-leaves-out)).
 - **Muter has things SwiftMutator doesn't.** Muter 17 has a prebuilt universal binary with the
   release and a Homebrew formula; SwiftMutator has neither yet (see [Install](../README.md#install)). Muter's
-  `master` adds an operator that swaps `...` and `..<`
-  ([muter#335](https://github.com/muter-mutation-testing/muter/pull/335)), disable comments that
-  name operators ([muter#341](https://github.com/muter-mutation-testing/muter/pull/341)), mutants
-  under `muter:disable` listed as ignored in the reports
+  `master` adds disable comments that name operators
+  ([muter#341](https://github.com/muter-mutation-testing/muter/pull/341)), mutants under
+  `muter:disable` listed as ignored in the reports
   ([muter#342](https://github.com/muter-mutation-testing/muter/pull/342)), failed tests counted per
   operator ([muter#338](https://github.com/muter-mutation-testing/muter/pull/338)), `init` for a
   Swift package that builds only for iOS
@@ -291,6 +290,17 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   `--operators`, and a baseline file written before it is refused, as it records the run's
   operators (see [Failing on new survivors](ci-checks.md#failing-on-new-survivors)). See
   [mutation_operators.md](mutation_operators.md#replace-nil-coalescing).
+- **Ranges:** `SwapRangeOperator` turns `...` into `..<` and back, so a range ends one value earlier
+  or later, and the mutant survives unless some test notices where it ends. Muter's `master` has an
+  operator of the same name ([muter#335](https://github.com/muter-mutation-testing/muter/pull/335)),
+  which swaps every range in a body. The two operators make different types, and much code takes only
+  one, so here a range is swapped only where Swift takes either: what a loop goes through, a
+  subscript, a pattern, what a member such as `contains` is called on, and a few calls such as
+  `Array(0..<count)`. It runs by default. A run recorded before it is continued as above, by naming
+  that run's operators with `--operators`, and a baseline file written before it is refused, as it
+  records the run's operators (see [Failing on new
+  survivors](ci-checks.md#failing-on-new-survivors)). See
+  [mutation_operators.md](mutation_operators.md#swap-range-operator).
 - **Comparisons:** `RelationalOperatorReplacement` gives an ordering comparison the mutants of
   Kaminski, Ammann and Offutt's sufficient set, whose tests, with `RelationalBoundary`'s, kill every
   other mutant of its operator, and an equality check both constants in place of the set's `<=` and

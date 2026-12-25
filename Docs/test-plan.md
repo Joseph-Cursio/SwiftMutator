@@ -97,6 +97,7 @@ The plan is one JSON object, pretty-printed with two spaces, its keys sorted, it
     "ReplaceBooleanValue",
     "ReplaceNilCoalescing",
     "ReplaceReturnValue",
+    "SwapRangeOperator",
     "SwapTernary"
   ],
   "projectCoverage" : 72,

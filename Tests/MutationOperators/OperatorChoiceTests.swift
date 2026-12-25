@@ -46,6 +46,7 @@ final class OperatorChoiceTests: XCTestCase {
                 .replaceBooleanValue,
                 .replaceReturnValue,
                 .replaceNilCoalescing,
+                .swapRange,
             ]
         )
     }

@@ -536,12 +536,55 @@ func displayName(for user: User) -> String {
 }
 ```
 
+## Swap Range Operator
+The swap range operator, `SwapRangeOperator`, swaps the two range operators, based on this table:
+
+Original Operator | Changed Operator
+------------------|-----------------
+`...`|`..<`
+`..<`|`...`
+
+The purpose of this operator is to highlight whether your tests check where a range ends. `0...5` includes 5 and `0..<5` doesn't, so the mutant does one step too many or one too few, and survives unless some test notices. It does for ranges what [`RelationalBoundary`](#relational-boundary) does for comparisons. A range with one end, as `2...` or `..<5`, is left alone: `..<5` and `...5` would swap, but Swift has no `5..<`.
+
+The two operators make values of different types, `Range` and `ClosedRange`, and a syntax tree has no types. Much code takes only one of the two, as SwiftUI's `lineLimit(2...4)` does, and a swap there wouldn't compile. So a range is swapped only where Swift takes either:
+
+* **What a `for` loop goes through,** as in `for index in 0..<count`.
+* **A subscript's one argument,** as in `items[0..<3]`.
+* **A pattern,** as in `case 200..<300:`, `if case .failed(400...499) = reply` and `0...9 ~= digit`.
+* **What a member is called on,** as in `(0..<count).map { … }` and `(1...5).contains(level)`.
+* **What a few calls are given:** `Array`, `ContiguousArray`, `Set`, `zip`, `append(contentsOf:)`, `replaceSubrange`, `removeSubrange`, `IndexSet(integersIn:)` and `NSRange`.
+
+Anywhere else a range is left alone: one that is stored, returned or compared, a branch of a `?:`, or the argument of any other call. So `let valid = 0..<5` gets no mutant, even if all that reads `valid` would take either. Four kinds of member are left out too:
+
+* **`lowerBound` and `upperBound`,** which give the same value for both ranges, so no test could tell.
+* **`clamped(to:)`,** which takes a range of the same type, and **`formatted()`,** which only a range of dates made with `..<` has.
+* **`randomElement()`.** What it gives is chance, so the mutant would be killed in one run and survive in the next. `Int.random(in: 0..<5)` is left alone for the same reason.
+
+A few mutants still don't compile, and are [left out as build errors](what-gets-mutated.md#mutants-that-dont-compile), at the cost of a rebuild: one of a range given to a member or subscript that your project adds to only one of the two types, and one of a range whose type shows in what the member gives, where the code around it needs one type: a stored property or a `some` type, as in `let steps = (0..<5).lazy.map { $0 * 2 }`, a branch of a `?:`, what a closure returns, a type written out, as in `return (0..<count).dropFirst()` from a function that returns `Range<Int>`, or an index, as in `return (0..<count).firstIndex(where: isFree)` from one that returns `Int?`.
+
+A swap from `..<` to `...` often reads past the end of an array, as `for index in 0..<items.count { use(items[index]) }` does, and crashes. That kills the mutant, as any test that runs the loop would.
+
+### Mutating a range
+```swift
+for page in 1...pageCount {
+    // something happens here
+}
+```
+
+becomes
+
+```swift
+for page in 1..<pageCount {
+    // something happens here
+}
+```
+
 ## Where a changed operator is placed
 
-`ChangeArithmeticOperator`, `ChangeLogicalConnector`, `RelationalBoundary` and `RelationalOperatorReplacement`'s swap each change one operator. The line and column they give it, which reports show and `--mutant` and `triage` take, are the operator's own wherever it follows its left operand on the same line. The four operators differ in two ways:
+`ChangeArithmeticOperator`, `SwapRangeOperator`, `ChangeLogicalConnector`, `RelationalBoundary` and `RelationalOperatorReplacement`'s swap each change one operator. The line and column they give it, which reports show and `--mutant` and `triage` take, are the operator's own wherever it follows its left operand on the same line. They differ in two ways:
 
-* **The place of an operator that starts a line,** or that only a comment comes before there. `ChangeArithmeticOperator` places the mutant at the operator. The other three place it at the end of the last line of code above, after any comment on that line.
-* **The text of the change, when a comment is beside the operator:** one that follows it on its line, or any between the last line of code above and an operator that starts a line. `ChangeArithmeticOperator` leaves the comment out. The other three keep it, with the line break and indentation between it and the operator if it's on a line above.
+* **The place of an operator that starts a line,** or that only a comment comes before there. `ChangeArithmeticOperator` and `SwapRangeOperator` place the mutant at the operator. The other three place it at the end of the last line of code above, after any comment on that line.
+* **The text of the change, when a comment is beside the operator:** one that follows it on its line, or any between the last line of code above and an operator that starts a line. `ChangeArithmeticOperator` and `SwapRangeOperator` leave the comment out. The other three keep it, with the line break and indentation between it and the operator if it's on a line above.
 
 So for these two statements:
 
@@ -553,13 +596,13 @@ let either = isOpen || /* or */ isReady
 
 `ChangeLogicalConnector` places the first mutant on line 1, after the comment, as `changed && to ||`, and names the second `changed || /* or */ to &&`. With `-` in their place, `ChangeArithmeticOperator` would place the first on line 2, at the `-`, and name both `changed - to +`.
 
-The comment itself stays in the mutated code either way. The three are older than `ChangeArithmeticOperator`, and keep their places and text so that the results files, baselines and triage entries that name them still match. The [Stryker and SARIF reports](reports.md#the-stryker-and-sarif-reports) give the operator's own place, without the comment, for all four.
+The comment itself stays in the mutated code either way. The three are older than the other two, and keep their places and text so that the results files, baselines and triage entries that name them still match. The [Stryker and SARIF reports](reports.md#the-stryker-and-sarif-reports) give the operator's own place, without the comment, for all five.
 
-The place also decides what a [`muter:disable-next-line`](what-gets-mutated.md#leaving-code-out) leaves out. For `ChangeArithmeticOperator`, that is the operators on the next line. For the other three, an operator that starts the line after that is left out too, as it is reported on the line the comment leaves out.
+The place also decides what a [`muter:disable-next-line`](what-gets-mutated.md#leaving-code-out) leaves out. For `ChangeArithmeticOperator` and `SwapRangeOperator`, that is the operators on the next line. For the other three, an operator that starts the line after that is left out too, as it is reported on the line the comment leaves out.
 
 ## What each operator catches and costs
 
-SwiftMutator has no tiers of operators: all eleven run by default, and `--operators`, `--skip-operators` and the `operators` and `skipOperators` keys narrow a run. These numbers, from each run's `results.jsonl`, are why. Killed and survived are shares of the mutants tested, so they leave out build errors.
+SwiftMutator has no tiers of operators: all twelve run by default, and `--operators`, `--skip-operators` and the `operators` and `skipOperators` keys narrow a run. These numbers, from each run's `results.jsonl`, are why. Killed and survived are shares of the mutants tested, so they leave out build errors.
 
 Operator | SwiftProjectLint: mutants | Killed | Survived | Timed out | Build errors | SwiftCloneDetector: mutants | Killed | Survived | Timed out | Build errors
 ---------|-----|-----|-----|---|---|-----|-----|-----|---|---

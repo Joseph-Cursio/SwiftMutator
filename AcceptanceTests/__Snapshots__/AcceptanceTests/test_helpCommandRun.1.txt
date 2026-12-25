@@ -24,7 +24,7 @@ OPTIONS:
                           SwapTernary, NegateConditional,
                           ChangeArithmeticOperator, FlipBooleanLiteral,
                           ReplaceBooleanValue, ReplaceReturnValue,
-                          ReplaceNilCoalescing
+                          ReplaceNilCoalescing, SwapRangeOperator
   --skip-operators <skip-operators>
                           The mutant operators to leave out, in place of
                           skipOperators.

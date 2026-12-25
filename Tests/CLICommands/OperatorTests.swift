@@ -26,6 +26,7 @@ final class OperatorTests: MuterTestCase {
             .replaceBooleanValue: "Replace Boolean Value",
             .replaceReturnValue: "Replace Return Value",
             .replaceNilCoalescing: "Replace Nil Coalescing",
+            .swapRange: "Swap Range Operator",
         ]
 
         for id in MutationOperator.Id.allCases {
@@ -63,7 +64,7 @@ final class OperatorTests: MuterTestCase {
             "RelationalOperatorReplacement, RelationalBoundary, RemoveSideEffects, ChangeLogicalConnector, "
                 + "SwapTernary, "
                 + "NegateConditional, ChangeArithmeticOperator, FlipBooleanLiteral, ReplaceBooleanValue, "
-                + "ReplaceReturnValue, ReplaceNilCoalescing"
+                + "ReplaceReturnValue, ReplaceNilCoalescing, SwapRangeOperator"
         )
     }
 

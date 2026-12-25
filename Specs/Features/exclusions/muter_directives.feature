@@ -707,6 +707,7 @@ Feature: A muter: comment leaves code out of a run
             if a < 1 && b { save() }
             let ready = true
             let busy: Bool = !b
+            for index in 0..<a { show(index) }
             return b ? a + 1 : c ?? 2
         }
         """
@@ -725,6 +726,7 @@ Feature: A muter: comment leaves code out of a run
             if a < 1 && b { save() }
             let ready = true
             let busy: Bool = !b
+            for index in 0..<a { show(index) }
             return b ? a + 1 : c ?? 2
         }
         """
@@ -738,10 +740,12 @@ Feature: A muter: comment leaves code out of a run
         | RelationalOperatorReplacement |
         | RelationalOperatorReplacement |
         | RemoveSideEffects             |
+        | RemoveSideEffects             |
         | ReplaceBooleanValue           |
         | ReplaceBooleanValue           |
         | ReplaceNilCoalescing          |
         | ReplaceReturnValue            |
+        | SwapRangeOperator             |
         | SwapTernary                   |
 
     # To leave out an operator, choose the operators of a run: see Docs/configuration.md.

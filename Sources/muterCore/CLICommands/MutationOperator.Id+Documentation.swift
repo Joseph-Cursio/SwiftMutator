@@ -36,6 +36,9 @@ extension MutationOperator.Id {
 
         case .swapTernary:
             swapTernaryDocumentation
+
+        case .swapRange:
+            swapRangeDocumentation
         }
     }
 

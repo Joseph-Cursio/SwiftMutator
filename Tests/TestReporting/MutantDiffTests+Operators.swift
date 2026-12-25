@@ -111,4 +111,21 @@ extension MutantDiffTests {
             column: 1
         ))
     }
+
+    // A swapped range is placed at its operator, so the same operator on a line above is another range's.
+    func test_aSwappedRangeNotFoundAtItsPlace_isntTakenForOneAbove() {
+        let snapshot = MutationOperator.Snapshot(before: "..<", after: "...", description: "")
+        let lines = { (line: Int, column: Int) in
+            MutantDiff.lines(
+                original: "use(items[0..<3])\nuse(items[0...3])\n",
+                snapshot: snapshot,
+                mutationOperatorId: .swapRange,
+                line: line,
+                column: column
+            )
+        }
+
+        XCTAssertEqual(lines(1, 12), ["-1: use(items[0..<3])", "+1: use(items[0...3])"])
+        XCTAssertNil(lines(2, 12))
+    }
 }
