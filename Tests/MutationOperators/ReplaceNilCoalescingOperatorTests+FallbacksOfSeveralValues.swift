@@ -32,7 +32,7 @@ extension ReplaceNilCoalescingOperatorTests {
         for fallback in [
             "[.zero]", "[.zero, .unit]", "[[]]", "[nil]", "[[.zero]]", "[{ $0 }]", "[1: .zero]", "[.zero: 1]",
             "[(try? .zero)]", "[on ? .zero : .unit]", "(on ? .zero : .unit)", "(on ? [.zero] : [])", "(on ? nil : nil)",
-            "(.zero, 1)", "[(1, .zero)]",
+            "(.zero, 1)", "[(1, .zero)]", "[-.zero]", "(on ? -.infinity : .infinity)",
         ] {
             for code in [
                 "func f() { use((x ?? \(fallback)).count) }",
@@ -49,7 +49,7 @@ extension ReplaceNilCoalescingOperatorTests {
         for fallback in [
             "[1]", "[.zero, b]", "[b, .zero]", "[nil, 1]", "[[], [1]]", "[1: 2]", "[1: .zero, 2: b]",
             "[.zero: 1, b: 2]", "(on ? 0 : 1)", "(on ? nil : 1)", "(on ? [.zero] : [b])", "[on ? .zero : b]",
-            "(0, 1)",
+            "(0, 1)", "[-1]",
         ] {
             for code in [
                 "func f() { use((x ?? \(fallback)).count) }",

@@ -83,18 +83,22 @@ extension ExprSyntax {
         return nil
     }
 
-    /// Whether Swift can't give this a type alone, inside any parentheses, `try`, `await` and `unsafe`: `nil`, an
-    /// implicit member such as `.zero`, a closure, an array literal with no element that has a type, an empty one
-    /// included, a dictionary literal with no key, or no value, that has one, a ternary with no branch that has one,
-    /// and a tuple with an element that has none. A number or string literal has a default type of its own, and one
-    /// element or branch with a type gives it to the others: `[.zero, size]` is an array of what `size` is.
+    /// Whether Swift can't give this a type alone, inside any parentheses, `try`, `await`, `unsafe` and prefix
+    /// operators: `nil`, an implicit member such as `.zero`, a closure, an array literal with no element that has a
+    /// type, an empty one included, a dictionary literal with no key, or no value, that has one, a ternary with no
+    /// branch that has one, and a tuple with an element that has none. A number or string literal has a default type of
+    /// its own, and one element or branch with a type gives it to the others: `[.zero, size]` is an array of what
+    /// `size` is. Operators between implicit members and numbers don't count, as some compile alone: `.pi * 2.0` does,
+    /// and `.pi / 2` doesn't.
     var hasNoTypeOfItsOwn: Bool {
         // Listed rather than recursed into, as in `takesItsTypeFromItsContext`: a chain of ternaries can be long. The
         // rest goes only as deep as the brackets in the code do.
         var terms = [self]
         while let term = terms.popLast() {
             let core = term.withoutParenthesesOrAnyMarker
-            if let branches = core.ternaryBranches {
+            if let prefix = core.as(PrefixOperatorExprSyntax.self) {
+                terms.append(prefix.expression)
+            } else if let branches = core.ternaryBranches {
                 terms += branches
             } else if let array = core.as(ArrayExprSyntax.self) {
                 terms += array.elements.map(\.expression)

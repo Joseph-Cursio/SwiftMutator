@@ -312,6 +312,7 @@ Feature: ReplaceNilCoalescing replaces a ?? b with its fallback, b
         | g((x ?? [:]).keys)                           |
         | g((x ?? [])[0])                              |
         | g((x ?? .zero).width)                        |
+        | g((x ?? -.infinity).rounded())               |
         | g((x ?? (unsafe [])).sorted())               |
         | g(xs.flatMap { x in x.names ?? [] })         |
         | g(xs.map { x in x.size ?? .zero })           |
