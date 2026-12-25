@@ -15,6 +15,10 @@ final class MutatorWorld {
     private var configuration = MuterConfiguration()
     /// What the build compiles with, as far as `Given` steps say; nil, as in a run that couldn't tell, if none does.
     private var build: ScenarioBuild?
+    /// What the tests ran of the file, as far as `Given` steps say; no coverage if none does.
+    private var coverage = ScenarioCoverage()
+    /// What becomes of the file, once `When the run chooses the files to mutate` has said.
+    private var choice: ScenarioCoverage.Choice?
     /// The mutants the `When` step found, in the order of the file: by line, then column.
     private(set) var mutants: [MutationSchema]?
     /// The mutants it found and dropped, in the same order. Nil too when discovery stopped, with nothing to mutate, as
@@ -75,8 +79,43 @@ final class MutatorWorld {
         build = described
     }
 
+    /// A `Given` step about what the tests ran, which adds to what the steps before it said.
+    func describeCoverage(_ change: (inout ScenarioCoverage) throws -> Void) throws {
+        try requireNothingFound()
+        try change(&coverage)
+    }
+
+    /// `Given coverageThreshold is {int}`: a percentage from 0 to 100, as `muter.conf.yml` takes it.
+    func setCoverageThreshold(_ percent: Int) throws {
+        try requireNothingFound()
+        try expect((0...100).contains(percent), "coverageThreshold is from 0 to 100, not \(percent).")
+        configuration.coverageThreshold = Double(percent)
+    }
+
+    /// `When the run chooses the files to mutate`: whether the scenario's file is one, by the coverage of its lines.
+    func chooseFiles() async throws {
+        guard let code else {
+            throw StepFailure("There is no Swift file: `Given the Swift file:` must come first.")
+        }
+        try expect(!coverage.isAboutCode, "Files are chosen by their lines, not by code the tests never ran.")
+        try expect(
+            build == nil && configuration.excludeCallList.isEmpty,
+            "The build and excludeCalls don't decide which files a run chooses."
+        )
+        choice = try await coverage.choice(of: code, with: configuration)
+    }
+
+    /// What becomes of the file, or a failure saying no `When` step chose.
+    func requireChoice() throws -> ScenarioCoverage.Choice {
+        guard let choice else {
+            throw StepFailure("No file is chosen yet: `When the run chooses the files to mutate` must come first.")
+        }
+        return choice
+    }
+
     /// `When {word} looks for mutants`: what a run's discovery finds in the file with the operator named `name` alone,
-    /// and no coverage. It reads what discovery keeps of one file, which it has even when nothing is left to mutate.
+    /// and the coverage the `Given` steps describe. It reads what discovery keeps of one file, which it has even when
+    /// nothing is left to mutate.
     func findMutants(by name: String) throws {
         guard let operatorId = MutationOperator.Id(rawValue: name) else {
             throw StepFailure("No operator is named \"\(name)\". The operators are \(MutationOperator.Id.description).")
@@ -93,7 +132,11 @@ final class MutatorWorld {
             projectRoot: folder,
             buildConditions: build?.conditions(ofFile: Self.fileName)
         )
-        let found = DiscoverMutationPoints().discoverNewSchemataMappings(in: scope, inFile: prepared, coverage: .empty)
+        let found = DiscoverMutationPoints().discoverNewSchemataMappings(
+            in: scope,
+            inFile: prepared,
+            coverage: try coverageOfTheFile(at: url).coverage(ofFile: url.path)
+        )
         mutants = Self.inFileOrder(found.mappings.flatMap(\.mutationSchemata), by: \.position)
         droppedMutants = Self.inFileOrder(found.dropped, by: \.position)
     }
@@ -108,6 +151,7 @@ final class MutatorWorld {
         state.muterConfiguration = configuration
         state.sourceFileCandidates = [url.path]
         state.mutatedProjectDirectoryURL = folder
+        state.projectCoverage = Coverage(functionsCoverage: try coverageOfTheFile(at: url))
         droppedMutants = nil
         state.buildConditions = build?.conditions(ofFile: Self.fileName)
         do {
@@ -118,6 +162,16 @@ final class MutatorWorld {
             // other means discovery didn't finish, and read as no mutants it would let `there are no mutants` pass.
         }
         mutants = Self.inFileOrder(state.mutationMapping.flatMap(\.mutationSchemata), by: \.position)
+    }
+
+    /// The coverage of the scenario's file, written at `url`, for a `When` step that looks for mutants in it.
+    private func coverageOfTheFile(at url: URL) throws -> FunctionsCoverage {
+        try expect(!coverage.isAboutTheFile, "The file's lines decide only whether a run chooses it.")
+        try expect(
+            configuration.coverageThreshold == MuterConfiguration().coverageThreshold,
+            "coverageThreshold decides only whether a run chooses the file."
+        )
+        return try coverage.functions(ofFileAt: url.path, text: code ?? "")
     }
 
     /// Writes the scenario's file to a new temporary folder of its own, for a `When` step to read and then remove:
@@ -156,8 +210,8 @@ final class MutatorWorld {
 
     /// A `Given` step after a `When` would change nothing, and a reader would think it had.
     private func requireNothingFound() throws {
-        guard mutants == nil else {
-            throw StepFailure("The mutants are already found: this must come before the When step.")
+        guard mutants == nil, choice == nil else {
+            throw StepFailure("The mutants or files are already found: this must come before the When step.")
         }
     }
 

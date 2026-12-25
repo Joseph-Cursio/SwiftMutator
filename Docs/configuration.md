@@ -68,7 +68,7 @@ as it is.
 | `destination` | Where xcodebuild tests, as `-destination` takes it, or a list of them: mutants are tested on the first. They are added to `arguments`, which may give the same ones, in the same order, but not others | The `-destination`s in `arguments` | xcodebuild |
 | `exclude` | Paths, path fragments and globs to leave out of the files mutated, besides the defaults; an entry that starts with `!` keeps what it matches. See [Choosing the files](#choosing-the-files) | None besides the defaults | All |
 | `excludeCalls` | Names of functions whose calls `RemoveSideEffects` never removes, such as a logging function. Code inside those functions is still mutated, and every overload of a name is matched | None | All |
-| `coverageThreshold` | A percentage from 0 to 100, which a value outside refuses: a file whose share of lines the tests ran is at or below it is left out. A file with no lines to run is never left out. `--skip-coverage` turns coverage off | `0`: only the files no test runs are left out | SwiftPM and xcodebuild; other commands gather no coverage |
+| `coverageThreshold` | A percentage from 0 to 100, which a value outside refuses: a file whose share of lines the tests ran is at or below it is left out. `--skip-coverage` turns coverage off | `0`: only the files no test runs are left out | SwiftPM and xcodebuild; other commands gather no coverage |
 | `operators` | A list of the operators to use, at least one. See [Choosing the operators](#choosing-the-operators) | All of them | All |
 | `skipOperators` | A list of the operators to leave out. See [Choosing the operators](#choosing-the-operators) | None | All |
 | `mutationTestTimeout` | Seconds, above 0 and at most a day, before a mutant's test run is stopped. See [Timeouts are run again](#timeouts-are-run-again) | 5× a timed run of the tests with no mutant on, once more for each worker beyond the first, and at least 20 s; for another build system, or when that run fails, 3× the baseline, build included, and at least 10 s (see [Why a fork of Muter](why-a-fork.md)) | All |
@@ -268,7 +268,10 @@ coverage, those the tests never ran.
   such as `SWIFTMUTATOR=YES`, to Run Script phases as an environment variable. A test plan is
   then made again, as `run-without-mutating` reads no `exclude`.
 - **What coverage keeps.** With coverage, only the files its data names are kept: those with code in
-  a binary the coverage run built, whether the tests ran that code or not. For `swift test` those
+  a binary the coverage run built, whether the tests ran that code or not. A file of nothing but
+  globals' and static properties' values, which the data can't name, is kept too when it is beside
+  one the data names (see [What gets mutated](what-gets-mutated.md#mutants-outside-function-bodies)).
+  For `swift test` the binaries
   are the test bundles, and the tested package's executables that the tests ran as processes, as a
   test runs a command-line tool with `Process`: one counts when a file of its own executable target
   ran, and then so do the libraries only it links (unless `--test-product` builds one product

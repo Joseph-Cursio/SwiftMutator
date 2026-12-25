@@ -49,6 +49,7 @@ enum MutatorSteps {
             try checkOperators(of: world.requireMutants(), against: context.dataTable())
         }
         try defineStepsAboutTheBuild(in: &registry)
+        try defineStepsAboutCoverage(in: &registry)
         try defineStepsAboutATestRun(in: &registry)
         try defineStepsAboutTheReports(in: &registry)
         try defineStepsAboutTheThreshold(in: &registry)
