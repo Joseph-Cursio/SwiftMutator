@@ -120,8 +120,9 @@ struct ScenarioTestRun {
             throw StepFailure("The run doesn't end: say what status it exits with, or that it reaches the time limit.")
         }
         var configuration = configuration
+        // A run always has a baseline that passed: with no log given, one that printed nothing of note.
+        configuration = configuration.withoutCounting(signsPrintedIn: [baselineLog ?? ""])
         if let baselineLog {
-            configuration = configuration.withoutCounting(signsPrintedIn: [baselineLog])
             let stoppingLine = FailureLookalike.first(inPassingLog: baselineLog)
             if stoppingLine != nil {
                 configuration = configuration.withUnreliableFailedTestLines()
@@ -148,7 +149,8 @@ struct ScenarioTestRun {
                 timeoutExecution: try ending.executionResult(),
                 signsPrintedWhilePassing: configuration.signsPrintedWhilePassing,
                 buildErrorsPrintedWhilePassing: configuration.buildErrorsPrintedWhilePassing,
-                statusIsTheTestCommandsOwn: configuration.exitStatusIsTheTestCommandsOwn
+                statusIsTheTestCommandsOwn: configuration.exitStatusIsTheTestCommandsOwn,
+                unfinishedRunsWhilePassing: configuration.unfinishedRunsWhilePassing
             ),
             stoppingLine: ending.reason.flatMap(Self.line)
         )

@@ -153,11 +153,12 @@ first of these that applies decides:
 | A line of its log starts with a build error's marker: `xcodebuild: error:`, `error: terminated(`, `error: … failed with a nonzero exit code`, `Command … failed with a nonzero exit code`, `Testing cancelled because the build failed` or `Command failed with exit code 1.` | Build error, even when the log ends with `** TEST FAILED **`, unless `swift` or `xcodebuild` itself exits with 0 |
 | Its log says `** TEST FAILED **` | Killed by a failed test, whatever the exit status |
 | It exits with a status other than 0 | Killed by a crash, even when the log shows no crash, or nothing at all |
+| It exits with 0, but a test run its log shows starting never ends, unless the tests run with xcodebuild | Killed by a crash |
 | It exits with 0 | Survived, whatever else the log shows, or not covered when [its code never ran](running.md#whether-a-mutants-code-ran) |
 
 - **A `Fatal error` line decides nothing here.** A test process that crashes makes the test command
   exit with a status other than 0, and that is what counts. A test that catches a crash can print the
-  same line and pass, so with a status of 0 the mutant survived.
+  same line and pass, so with a status of 0 the line kills no mutant.
 - **A test that fails before another crashes** may be counted by no summary, as the crash ends the
   tests first. A run left to go to its end is then killed by the crash.
 - **A test command that exits with another status for its own reasons** counts as a crash: a wrapper
@@ -182,9 +183,20 @@ first of these that applies decides:
   `test-without-building`, which prints `** TEST EXECUTE FAILED **` for a failed test and for a crash. So
   there the count decides. With parallel testing there is no count, and a failed test is reported as a
   crash ([#356](https://github.com/Joseph-Cursio/SwiftMutator/issues/356)). It is a kill either way.
-- **Code that calls `exit(0)`** ends the tests early with a status of 0 under SwiftPM, so its mutant
-  survives, though the rest of the tests never ran
-  ([#494](https://github.com/Joseph-Cursio/SwiftMutator/issues/494)). With xcodebuild it is a crash.
+- **Code that calls `exit(0)`** ends its test process early, and the rest of that process's tests never
+  run, but `swift test` goes on to the next process and still exits with 0. So SwiftMutator looks for a
+  test run that starts and doesn't end: a `Test Suite 'All tests' started` with no `passed` or `failed` to
+  match, or a `Test run started.` with no `Test run with …`. Its mutant is killed by a crash, and its log
+  ends with a note that says so. Only more of them than the passing baseline left undone count, as a test
+  can print such a line. With xcodebuild such a run exits with another status.
+- **Those lines don't show everything**
+  ([#538](https://github.com/Joseph-Cursio/SwiftMutator/issues/538)). Code that exits before the test
+  run starts, as when a Swift Testing test's arguments or an `.enabled(if:)` call it, leaves no line, so its
+  mutant survives. So does one that ends an XCTest test early under `--parallel`, where `swift test` shows
+  XCTest's lines only if a test fails, or with `-v` or `--verbose` in `arguments`. And the lines go to
+  standard error, so a mutant that leaves it redirected or closed is killed by a crash, though its tests
+  may all have passed. So can one be that changes which such lines the code itself prints, as in a tool
+  that formats test logs.
 - **A run SwiftMutator stops** has no exit status of its own. One [stopped at its first failed
   test](configuration.md#stopping-at-the-first-failed-test) is killed by it, and one stopped at a
   crash is killed by that. A run that ends within about 0.1 seconds of such a line isn't stopped, and is

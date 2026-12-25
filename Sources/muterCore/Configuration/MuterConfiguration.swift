@@ -151,14 +151,19 @@ struct MuterConfiguration: Equatable, Codable {
     /// print such text. A `var` only so `withUnreliableFailedTestLines` can copy `self` and change just this field.
     var failedTestLinesAreReliable = true
     /// The text those passing runs printed that would count a timed-out run killed, and then doesn't. Not a
-    /// configuration key; a `var` only so `withoutCounting(signsPrintedIn:)` can copy `self` and change just this and
-    /// `buildErrorsPrintedWhilePassing`.
+    /// configuration key; a `var` only so `withoutCounting(signsPrintedIn:)` can copy `self` and change just this,
+    /// `buildErrorsPrintedWhilePassing` and `unfinishedRunsWhilePassing`.
     var signsPrintedWhilePassing: Set<FailureSign> = []
     /// The build errors' markers those passing runs printed, none of which then makes a mutant's run a build error when
     /// `exitStatusIsTheTestCommandsOwn`. The kind of marker, not its line, as a line can hold a path or a time that
     /// differs in each run. So a mutant's run that does end in such an error is a kill, but one that `swift` or
     /// `xcodebuild` makes builds nothing. Not a configuration key; a `var` for the same reason.
     var buildErrorsPrintedWhilePassing: Set<BuildErrorMarker> = []
+    /// The most test runs that one of those passing runs' logs shows starting but not ending (`UnfinishedTestRun`), as
+    /// its tests print such text, or end the test process themselves: a mutant's run that exits with 0 and shows more
+    /// was cut short. nil, before a baseline has passed and for xcodebuild, whose status says so itself, checks none.
+    /// Not a configuration key; a `var` for the same reason.
+    var unfinishedRunsWhilePassing: Int?
     /// Whether a mutant's run goes on past its first failed test, whatever `stopsAtFirstFailure` says, so that its log
     /// shows every test that fails. Not a configuration key, and apart from `stopAtFirstFailure`, as these runs keep
     /// the environment and the unbuffered output of the session's others. A `var` only so `goingToEachRunsEnd` can

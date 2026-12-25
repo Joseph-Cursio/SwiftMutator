@@ -7,7 +7,7 @@ Feature: What a mutant's test run says of the mutant
   The outcomes are named here as reports name them. A failed test and a crash (a runtime error) both kill the mutant.
   The logs hold only the lines that matter. The tests run with SwiftPM, unless a scenario says otherwise.
 
-  Rule: A run that ends by itself is judged by the first of these to apply: a failure counted, a build error, its status
+  Rule: A run that ends by itself is judged by a failure counted, a build error, its status, and tests left undone, in turn
 
     Scenario Outline: A log that counts <what> is a kill by a failed test
       Given a mutant's test run logs:
@@ -130,12 +130,43 @@ Feature: What a mutant's test run says of the mutant
       When the run is classified
       Then the outcome is "mutant killed (runtime error)"
 
-    # Code that calls exit(0) ends the tests this way, under SwiftPM. The rest of them never ran: #494.
-    @undecided
-    Scenario: A run that exits with 0 before its tests are done is no kill
+    # Code that calls exit(0) ends a test process this way, and swift test then goes on to the next, and exits with 0.
+    Scenario Outline: A run that exits with 0 before <whose> tests are done is a kill by a crash
       Given a mutant's test run logs:
         """
-        Test Case '-[LibTests.LibTests testSum]' started.
+        <start>
+        ◇ Test run started.
+        ✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
+        """
+      And it exits with status 0
+      When the run is classified
+      Then the outcome is "mutant killed (runtime error)"
+
+      Examples:
+        | whose           | start                                                       |
+        | XCTest's        | Test Suite 'All tests' started at 2026-12-25 05:26:31.372.  |
+        | Swift Testing's | ◇ Test run started.                                         |
+
+    # A test that prints a test run's log does this, and prints it whatever the mutant.
+    Scenario: A test run that the passing baseline left undone too is no kill
+      Given the passing baseline logs:
+        """
+        ◇ Test run started.
+        """
+      And a mutant's test run logs:
+        """
+        ◇ Test run started.
+        """
+      And it exits with status 0
+      When the run is classified
+      Then the outcome is "mutant survived"
+
+    # It exits with another status when a test process ends early, unless it ran that test again, and it passed.
+    Scenario: With xcodebuild, a run that exits with 0 is no kill, whatever tests its log leaves undone
+      Given the tests run with xcodebuild
+      And a mutant's test run logs:
+        """
+        Test Suite 'Selected tests' started at 2026-12-25 05:26:31.372.
         """
       And it exits with status 0
       When the run is classified
