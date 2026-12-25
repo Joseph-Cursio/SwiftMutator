@@ -37,7 +37,7 @@ struct TestRunStepTests {
         Case(run + "    And it exits with status 5000000000\n", "is no exit status"),
         Case("    Given the tests run with buck\n", "SwiftPM or xcodebuild, not \"buck\""),
         Case(run + exits + "    Then the outcome is \"mutant survived\"\n", "a When step must come before this"),
-        Case(baseline("Executed 3 tests, with 1 failure (0 unexpected)"), "doesn't pass"),
+        Case(baseline("Executed 3 tests, with 1 failure (0 unexpected) in 0.1 (0.1) seconds"), "doesn't pass"),
     ]
 
     static let givens: [String] = [

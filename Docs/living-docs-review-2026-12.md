@@ -110,7 +110,7 @@ Confirmed by running on 2026-12-23, for how a test run is classified, and now pi
 - The plan's behaviours all hold. The summaries, crashes, known issues and warnings are as Swift 6.4 prints them in a sample package. The words of a summary that counts only known issues, warnings, expected failures or skipped tests are no kill. **(run)**
 - A run left to go to its end, with a failed test and then a crash, has no summary to count the failure, so it is a kill by the crash. Docs/results-and-logs.md didn't say so, and now does. **(run)**
 - Bug found, since fixed, and pinned in the feature: once a passing baseline printed XCTest's line for a failed test, or SwiftPM's for a crash, such a line still made a timed-out run a kill (#488). **(run)**
-- Open question 5's first two parts, on a status other than 0 with no failure and on a build error's marker that a test prints, are `@undecided` in the feature. So are words such as `with 1 failure` that a passing test prints, and `exit(0)`. The last three are filed as bugs (#493, #494). **(run)**
+- Open question 5's first part, on a status other than 0 with no failure, is `@undecided` in the feature. So is `exit(0)`, filed as a bug (#494). Its second part is settled: a counted failure outranks a build error's marker. Words such as `with 1 failure` that a passing test prints no longer count either (#493). What a passing test's marker on a line of its own should do is `@undecided`. **(run)**
 - A mutant's run with xcodebuild ends with `** TEST EXECUTE FAILED **` for a failed test and a crash alike, and never with `** TEST FAILED **`, so the summary's count decides. Parallel testing prints none, so a failed test is a runtime error there, `@wip` for #356. Real runs on macOS with Xcode 27.3. **(run)**
 - Bug found that the feature can't show, as the character is invisible: under xcodebuild, some of Swift Testing's lines start with a zero-width space, and a failed test's line that does isn't recognised (#492). **(run)**
 
@@ -217,7 +217,7 @@ Checked on 2026-12-24, for what stops a run, and now pinned in Specs/Features/ou
 30. **Classification rules pinned but undocumented** (README.md:2270-2283 covers only timeouts): (#396) **(#396; Docs/results-and-logs.md now gives the rules as they are, and a test pins them in order. Whether to change any is open question 5.)**
     - A non-zero exit with no failure is a crash kill (TestSuiteOutcome.swift:79-81; +SkippedTests.swift:36).
     - A Fatal error line with status 0 is a survivor (TestSuiteResultParsingTests.swift:34-37).
-    - A build-error marker outranks a failed footer (TestSuiteOutcome.swift:73-77; Tests :53-55).
+    - A build-error marker outranks a failed footer (TestSuiteOutcome.swift:73-77; Tests :53-55). (#493) **(since #493, a counted failure outranks the marker)**
 31. README.md:1538: the "skipped (no coverage)" row carries a file score of 0 (MuterTestReport.swift:190-204). Unpinned. (#396) **(#396; the row now counts no mutant and has no score, and a test pins it in every report.)**
 32. **(new, verified)** The README's running example mutant `Sources/Lint/Rules.swift:42:17 RelationalBoundary` is shown as `< → <=` at README.md:856 and :1018, but as `changed >= to >` at :1754. (#392)
 
@@ -239,7 +239,7 @@ Checked on 2026-12-24, for what stops a run, and now pinned in Specs/Features/ou
    - Its builder detection differs from ReplaceReturnValue's. Deliberate?
 5. Outcomes:
    - Should any non-zero exit with no failure count as a kill (TestSuiteOutcome.swift:79-81)?
-   - Should "Command failed with exit code 1." printed by a test turn a real failure into a build error (TestSuiteOutcome.swift:168-174)?
+   - ~~Should "Command failed with exit code 1." printed by a test turn a real failure into a build error (TestSuiteOutcome.swift:168-174)?~~ **Settled on 2026-12-24: no, fixed for #493.** A failure that a test framework counts now outranks the marker.
    - Should a timeout rerun that comes to a build error take the mutant out of the score (TimeoutReruns.swift:36-47)? And the rerun of a kill whose code never ran?
    - Should a survivor whose run showed nothing be "not covered" in a session whose other runs show whether code ran, as a kill's rerun is (PerformMutationTesting+Activation.swift:66)?
    - ~~All-build-error runs: 0% or "none"?~~ **Settled on 2026-12-23: "none", as nothing was measured.**
@@ -307,7 +307,7 @@ Checked on 2026-12-24, for what stops a run, and now pinned in Specs/Features/ou
 
 | File | Purpose | Behaviours |
 |---|---|---|
-| `outcomes/classifying_a_test_run.feature` | Killed / crash / survived / build error / timeout from log and exit status | Build-error marker outranks a failed summary; a non-zero exit with no failure is a crash kill; Fatal error with status 0 survives; skipped-then-failures summary; timeouts unless the log shows a kill or crash; only real trap lines count; unreliable baseline lines; stopped-at-first-failure is always a kill |
+| `outcomes/classifying_a_test_run.feature` | Killed / crash / survived / build error / timeout from log and exit status | A counted failure outranks a build error's marker, which outranks `** TEST FAILED **`; a non-zero exit with no failure is a crash kill; Fatal error with status 0 survives; skipped-then-failures summary; timeouts unless the log shows a kill or crash; only real trap lines count; unreliable baseline lines; stopped-at-first-failure is always a kill |
 | `outcomes/code_that_never_ran.feature` | Activation markers | A survivor whose code never ran is "not covered" (results line still says passed); not covered counts against the score; a kill with no activation is retested and kept with a warning |
 | `outcomes/mutation_score.feature` | Headline, per-file, counts | Formula and truncation; all build errors, and no results ("none", never 0% or -1); counts by outcome and their order; score line when nothing was tested; survivors to act on vs. not covered |
 | `outcomes/timeouts_run_again.feature` | Timeout reruns | When, on how many workers, which verdict replaces which; summary line |
