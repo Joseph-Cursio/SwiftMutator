@@ -41,13 +41,16 @@ enum TestSuiteOutcome: String, Codable, CaseIterable {
     /// `MuterConfiguration.signsPrintedWhilePassing`. `buildErrorsPrintedWhilePassing` are the
     /// build errors' markers it printed, and `statusIsTheTestCommandsOwn` is whether a status of 0 can only mean that
     /// the build and the tests passed (`MuterConfiguration.exitStatusIsTheTestCommandsOwn`).
+    /// `unfinishedRunsWhilePassing` is how many test runs the baseline's log showed starting but not ending, or nil if
+    /// that isn't checked (`MuterConfiguration.unfinishedRunsWhilePassing`).
     static func from(
         testLog: String,
         terminationStatus: Int32,
         timeoutExecution: TestingExecutionResult? = nil,
         signsPrintedWhilePassing: Set<FailureSign> = [],
         buildErrorsPrintedWhilePassing: Set<BuildErrorMarker> = [],
-        statusIsTheTestCommandsOwn: Bool = false
+        statusIsTheTestCommandsOwn: Bool = false,
+        unfinishedRunsWhilePassing: Int? = nil
     ) -> Self {
         // Stopped because a test failed (stopAtFirstFailure): the mutant is killed, whatever the log shows. The
         // log ends where the run was killed, with no summary to count it, and the exit status is our SIGKILL.
@@ -82,6 +85,10 @@ enum TestSuiteOutcome: String, Codable, CaseIterable {
             return .failed
         }
         if !terminationStatusIsSuccess(terminationStatus) {
+            return .runtimeError
+        }
+        // The log shows tests that never ended, so the status doesn't say that the mutant passed them.
+        if let unfinishedRunsWhilePassing, UnfinishedTestRun.count(in: testLog) > unfinishedRunsWhilePassing {
             return .runtimeError
         }
 

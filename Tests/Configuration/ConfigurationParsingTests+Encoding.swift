@@ -135,15 +135,34 @@ extension ConfigurationParsingTests {
         var expected = configuration
         expected.signsPrintedWhilePassing.formUnion([.signal, .trap])
         expected.buildErrorsPrintedWhilePassing.insert(.bucksFailedCommand)
+        expected.unfinishedRunsWhilePassing = 2
         XCTAssertEqual(expected.signsPrintedWhilePassing.count, 3, "the fixture's printed failure, and these")
         XCTAssertEqual(expected.buildErrorsPrintedWhilePassing.count, 2, "the fixture's, and this")
 
         XCTAssertEqual(
             configuration.withoutCounting(signsPrintedIn: [
                 "error: Exited with signal code 4\n", "one\nFatal error: caught by the test", "nothing",
-                "one\nCommand failed with exit code 1.\ntwo",
+                "one\nCommand failed with exit code 1.\ntwo", "Test run started.\nTest run started.\n",
+                "Test run started.\n",
             ]),
             expected
         )
+    }
+
+    // xcodebuild's status says whether a test process ended early.
+    func test_withoutCounting_checksForUnfinishedRuns_unlessXcodebuildRunsTheTests() {
+        let logs = ["Test run started.\n"]
+        let script = "/tmp/run-tests.sh"
+        for (configuration, unfinished) in [
+            (MuterConfiguration(executable: "/usr/bin/swift", arguments: []), 1),
+            (MuterConfiguration(executable: script, arguments: []), 1),
+            (MuterConfiguration(executable: script, arguments: [], buildSystem: .swift), 1),
+            (MuterConfiguration(executable: "/usr/bin/xcodebuild", arguments: []), nil),
+            (MuterConfiguration(executable: script, arguments: [], buildSystem: .xcodebuild), nil),
+        ] as [(MuterConfiguration, Int?)] {
+            XCTAssertNil(configuration.unfinishedRunsWhilePassing, "before the baseline has passed")
+            let counting = configuration.withoutCounting(signsPrintedIn: logs)
+            XCTAssertEqual(counting.unfinishedRunsWhilePassing, unfinished, "\(configuration)")
+        }
     }
 }

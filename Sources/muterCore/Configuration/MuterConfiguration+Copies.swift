@@ -38,12 +38,17 @@ extension MuterConfiguration {
     /// This configuration with the signs of a kill that the passing runs' `testLogs` hold added to
     /// `signsPrintedWhilePassing`, so that none of them counts a timed-out run killed, and the build errors'
     /// markers they hold added to `buildErrorsPrintedWhilePassing`, so that none makes a run that `swift` or
-    /// `xcodebuild` makes a build error.
+    /// `xcodebuild` makes a build error. The test runs they show starting but not ending set
+    /// `unfinishedRunsWhilePassing`, unless xcodebuild runs the tests.
     func withoutCounting(signsPrintedIn testLogs: [String]) -> Self {
         var copy = self
         for testLog in testLogs {
             copy.signsPrintedWhilePassing.formUnion(FailureSign.all(in: testLog))
             copy.buildErrorsPrintedWhilePassing.formUnion(BuildErrorMarker.printed(inPassingLog: testLog))
+            if buildSystem != .xcodebuild {
+                let unfinished = UnfinishedTestRun.count(in: testLog)
+                copy.unfinishedRunsWhilePassing = max(copy.unfinishedRunsWhilePassing ?? 0, unfinished)
+            }
         }
         return copy
     }

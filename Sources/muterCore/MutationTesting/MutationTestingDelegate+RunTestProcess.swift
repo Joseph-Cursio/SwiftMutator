@@ -55,22 +55,20 @@ extension MutationTestingDelegate {
             timeoutExecution: executionResult,
             signsPrintedWhilePassing: configuration.signsPrintedWhilePassing,
             buildErrorsPrintedWhilePassing: configuration.buildErrorsPrintedWhilePassing,
-            statusIsTheTestCommandsOwn: configuration.exitStatusIsTheTestCommandsOwn
+            statusIsTheTestCommandsOwn: configuration.exitStatusIsTheTestCommandsOwn,
+            unfinishedRunsWhilePassing: configuration.unfinishedRunsWhilePassing
         )
-        let underXcodebuild = follower?.readsXcodebuildCrashes == true
-        let note: String? = switch ending.reason {
-        case let .failedTest(line):
-            Self.noteForRunStopped(at: line, after: testExecutionLog)
-
-        case let .crashed(line):
-            Self.noteForRunStopped(atCrash: line, after: testExecutionLog, underXcodebuild: underXcodebuild)
-
-        default:
-            nil
-        }
+        // Nothing else in the log says why a run that exited with 0 is a crash.
+        let note = ending.reason == .exited && exit.status == 0 && testResult == .runtimeError
+            ? Self.noteForUnfinishedRun(after: testExecutionLog)
+            : Self.noteForRunStopped(
+                by: ending.reason,
+                after: testExecutionLog,
+                underXcodebuild: follower?.readsXcodebuildCrashes == true
+            )
         if let note {
             testExecutionLog += note
-            // The file the log is kept from ends as the log does. Its process tree was killed, so nothing writes to it.
+            // The file the log is kept from ends as the log does. The run was killed or has exited: it writes no more.
             Self.append(note, to: logFileUrl)
         }
 
@@ -151,6 +149,24 @@ extension MutationTestingDelegate {
         }
     }
 
+    /// The note that ends the log of a run that `reason` says was stopped at a line of it, nil for any other.
+    private static func noteForRunStopped(
+        by reason: TestRunEnding.Reason?,
+        after log: String,
+        underXcodebuild: Bool
+    ) -> String? {
+        switch reason {
+        case let .failedTest(line):
+            noteForRunStopped(at: line, after: log)
+
+        case let .crashed(line):
+            noteForRunStopped(atCrash: line, after: log, underXcodebuild: underXcodebuild)
+
+        default:
+            nil
+        }
+    }
+
     /// The note that ends a stopped run's log: why it ends there, and the line that stopped it. Appended after
     /// the run is classified, so it can't change the outcome. Its lines start with `[SwiftMutator]`, so
     /// `FailedTestLine` doesn't match them if the log is read again.
@@ -174,6 +190,18 @@ extension MutationTestingDelegate {
         return note(stopped: "at a crash (stopAtFirstFailure); \(notRun)", at: crashLine, after: log)
     }
 
+    /// The note that ends the log of a run that exited with 0 though its log shows tests that never ended
+    /// (`UnfinishedTestRun`). It says no more than that, as the log can't tell whether the tests ran.
+    static func noteForUnfinishedRun(after log: String) -> String {
+        lineBreak(after: log) + """
+
+            [SwiftMutator] This test run exited with a status of 0, but its log shows a test process whose tests \
+            never ended, as when code calls exit(0).
+            [SwiftMutator] The rest of that process's tests may not have run, so this run counts as a crash.
+
+            """
+    }
+
     /// Appends `note` to the file at `url`. One that can't be written to keeps the log it has: the run's `testLog`
     /// still ends with the note.
     static func append(_ note: String, to url: URL) {
@@ -184,13 +212,16 @@ extension MutationTestingDelegate {
     }
 
     static func note(stopped how: String, at line: String, after log: String) -> String {
-        // The run was killed wherever its output was, often partway through a line.
-        let lineBreak = log.isEmpty || log.hasSuffix("\n") ? "" : "\n"
-        return lineBreak + """
+        lineBreak(after: log) + """
 
             [SwiftMutator] Stopped this test run \(how) did not run.
             [SwiftMutator] The line that stopped it: \(line)
 
             """
+    }
+
+    /// What ends `log`'s last line, if anything has to: a run can end partway through one.
+    private static func lineBreak(after log: String) -> String {
+        log.isEmpty || log.hasSuffix("\n") ? "" : "\n"
     }
 }
