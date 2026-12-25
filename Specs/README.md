@@ -52,6 +52,72 @@ Planned, from a mapping of the whole tool: `shared/` (how operators split the wo
 
 The parser and runner are [SwiftGherkin](https://github.com/Joseph-Cursio/SwiftGherkin)'s, not Cucumber's: a package with no dependencies of its own, which only the muterSpecs target uses, so the specs run in Swift Testing wherever the unit tests do. The features need little of Gherkin, so it reads English keywords only, and its step phrases are a subset of Cucumber Expressions (STEPS.md says which). It is stricter than Cucumber wherever a slip would let a scenario pass having checked nothing: a scenario with no steps fails, an outline needs at least one example row, and a line under a Scenario, Background or Examples that looks like a step or keyword written wrongly (`then` in lower case, `Scenario` without its colon) is a parse error, not description.
 
+## What each feature covers
+
+So far:
+
+- [RelationalBoundary](Features/operators/relational_boundary.feature): which comparisons it
+  moves and which it leaves alone, how it sits beside RelationalOperatorReplacement, what a report
+  shows, and how `muter:` comments leave a comparison out.
+- [RelationalOperatorReplacement](Features/operators/relational_operator_replacement.feature):
+  which swap and constants each comparison gets, how much a constant replaces, and where a constant
+  can't stand, a loop's condition included.
+- [NegateConditional](Features/operators/negate_conditional.feature): which conditions it
+  negates and which it leaves alone, how the negation is written, and which comparisons it
+  leaves to RelationalOperatorReplacement.
+- [ReplaceBooleanValue](Features/operators/replace_boolean_value.feature): which values it
+  replaces with `true` and `false`, how it tells a Bool without types, and which mutants it leaves
+  to RelationalOperatorReplacement and ReplaceNilCoalescing.
+- [ChangeArithmeticOperator](Features/operators/change_arithmetic_operator.feature): what each
+  operator becomes, how it tells without types that a `+` adds numbers, and which changes it doesn't
+  make because they would give the same value or not compile.
+- [ChangeLogicalConnector](Features/operators/change_logical_connector.feature): where it swaps
+  `&&` and `||`, how a swap can change which operands go together, and where a report places it.
+- [FlipBooleanLiteral](Features/operators/flip_boolean_literal.feature): where it turns `true`
+  into `false` and back, and why it leaves a whole condition and a pattern alone.
+- [ReplaceNilCoalescing](Features/operators/replace_nil_coalescing.feature): what a `??` and
+  each link of a chain become, which it leaves alone, mostly because the fallback alone would change
+  a type or not compile there, and where a `try` or `await` stays.
+- [SwapTernary](Features/operators/swap_ternary.feature): how the two branches change places,
+  what each link of a chain becomes, when a branch gets parentheses or the condition is negated
+  instead, and which ternaries it leaves alone.
+- [ReplaceReturnValue](Features/operators/replace_return_value.feature): which empty value each
+  written return type gets, what counts as a returned value, and which it leaves alone, as one that
+  is empty already or that a result builder may take.
+- [RemoveSideEffects](Features/operators/remove_side_effects.feature): which lines it removes, in
+  which bodies, the calls it never removes, and the lines it keeps because the code needs them.
+
+That is every operator. Of the ways code is left out:
+
+- [`muter:` comments](Features/exclusions/muter_directives.feature): which comments count, and
+  the code each leaves out or brings back.
+- [`#if`](Features/exclusions/compiler_directives.feature): which branches a build leaves out,
+  whose mutants are dropped, and which it can't tell about, whose mutants stay.
+- [No place for a switch](Features/exclusions/no_place_for_a_switch.feature): where a mutant goes
+  outside a function's body, and the code that can't hold one, whose mutants are dropped too.
+
+Of what a run makes of its results:
+
+- [A mutant's test run](Features/outcomes/classifying_a_test_run.feature): when it is a kill, a
+  survivor, a build error or a timeout, and which lines of its log stop it early.
+- [The mutation score](Features/outcomes/mutation_score.feature): what counts for and against it,
+  when there is none, each file's score, and which mutants a report lists to act on.
+- [Timeouts run again](Features/outcomes/timeouts_run_again.feature): when a run tests its timeouts
+  a second time, how many at once, and which of the two results stands.
+- [Mutants whose code never ran](Features/outcomes/code_that_never_ran.feature): which survivors are
+  "not covered", which kills are tested again, and what happens when no run can show whether code ran.
+- [What stops a run](Features/outcomes/stopping_a_run.feature): a baseline that fails, five build
+  errors in a row, mutants that are never switched on, and the status each ending exits with.
+
+Of the checks that can fail a run:
+
+- [A low score](Features/checks/fail_under.feature): which score `--fail-under` compares, the runs
+  it doesn't check, and the percents it takes.
+- [A score that fell](Features/checks/max_score_drop.feature): how `--max-score-drop` compares it
+  with a baseline file's, how the drop is shown, and the runs it doesn't compare.
+- [Kills in doubt](Features/checks/max_doubtful_kills.feature): which kills `--max-doubtful-kills`
+  counts, what it says of them, and the limits it takes.
+
 ## Reading a feature
 
 - A `Rule:` groups the scenarios that show one rule of an operator.

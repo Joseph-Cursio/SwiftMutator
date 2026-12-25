@@ -59,7 +59,7 @@ as it goes (see [Results file](results-and-logs.md#results-file)). Its exit stat
 | `--scheme <name>` | Build and test this scheme, in place of `scheme` and any `-scheme` in `arguments` ([xcodebuild's arguments](configuration.md#xcodebuilds-arguments)) | `scheme`, else `arguments` |
 | `--destination <specifier>` | Test on this destination, in place of `destination` and every `-destination` in `arguments`; mutants are tested on the first. Repeatable ([xcodebuild's arguments](configuration.md#xcodebuilds-arguments)) | `destination`, else `arguments` |
 | `--keep-log-folders <count>` | Keep this many runs' log folders, this run's included, at least 2 ([Results file](results-and-logs.md#results-file)) | `keepLogFolders`, else all |
-| `--keep-swiftlint-phases`, `--no-keep-swiftlint-phases` | Keep SwiftLint running in the build phases of the copy's Xcode projects, or turn it off there ([Before a long run](../README.md#before-a-long-run)) | `keepSwiftLintPhases`, else off in the copy |
+| `--keep-swiftlint-phases`, `--no-keep-swiftlint-phases` | Keep SwiftLint running in the build phases of the copy's Xcode projects, or turn it off there ([Before a long run](getting-started.md#before-a-long-run)) | `keepSwiftLintPhases`, else off in the copy |
 | `--workers <count>` | Test this many mutants at once, at least 1 ([Workers and release mode](configuration.md#workers-and-release-mode)) | `mutationTestWorkers`, else up to 4 for SwiftPM and for xcodebuild on a Mac whose tests no app hosts, up to 2 for xcodebuild on a simulator, 1 for others |
 | `--timeout <seconds>` | Stop a mutant's test run after this long, above 0 and at most 86400 ([Configuration](configuration.md)) | `mutationTestTimeout`, else timed from your tests |
 | `--stop-at-first-failure`, `--no-stop-at-first-failure` | Stop a mutant's test run at its first failed test, or don't; SwiftPM, and xcodebuild on a simulator or on a Mac whose tests no app hosts ([Stopping at the first failed test](configuration.md#stopping-at-the-first-failed-test)) | `stopAtFirstFailure`, else on |
@@ -190,9 +190,9 @@ and lists them.
 `swift-mutator init` writes `muter.conf.yml` in the current folder, or in `--project-folder`'s, with
 the executable and arguments for the Xcode workspace or project, or the Swift package, at the top
 of it, and every other key commented out under a comment that says what it does (see
-[Setting up](../README.md#setting-up) and [Configuration](configuration.md)). For an Xcode project that seems to
+[Setting up](getting-started.md#setting-up) and [Configuration](configuration.md)). For an Xcode project that seems to
 use package plugins or macros, the arguments skip Xcode's check that you trust them (see
-[Plugins and macros](../README.md#plugins-and-macros)).
+[Plugins and macros](getting-started.md#plugins-and-macros)).
 
 | Flag | Meaning | Default |
 |---|---|---|

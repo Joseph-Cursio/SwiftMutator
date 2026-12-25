@@ -1,6 +1,6 @@
 # Configuration
 
-`swift-mutator init` writes `muter.conf.yml` (see [Setting up](../README.md#setting-up)), and `run`,
+`swift-mutator init` writes `muter.conf.yml` (see [Setting up](getting-started.md#setting-up)), and `run`,
 `mutate-without-running` and `run-without-mutating` read it from the project's folder, the one they
 run in or the one `--project-folder` names, or from the file `-c` names, if its name ends in `.yml`,
 or else `muter.conf.yml` in the folder it names; `-c` doesn't change the project.
@@ -27,7 +27,7 @@ is there, which wins and leaves the JSON file alone, or it has a key SwiftMutato
 which the conversion would drop: it is kept, and warned of, until that key is fixed.
 
 With no configuration file, `run`, `mutate-without-running` and `run-without-mutating` test with
-what `init` would write (see [Setting up](../README.md#setting-up)), and say so at the start, with the command,
+what `init` would write (see [Setting up](getting-started.md#setting-up)), and say so at the start, with the command,
 any scheme `init` would have guessed, and any trust check it skips
 ([#263](https://github.com/Joseph-Cursio/SwiftMutator/issues/263)):
 
@@ -79,7 +79,7 @@ as it is.
 | `oneWorkerSimulator` | Whether one worker tests on a simulator SwiftMutator makes: `true` whenever the destination is a simulator, `false` never, which also keeps the default count of xcodebuild workers on a simulator at 1. See [One worker on a simulator of its own](#one-worker-on-a-simulator-of-its-own) | Unset: when the project and its baseline show it is faster | xcodebuild, with a simulator as the first `-destination` |
 | `keepAllLogs` | Keep the log of every mutant's test run, a kill's too. See [Results file](results-and-logs.md#results-file) | `false`: a mutant killed by a failed test its results line names keeps none | All |
 | `keepLogFolders` | How many runs' log folders to keep in `<project>_muter_logs`, this run's included: a whole number, at least 2, so the run before this one is always kept. Earlier runs' folders beyond it are removed once nothing can refuse the run, before its build. See [Results file](results-and-logs.md#results-file) | Unset: none is removed | All |
-| `keepSwiftLintPhases` | Keep SwiftLint running in the build phases of the copy's Xcode projects. SwiftMutator otherwise turns off each command in them that runs it, never in your project, as each mutated file turns every rule off anyway. See [Before a long run](../README.md#before-a-long-run) | `false`: turned off in the copy | xcodebuild |
+| `keepSwiftLintPhases` | Keep SwiftLint running in the build phases of the copy's Xcode projects. SwiftMutator otherwise turns off each command in them that runs it, never in your project, as each mutated file turns every rule off anyway. See [Before a long run](getting-started.md#before-a-long-run) | `false`: turned off in the copy | xcodebuild |
 | `failUnder` | A percent from 0 to 100, up to 6 decimals: a finished run exits with 2, once its reports are written, when its headline score, with mutants taken out of the build with others counted as not killed, is below it, or when every mutant was a build error. See [Failing on a low score](ci-checks.md#failing-on-a-low-score) | Unset: none is checked | All |
 | `baseline` | A baseline file, which `--write-baseline` saves, relative to the project's folder: a finished run with more new survivors than `maxNewSurvivors` allows exits with 2. Every run that tests reads it as it starts, shards and `--mutant` included, and exits with 8 if it can't, so commit the file with the key; a run whose `--write-baseline` names the file without `--baseline` sets the key aside. See [Failing on new survivors](ci-checks.md#failing-on-new-survivors) | Unset: none is compared | All |
 | `maxNewSurvivors` | How many new survivors pass against the baseline file: a whole number, 0 or more. Needs `baseline` or `--baseline` | `0` | All |

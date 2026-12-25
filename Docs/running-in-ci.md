@@ -278,7 +278,7 @@ jobs:
   `DEVELOPER_DIR`, as this repository's [ci.yml](../.github/workflows/ci.yml) does. An Xcode project
   that uses package plugins or macros needs `-skipPackagePluginValidation`, `-skipMacroValidation`
   or both in `arguments`, as no one on the runner can trust them (see
-  [Plugins and macros](../README.md#plugins-and-macros)).
+  [Plugins and macros](getting-started.md#plugins-and-macros)).
 - **The log.** Standard output isn't a terminal, so the run prints a line as each mutant finishes,
   with the counts so far and the time left, in place of the progress bar (see
   [Progress](running.md#progress)). By default a SwiftPM project tests as many mutants at once as half the
