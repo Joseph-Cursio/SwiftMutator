@@ -434,8 +434,11 @@ changes that can reach its mutant's target (see **The package's targets** below)
   neither, as a test file can't name what it reads from them, so their changes count as other files'.
   So does a removed Swift file in a test folder, or named like a test, as nothing shows what it was,
   and no glob lets its removal through. A local package's own tests, outside the project, are left
-  out: the project never builds them. In an Xcode project, adding or removing a test file changes
-  `project.pbxproj`, which isn't a test file, so every result is tested again.
+  out: the project never builds them. Only the folders inside such a package count for this, not those
+  that lead to it: `../SharedTests/Net/Sources/Net/Net.swift` isn't one of its tests. Two things
+  among its tests do count, as the project may build from them: a package there, such as a fixture
+  with a `Package.swift`, and a symbolic link. In an Xcode project, adding or removing a test file
+  changes `project.pbxproj`, which isn't a test file, so every result is tested again.
 - **The package's targets.** In a SwiftPM package, a change to a Swift file that a library,
   executable or test target compiles reaches a mutant only if one test can run both: the mutant's
   target depends on the changed file's, at any depth, or a test target of the package depends on

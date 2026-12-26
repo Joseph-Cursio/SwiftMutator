@@ -9,6 +9,7 @@ final class ReuseChangesTests: XCTestCase {
         "Tests/SumTests/ProductTests.swift": "0002",
         "Tests/SumTests/Helpers.swift": "0003",
         "README.md": "0004",
+        "../Shared/Package.swift": "0007",
     ]
     /// The test files' text, unless a test says otherwise.
     private static let sources = [
