@@ -44,30 +44,39 @@ struct ReuseChanges: Equatable {
     /// The changes from the session's tree `recorded` to this run's, `current`, split, with `globs` matched against the
     /// files other than test files only. `readSource` gives a file's text by its path relative to the project, as the
     /// copy holds it, or nil if it can't be read. Changes to a local package's own tests, outside the project, are left
-    /// out: the project never builds them.
+    /// out: the project never builds them. A link there always counts, as it may be a package's folder, which leads to
+    /// another package once it is pointed elsewhere.
     init(
         from recorded: ProjectTree,
         to current: ProjectTree,
         waiving globs: [String],
         readSource: (String) -> String?
     ) {
-        let changes = current.changes(since: recorded)
-            .filter { !($0.path.hasPrefix("../") && Self.isInTestFolder($0.path)) }
-        let testPaths = Set(changes.filter { $0.kind != .removed && Self.isTestFile($0.path, readSource: readSource) }
-            .map(\.path))
+        let folders = OutsidePackageFolders(in: Set(recorded.files.keys).union(current.files.keys))
+        func isTestFile(_ path: String) -> Bool {
+            Self.isTestFile(path, judgedBy: folders.pathToJudge(path), readSource: readSource)
+        }
+        let isALink = { (path: String) in
+            [recorded, current].contains { $0.files[path]?.hasPrefix(ProjectTree.linkPrefix) ?? false }
+        }
+        let changes = current.changes(since: recorded).filter { change in
+            !OutsidePackageFolders.isOutside(change.path)
+                || isALink(change.path)
+                || !Self.isInTestFolder(folders.pathToJudge(change.path))
+        }
+        let testPaths = Set(changes.filter { $0.kind != .removed && isTestFile($0.path) }.map(\.path))
         let changedTests = changes.filter { testPaths.contains($0.path) }
         // A removed file's text is gone, so nothing shows whether it was a test or a fixture. One that may have been
         // either counts as another file, which no glob lets through.
         let others = changes.filter { !testPaths.contains($0.path) }
         let mayHaveBeenATest = { (change: ProjectTree.FileChange) in
             change.kind == .removed && change.path.hasSuffix(".swift")
-                && (Self.isInTestFolder(change.path) || change.path.hasSuffix("Tests.swift"))
+                && (Self.isInTestFolder(folders.pathToJudge(change.path)) || change.path.hasSuffix("Tests.swift"))
         }
         let split = others.filter { !mayHaveBeenATest($0) }.partition(by: globs)
         var sources: [String: String] = [:]
         if !changedTests.isEmpty {
-            for path in current.files.keys
-                where path.hasSuffix(".swift") && Self.isTestFile(path, readSource: readSource) {
+            for path in current.files.keys where path.hasSuffix(".swift") && isTestFile(path) {
                 sources[path] = readSource(path)
             }
         }
@@ -85,9 +94,13 @@ struct ReuseChanges: Equatable {
     /// `readSource` shows, in a test folder, one named `Tests` or ending in `Tests`, such as `MyAppTests`, or outside
     /// them if its name ends in `Tests.swift`. A test's fixtures and resources aren't, Swift ones included, nor are
     /// helpers that import neither: a test file can't name what it reads from them, so their changes count as other
-    /// files'.
-    static func isTestFile(_ path: String, readSource: (String) -> String?) -> Bool {
-        guard path.hasSuffix(".swift"), isInTestFolder(path) || path.hasSuffix("Tests.swift"),
+    /// files'. `judgedPath`, if given, is the path whose folders count (`OutsidePackageFolders.pathToJudge(_:)`).
+    static func isTestFile(
+        _ path: String,
+        judgedBy judgedPath: String? = nil,
+        readSource: (String) -> String?
+    ) -> Bool {
+        guard path.hasSuffix(".swift"), isInTestFolder(judgedPath ?? path) || path.hasSuffix("Tests.swift"),
               let text = readSource(path)
         else {
             return false
