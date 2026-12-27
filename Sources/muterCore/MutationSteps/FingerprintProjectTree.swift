@@ -70,8 +70,7 @@ struct FingerprintProjectTree: MutationStep {
             }
             var changes = reuse.bySession
             if changes.values.contains(where: { !$0.otherFiles.isEmpty || !$0.testFiles.isEmpty }) {
-                let leadIntoTheProject = fingerprinting.localPackages.contains(where: \.leadsIntoTheProject)
-                let targets = leadIntoTheProject ? nil : await targetGraph(of: state)
+                let targets = await targetGraph(of: state, localPackages: fingerprinting.localPackages)
                 try Task.checkCancellation()
                 for session in changes.keys {
                     changes[session]?.targets = targets
@@ -139,10 +138,17 @@ struct FingerprintProjectTree: MutationStep {
     /// The targets of the SwiftPM package in the copy, which narrow what a reuse's changes can change (`TargetGraph`),
     /// as `swift package describe` gives them, run in the copy as discovery runs it, or in a test plan's copy, whose
     /// manifests are the plan's; nil for another build system, or when describe fails, as every change then counts for
-    /// every result. Only the packages in the copy are described, so it can't be used when one outside leads back into
-    /// the project: a target can then reach code there that it isn't seen to.
-    private func targetGraph(of state: AnyMutationTestState) async -> TargetGraph? {
-        guard state.muterConfiguration.buildSystem == .swift else { return nil }
+    /// every result. Only the packages in the copy are described, so it can't be used when one outside, of
+    /// `localPackages` or another that describe names, leads back into the project, or compiles its files: a target can
+    /// then reach code there that it isn't seen to.
+    private func targetGraph(
+        of state: AnyMutationTestState,
+        localPackages: [LocalPackageDependencies.Dependency]
+    ) async -> TargetGraph? {
+        guard state.muterConfiguration.buildSystem == .swift, !localPackages.contains(where: \.leadsIntoTheProject)
+        else {
+            return nil
+        }
         let root = state.mutatedProjectDirectoryURL.path
         let currentDirectoryPath = fileManager.currentDirectoryPath
         // A relative `executable` or `--package-path` is relative to the copy, where the tests run.
@@ -155,7 +161,14 @@ struct FingerprintProjectTree: MutationStep {
             testedBy: state.muterConfiguration,
             process: process
         )
-        return (try? described.get()).flatMap(TargetGraph.init)
+        guard let packages = try? described.get() else { return nil }
+        let sources = ProjectSourcesUsedOutside(
+            project: state.projectDirectoryURL,
+            copy: state.mutatedProjectDirectoryURL
+        )
+        // Describe has those by a path that the project computes too, and the others those that these name.
+        let outside = localPackages.map(\.url.path) + packages.flatMap(\.packagesOutside)
+        return sources.areThere(inPackagesAt: outside) ? nil : TargetGraph(packages)
     }
 
     /// For a reuse of `resume`'s results, every change from each of its sessions' files to `tree`, the copy's, split by

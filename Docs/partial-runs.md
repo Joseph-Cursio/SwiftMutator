@@ -469,7 +469,12 @@ changes that can reach its mutant's target (see **The package's targets** below)
   - any change, for a mutant in a file no such target compiles alone;
   - any change, in an Xcode project, or when describe fails;
   - any change, when a local package outside the project leads back into it: by a link to a package
-    there, or by naming one there or one by a path it computes.
+    there, by naming one there or one by a path it computes, or when one of its targets, other than
+    a test target, compiles files there: its folder is there, or it has a link to a Swift file or a
+    folder there. When its `Package.swift` computes its targets, any such link in the package
+    counts, and so does a package whose folder holds the project. So does a target whose folder
+    holds the project and doesn't exclude it and its copy, whatever its `sources:` say. If a target
+    has a link to a folder, the links in that folder aren't followed.
 
   An executable that no test target depends on is taken to be run by every test, as a process. One
   that a test target depends on is taken to be reached only through that target, so a test in

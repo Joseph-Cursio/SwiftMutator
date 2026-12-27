@@ -67,6 +67,8 @@ enum SwiftPackageSources {
         var testTargets: [PackageTarget] = []
         /// The targets of each of its products, by the product's name.
         var products: [String: [String]] = [:]
+        /// The folders of the local packages outside the project that it depends on.
+        var packagesOutside: [FilePath] = []
     }
 
     /// A target in a `Package`.
@@ -146,13 +148,16 @@ enum SwiftPackageSources {
                 switch await describe(path, with: swift, options: options, process: process) {
                 case let .success(description):
                     dependencies[folder] = description.dependencies.compactMap(\.path)
-                    packages.append(package(
+                    var described = package(
                         at: path,
                         inFolder: folder,
                         describedAs: description,
                         in: root,
                         canonicalRoot: canonicalRoot
-                    ))
+                    )
+                    described.packagesOutside = builtPaths(of: dependencies[folder] ?? [], reachedFrom: reached)
+                        .filter { projectPath(of: $0, in: root, canonicalRoot: canonicalRoot) == nil }
+                    packages.append(described)
 
                 case let .failure(failure):
                     return .failure(failure)

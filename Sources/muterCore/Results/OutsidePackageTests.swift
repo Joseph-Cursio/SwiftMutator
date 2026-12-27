@@ -1,5 +1,3 @@
-import Foundation
-
 /// Tells which files of the local packages outside the project are only those packages' own tests. The project's tests
 /// don't build them, so a reuse leaves their changes out. It is for the changes between two trees of the project's
 /// files.
@@ -31,7 +29,7 @@ final class OutsidePackageTests {
         let folders = Set(packageFolders.map { Self.withItsFolderResolved(location($0)) })
         let onDisk = packageFolders.union([""]).flatMap { linksOnDisk.links(in: location($0).canonicalPath) }
         let all = Set(links.map { Self.withItsFolderResolved(location($0)) }).union(onDisk)
-        return Set(all.subtracting(folders).map(Self.destination(ofLinkAt:)))
+        return Set(all.subtracting(folders).map(LinksOnDisk.destination(ofLinkAt:)))
     }()
 
     /// `swift test` runs the tests of the project's own package alone. Another build system may run an outside
@@ -117,17 +115,6 @@ final class OutsidePackageTests {
         path.deletingLastPathComponent.canonicalPath + "/" + path.lastPathComponent
     }
 
-    /// Where the link at `path` leads, with the links in that resolved. What it leads to may be gone.
-    private static func destination(ofLinkAt path: FilePath) -> FilePath {
-        guard !FileManager.default.fileExists(atPath: path),
-              let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: path)
-        else {
-            return path.canonicalPath
-        }
-        let folder = path.deletingLastPathComponent.canonicalPath
-        return ProjectTree.resolved(destination.hasPrefix("/") ? destination : folder + "/" + destination)
-    }
-
     /// The targets of a package, by their folders, absolute, with their links resolved.
     private struct Targets {
         /// The folders of its test targets.
@@ -144,7 +131,7 @@ final class OutsidePackageTests {
             tests = Set(ofTests.map(\.canonicalPath))
             others = ofOthers.map { .init(path: $0.path.canonicalPath, excluded: $0.excluded) }
             linkedFromSources = Set(others.flatMap { target in
-                linksOnDisk.links(in: target.path).filter(target.holds).map(destination(ofLinkAt:))
+                linksOnDisk.links(in: target.path).filter(target.holds).map(LinksOnDisk.destination(ofLinkAt:))
             })
         }
 
