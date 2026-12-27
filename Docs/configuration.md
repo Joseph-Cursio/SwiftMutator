@@ -286,17 +286,19 @@ coverage, those the tests never ran.
   `/TestSupport/`, `Mock.swift` and `/Snippets/`. Nothing can bring back a file in `/.build/`,
   `/.swiftpm/` or `/muter_tmp/`, or the project's own `Package.swift` and `Package@swift-*.swift`.
 - **How an entry matches.** Each path is matched as it is in the project, such as
-  `./Sources/App/Model.swift`. An entry without `*` matches a path that contains it. An entry with
-  `*` is a glob over the path from the project's folder, where a leading `/` or `./` makes no
-  difference: `*` and `?` stay within one folder, `**/` stands for any number of folders, none
-  included, and `[…]` or `[!…]` matches one of a set of characters. So `Sources/Generated/*.swift`
+  `./Sources/App/Model.swift`. An entry without `*` matches a path that contains it literally,
+  including any `?` or `[…]`. For example, the `?` in `Sources/App/Model?.swift` is part of the
+  file name. An entry with `*` is a glob over the path from the project's folder, where a leading
+  `/` or `./` makes no difference: `*` and `?` stay within one folder, `**/` stands for any number
+  of folders, none included, and `[…]` or `[!…]` matches one of a set of characters. So `Sources/Generated/*.swift`
   leaves out that folder's files but not its subfolders', `Sources/**/*Model.swift` every
   `…Model.swift` in `Sources` and below, and `**/Mocks/*.swift` the files of every `Mocks` folder.
   Braces (`{a,b}`) and regular expressions aren't supported.
 
-An `exclude` entry that starts with `!` keeps what the rest of it matches, a default's files
-included, but not the files nothing can bring back. In YAML such an entry must be quoted, as an
-unquoted `!` starts a tag, and SwiftMutator refuses the empty entry that would leave:
+An `exclude` entry that starts with `!` keeps what the rest of it matches, including files the
+defaults leave out. The exclusions that always apply still take precedence. A lone `!` matches
+no paths and has no effect. In YAML such an entry must be quoted, as an unquoted `!` starts a
+tag. SwiftMutator refuses empty entries in the YAML `exclude` key:
 
 ```yaml
 exclude:
@@ -310,8 +312,8 @@ file, whose code the coverage doesn't count, so only `--skip-coverage` mutates i
 For one run:
 
 - `--exclude <pattern>`, repeatable, adds an entry to `exclude`, as `--exclude /Generated/` or
-  `--exclude '!/Stubs/'` (quoted, as a shell may read `!`). A resume compares the entries, as it does
-  the key's.
+  `--exclude '!/Stubs/'` (quoted, as a shell may read `!`). `--exclude ''` is accepted and
+  matches no paths. A resume compares the entries, as it does the key's.
 - `--files-to-mutate <path>` mutates only the files it names, by their path in the project, or an
   absolute one in it: a file, a folder, which names every Swift file in it but hidden ones, or a
   glob, as `exclude` takes one, such as `Sources/**/*.swift`, whose matches may be folders too.
