@@ -19,6 +19,21 @@ extension LoadConfigurationTests {
         XCTAssertEqual(configuration.excludeFileList, ["/Gen/", "!/Stubs/"])
     }
 
+    // Only the key's entries are checked for an empty one. Neither of these matches a file.
+    func test_excludeFlag_acceptsAnEmptyEntry_andALoneBang() async throws {
+        fileManager.fileExistsToReturn = [false, true]
+        fileManager.fileContentsToReturn = Data("executable: /usr/bin/swift\narguments: [test]\n".utf8)
+        state.runOptions = .make(exclude: ["", "!"])
+
+        let result = try await sut.run(with: state)
+
+        guard case let .configurationParsed(configuration)? = result.last else {
+            XCTFail("\(result)")
+            return
+        }
+        XCTAssertEqual(configuration.excludeFileList, ["", "!"])
+    }
+
     // YAML reads an unquoted `!` entry as a tag on an empty value, which would keep nothing.
     func test_anEmptyExcludeEntry_refusesTheRun_asAnUnquotedBangGivesOne() async throws {
         for yaml in ["exclude:\n  - !/Stubs/\n", "exclude: ['']\n"] {
