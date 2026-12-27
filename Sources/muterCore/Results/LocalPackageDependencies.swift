@@ -34,9 +34,11 @@ enum LocalPackageDependencies {
     /// that isn't there.
     ///
     /// What a package reached through a link names is looked for from the link, as SwiftPM and Xcode do, so a package
-    /// is followed from each path that leads to it, but listed once. The project's listing has a link in it by where
-    /// it points, not by what is there, so one to a package outside is listed here, by the folder it points to. A link
-    /// outside to a package in the project is listed too: the copy builds that one from the project.
+    /// is followed from each path that leads to it, but listed once. One that nothing at or below leaves with a `..`
+    /// leads to the same packages from each, so once it was followed from one, it isn't from another. The two roots
+    /// have no links in their own paths, as the current folder's has none. The project's listing has a link in it by
+    /// where it points, not by what is there, so one to a package outside is listed here, by the folder it points to. A
+    /// link outside to a package in the project is listed too: the copy builds that one from the project.
     static func outside(
         _ projectRoot: URL,
         manifests paths: some Sequence<String>,
@@ -59,171 +61,10 @@ enum LocalPackageDependencies {
             }
     }
 
-    /// The search of `outside`, from one manifest to the packages it names, and on to theirs.
-    private struct Search {
-        let builtRoot: URL
-        let inUse: LocalPackagesInUse
-        let bounds: ProjectBounds
-        /// Each package to list, by its folder with links resolved.
-        private(set) var found: [String: URL] = [:]
-        /// Those of `found` that lead into the project (`Dependency.leadsIntoTheProject`), from any path to them.
-        private(set) var leadingIntoTheProject: Set<String> = []
-        private var followed = FollowedPackages()
-        /// What `inUse` said of each folder asked about: a package with several manifests is asked about once.
-        private var answers: [URL: Set<FilePath>?] = [:]
-        /// The packages in use, by the paths they were named by: asking takes seconds, and isn't needed of a package
-        /// that names no others.
-        private var knownInUse: Set<FilePath> = []
-        /// The packages each manifest read names: one followed again needn't be read again.
-        private var named: [URL: [NamedPackage]] = [:]
-
-        init(projectRoot: URL, builtRoot: URL, inUse: @escaping LocalPackagesInUse) {
-            self.builtRoot = builtRoot
-            self.inUse = inUse
-            bounds = ProjectBounds(roots: [projectRoot, builtRoot])
-        }
-
-        /// Follows the packages that `manifests`, a package's, name and use, but those that led to it, `within`, its
-        /// own among them, which it stops at and gives back (`FollowedPackages`). SwiftPM refuses most such circles,
-        /// but not one through a package no target uses, nor one in a branch that isn't taken.
-        mutating func follow(_ manifests: [URL], within: Set<String>) async -> Set<String> {
-            var stopped: Set<String> = []
-            for manifest in manifests {
-                let packages = packages(namedIn: manifest)
-                stopped.formUnion(packages.map(\.identity).filter(within.contains))
-                var toFollow: [NamedPackage] = []
-                for package in packages where !within.contains(package.identity) {
-                    if let stops = followed.stops(below: package.url.path, within: within) {
-                        stopped.formUnion(stops)
-                    } else {
-                        toFollow.append(package)
-                    }
-                }
-                if !toFollow.allSatisfy({ knownInUse.contains($0.url.path) }) {
-                    let used = await packagesUsed(by: manifest)
-                    toFollow = toFollow.filter { used?.contains($0.url.path.canonicalPath) ?? true }
-                    knownInUse.formUnion(toFollow.map(\.url.path))
-                }
-                for package in toFollow {
-                    list(package)
-                    let stops = await follow(package.manifests, within: within.union([package.identity]))
-                        .subtracting([package.identity])
-                    followed.follow(package.url.path, stoppingAt: stops)
-                    stopped.formUnion(stops)
-                }
-            }
-            return stopped
-        }
-
-        private mutating func packages(namedIn manifest: URL) -> [NamedPackage] {
-            if let read = named[manifest] {
-                return read
-            }
-            let packages = packageFolders(namedIn: manifest)
-                .compactMap { bounds.package(at: $0.url) }
-                .filter { !$0.manifests.isEmpty }
-            named[manifest] = packages
-            return packages
-        }
-
-        private mutating func list(_ package: NamedPackage) {
-            guard let place = package.listedAs else { return }
-            // The same one whatever order they are read in.
-            let target = package.target.path
-            found[target] = found[target].map { $0.path < place.path ? $0 : place } ?? place
-            let leadsIntoTheProject = bounds.contain(package.target)
-                || package.manifests.contains { packageFolders(namedIn: $0).map(\.url).contains(where: bounds.contain) }
-                || manifestWithAComputedPackagePath(in: package.url) != nil
-            if leadsIntoTheProject {
-                leadingIntoTheProject.insert(target)
-            }
-        }
-
-        /// What `inUse` says of the package whose manifest is at `manifest`; nil when every package it names counts, as
-        /// for an Xcode project, which has no branches.
-        private mutating func packagesUsed(by manifest: URL) async -> Set<FilePath>? {
-            guard manifest.lastPathComponent != "project.pbxproj" else { return nil }
-            let package = manifest.deletingLastPathComponent().standardizedFileURL
-            if let answer = answers[package] {
-                return answer
-            }
-            let canBeTold = !isReachedThroughALink(package, from: builtRoot) && !looksBeyondItsText(package)
-            let used = canBeTold ? await inUse(package) : nil
-            answers[package] = .some(used)
-            return used
-        }
-    }
-
-    private struct NamedPackage {
-        /// Its folder by the path it was named by, which what it names is relative to.
-        let url: URL
-        /// Its folder with links resolved.
-        let target: URL
-        /// The folder to list it by; nil when the project's own listing has it.
-        let listedAs: URL?
-
-        /// How SwiftPM tells it apart.
-        let identity: String
-        let manifests: [URL]
-
-        init(url: URL, target: URL, listedAs: URL?) {
-            self.url = url
-            self.target = target
-            self.listedAs = listedAs
-            identity = FollowedPackages.identity(of: url.path)
-            manifests = packageManifests(in: url)
-        }
-    }
-
-    /// Where the project and its copy are, by the paths they were given and with links resolved.
-    private struct ProjectBounds {
-        private let named: [[String]]
-        private let resolved: [[String]]
-
-        init(roots: [URL]) {
-            named = roots.map { Self.named($0).pathComponents }
-            resolved = roots.map { Self.resolved($0).pathComponents }
-        }
-
-        /// The package to follow in the folder `given`, by its name on disk: on a disk that ignores case, a manifest
-        /// can name it in another. Nil when the folder holds the project, or is in it and not reached through a link:
-        /// then the project's listing has its manifests.
-        func package(at given: URL) -> NamedPackage? {
-            let folder = Self.named(given)
-            let target = Self.resolved(folder)
-            let path = folder.pathComponents
-            let targetPath = target.pathComponents
-            let holdsTheProject = named.contains { $0.starts(with: path) }
-                || resolved.contains { $0.starts(with: targetPath) }
-            guard !holdsTheProject else { return nil }
-            guard named.contains(where: { path.starts(with: $0) }) else {
-                return NamedPackage(url: folder, target: target, listedAs: folder)
-            }
-            guard resolved.contains(where: { targetPath.starts(with: $0) }) else {
-                return NamedPackage(url: folder, target: target, listedAs: target)
-            }
-            return path == targetPath ? nil : NamedPackage(url: folder, target: target, listedAs: nil)
-        }
-
-        /// Whether `folder` is the project, its copy, or in one of them, with its links resolved.
-        func contain(_ folder: URL) -> Bool {
-            let path = Self.resolved(folder).pathComponents
-            return resolved.contains { path.starts(with: $0) }
-        }
-
-        private static func named(_ folder: URL) -> URL {
-            URL(fileURLWithPath: folder.standardizedFileURL.path.inTheCaseOnDisk)
-        }
-
-        private static func resolved(_ folder: URL) -> URL {
-            URL(fileURLWithPath: folder.path.canonicalPath).standardizedFileURL
-        }
-    }
-
     /// Whether a link leads from `root` to the package in `folder`. SwiftPM builds what such a package names relative
     /// to the link, but describes it relative to where the link points, which can be another folder. A path in another
     /// case than the disk's isn't a link.
-    private static func isReachedThroughALink(_ folder: URL, from root: URL) -> Bool {
+    static func isReachedThroughALink(_ folder: URL, from root: URL) -> Bool {
         let path = relativePath(
             of: folder.path.inTheCaseOnDisk.pathComponents,
             from: root.standardizedFileURL.path.inTheCaseOnDisk.pathComponents
@@ -283,12 +124,21 @@ enum LocalPackageDependencies {
 
     /// The folders the manifest at `manifest` names, standardized, and whether it names each by an absolute path: a
     /// package manifest's other paths are relative to its folder, and an Xcode project's to the folder that holds it.
-    private static func packageFolders(namedIn manifest: URL) -> [(url: URL, isAbsolute: Bool)] {
+    static func packageFolders(namedIn manifest: URL) -> [(url: URL, isAbsolute: Bool)] {
         packagePaths(namedIn: manifest).map { (folder(at: $0.path), $0.isAbsolute) }
     }
 
+    /// A path by which a manifest names a local package.
+    struct PackagePath {
+        /// The path, from the root of the disk, with its `..` taken off by name.
+        let path: FilePath
+        let isAbsolute: Bool
+        /// How many folders it climbs, at most, above the one it is relative to, though it may come back by name.
+        let stepsOut: Int
+    }
+
     /// The paths of the folders `packageFolders` gives, with their `..` taken off by name.
-    private static func packagePaths(namedIn manifest: URL) -> [(path: FilePath, isAbsolute: Bool)] {
+    static func packagePaths(namedIn manifest: URL) -> [PackagePath] {
         guard let text = try? String(contentsOf: manifest, encoding: .utf8) else { return [] }
         let isXcodeProject = manifest.lastPathComponent == "project.pbxproj"
         let base = isXcodeProject
@@ -301,8 +151,22 @@ enum LocalPackageDependencies {
             let expanded = path.expandingTildeInPath
             let isAbsolute = expanded.hasPrefix("/")
             let named = isAbsolute ? expanded : base.path + "/" + expanded
-            return (XcodeBuildConditions.lexicallyNormalized(named), isAbsolute)
+            return PackagePath(
+                path: XcodeBuildConditions.lexicallyNormalized(named),
+                isAbsolute: isAbsolute,
+                stepsOut: stepsOut(of: expanded)
+            )
         }
+    }
+
+    /// How many folders `path` climbs, at most, above the one it is relative to: 1 for `../Core` and `a/../../b`.
+    private static func stepsOut(of path: FilePath) -> Int {
+        var (depth, least) = (0, 0)
+        for step in path.split(separator: "/") where step != "." {
+            depth += step == ".." ? -1 : 1
+            least = min(least, depth)
+        }
+        return -least
     }
 
     /// The folder at `path`, standardized. Its `..` is taken off by name first, as SwiftPM and Xcode do:

@@ -265,21 +265,4 @@ extension ProjectTreeTests {
 
         XCTAssertEqual(found, names.map { "../\($0)" }.sorted())
     }
-
-    /// The local packages found outside the project, by their paths from it.
-    private func localPackages() async -> [String] {
-        await ProjectTree.fingerprinting(
-            listingIn: projectURL,
-            hashingIn: projectURL,
-            excluding: [],
-            packagesInUse: { _ in nil },
-            list: { _ in nil }
-        )
-        .localPackages
-        .map(\.relativePath)
-    }
-
-    private func link(_ path: String, to destination: String) throws {
-        try FileManager.default.createSymbolicLink(atPath: path, withDestinationPath: destination)
-    }
 }
