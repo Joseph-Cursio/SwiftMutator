@@ -210,8 +210,8 @@ Checked on 2026-12-25, for code no test ran, and now pinned in Specs/Features/ex
 16. README.md:1886-1888 lists accessor and enum case under disable-declaration. Neither is pinned (DirectiveTests+DisableDeclaration.swift:7-121). **(#388; both are now pinned, as is a property observer.)**
 17. README.md:2218-2246 ("Choosing the operators") never says that dropping ROR or RNC **adds** mutants (DiscoverMutationPoints+Discovery.swift:140-143, 157-160; DiscoverMutationPointsTests+Operators.swift:118-150). This is documented only per operator (Docs :39, :255, :380-381, :446, :491). **(#388; "Choosing the operators" now says so. Other operators' mutants appear, but the run seldom gets bigger, so "adds" overstates it.)**
 18. README.md:1090-1174 never says #if conditions are not mutated. Only Docs/mutation_operators.md:4 does (MuterVisitor.swift:101-105; GeneratedCodeShapesTests+FileScope.swift:35-41). **(#388; "Code an `#if` leaves out" now says so.)**
-19. README.md:2179-2187: `?` and `[…]` are wildcards only when the entry also contains `*` (SourceFileExcludes.swift:63-64). They're tested only through `ExcludeGlob` directly (ExcludeGlobTests.swift:45-58), never through the matcher. (#389)
-20. README.md:2189-2190: the empty-entry refusal applies to the `exclude` key, not to `--exclude` (LoadConfiguration+Overriding.swift:3). A `!` alone is accepted and keeps nothing (SourceFileExcludesTests.swift:53-56). (#389)
+19. README.md:2179-2187: `?` and `[…]` are wildcards only when the entry also contains `*` (SourceFileExcludes.swift:63-64). They're tested only through `ExcludeGlob` directly (ExcludeGlobTests.swift:45-58), never through the matcher. **(#389; Docs/configuration.md now says so, and SourceFileExcludesTests pins it through the matcher.)**
+20. README.md:2189-2190: the empty-entry refusal applies to the `exclude` key, not to `--exclude` (LoadConfiguration+Overriding.swift:3). A `!` alone is accepted and keeps nothing (SourceFileExcludesTests.swift:53-56). **(#389; the docs now say both, and LoadConfigurationTests pins that the flag takes an empty entry and a lone `!`.)**
 21. Dropped counts can differ between coverage and `--skip-coverage` runs. A no-switch-place mutant in unrun code is neither dropped nor uncovered (MuterVisitor.swift:228-241, :48-50), and a file excluded whole by coverage reports no drops (DiscoverMutationPoints+Discovery.swift:102-108). README.md:1081-1086 doesn't say so, and nothing pins it. **(#390; the whole-file case is pinned on purpose.)**
 22. A directive's text can appear in a RemoveSideEffects snapshot: `"// muter:enable work(2)"` (DisableTagTests.swift:181-194). Undocumented (Docs/Architecture.md:95; README.md:1898-1901). **(#388; `before` now leaves out the comments above the statement, so it reads `"work(2)"`. A comment beside it stays, as the mutant is placed after it.)**
 
@@ -253,7 +253,7 @@ Checked on 2026-12-25, for code no test ran, and now pinned in Specs/Features/ex
    - Should a timeout rerun that comes to a build error take the mutant out of the score (TimeoutReruns.swift:36-47)? And the rerun of a kill whose code never ran?
    - Should a survivor whose run showed nothing be "not covered" in a session whose other runs show whether code ran, as a kill's rerun is (PerformMutationTesting+Activation.swift:66)?
    - ~~All-build-error runs: 0% or "none"?~~ **Settled on 2026-12-23: "none", as nothing was measured.**
-6. Should a config exclude entry of `!` alone be refused (SourceFileExcludes.swift:52-57)?
+6. ~~Should a config exclude entry of `!` alone be refused (SourceFileExcludes.swift:52-57)?~~ **Settled on 2026-12-27: no, it is accepted and keeps nothing,** as Docs/configuration.md now says (#389).
 7. With coverage on, should no-switch-place mutants in unrun code be counted anywhere (MuterVisitor.swift:228-241, vs README.md:809-821)?
 
 **What to freeze in specs**
