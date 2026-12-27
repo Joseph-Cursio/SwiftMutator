@@ -115,7 +115,7 @@ wrong either way: an argument for a check the build doesn't make changes nothing
   fail it on a mutant's code. Turn it off for the test command, such as with a scheme of its own.
 - **Code outside the project.** SwiftMutator copies only the project's folder and makes mutants
   only there. A local package that a `Package.swift` names with `.package(path: "../Shared")` or
-  that an Xcode project references as a local package, and an Xcode project or package that a
+  that an Xcode project has as a local package or as a folder, and an Xcode project or package that a
   workspace of yours references outside the folder, such as `../Other/Other.xcodeproj`, are built
   from where they are, unmutated. `run`, `mutate-without-running` and `run-without-mutating` each
   say so once, before anything is built:

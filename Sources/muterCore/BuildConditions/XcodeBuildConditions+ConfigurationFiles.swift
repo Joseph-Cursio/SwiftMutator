@@ -12,10 +12,15 @@ struct ProjectFile {
     /// Each object's groups: one, in a project file Xcode wrote.
     private let parents: [String: Set<String>]
 
-    init?(_ file: XcodeBuildConditions.BuildFile) {
+    /// Nil for a file that can't be read, and for one whose project's folder is given by a variable, as SwiftMutator
+    /// can't tell its value in a build, unless `takingVariablesAsWritten`, as xcodebuild does to open packages.
+    init?(_ file: XcodeBuildConditions.BuildFile, takingVariablesAsWritten: Bool = false) {
+        let data = Data(file.text.utf8)
+        // Xcode doesn't write a project file as JSON, but opens one.
+        let contents = (try? PropertyListSerialization.propertyList(from: data, format: nil))
+            ?? (try? JSONSerialization.jsonObject(with: data))
         guard !file.path.isEmpty,
-              let plist = try? PropertyListSerialization.propertyList(from: Data(file.text.utf8), format: nil),
-              let project = plist as? [String: Any],
+              let project = contents as? [String: Any],
               let projectObjects = project["objects"] as? [String: [String: Any]],
               let rootID = project["rootObject"] as? String,
               let projectObject = projectObjects[rootID],
@@ -24,8 +29,8 @@ struct ProjectFile {
             return nil
         }
         let projectFolder = file.path.deletingLastPathComponent.deletingLastPathComponent
-        let projectDirectory = projectObject["projectDirPath"] as? String ?? ""
-        guard !projectDirectory.contains("$") else { return nil }
+        let projectDirectory = (projectObject["projectDirPath"] as? String ?? "").expandingTildeInPath
+        guard takingVariablesAsWritten || !projectDirectory.contains("$") else { return nil }
 
         self.objects = projectObjects
         self.rootObjectID = rootID
@@ -47,35 +52,31 @@ struct ProjectFile {
         unnormalizedLocation(of: id).map(XcodeBuildConditions.lexicallyNormalized)
     }
 
-    /// A project file is a tree, but one SwiftMutator didn't write may not be, so this gives up after as many steps
-    /// as there are objects, and on an object in more than one group.
-    private func unnormalizedLocation(of id: String, steps: Int = 0) -> FilePath? {
-        guard steps <= objects.count, let object = objects[id] else { return nil }
-        let path = object["path"] as? String ?? ""
-        guard !path.contains("$") else { return nil }
-        // Xcode takes an absolute path as it is, whatever it is relative to.
-        if path.hasPrefix("/") {
-            return path
-        }
-        let base: FilePath?
-        switch object["sourceTree"] as? String {
-        case "SOURCE_ROOT":
-            base = sourceRoot
-
-        case "<group>":
-            switch parents[id] {
-            case nil: base = id == mainGroup ? sourceRoot : nil
-
-            case let groups? where groups.count == 1:
-                base = groups.first.flatMap { unnormalizedLocation(of: $0, steps: steps + 1) }
-
-            default: base = nil
+    /// A project file is a tree, but one Xcode didn't write may not be, so this gives up on an object in more than one
+    /// group, or in a group that is itself in it.
+    private func unnormalizedLocation(of id: String) -> FilePath? {
+        var (current, visited, path) = (id, Set<String>(), "")
+        while visited.insert(current).inserted, let object = objects[current] {
+            let named = object["path"] as? String ?? ""
+            guard !named.contains("$") else { return nil }
+            path = [named, path].filter { !$0.isEmpty }.joined(separator: "/")
+            // Xcode takes an absolute path as it is, whatever it is relative to.
+            if named.hasPrefix("/") {
+                return path
             }
+            let groups = parents[current] ?? []
+            switch object["sourceTree"] as? String {
+            case "<group>" where groups.count == 1:
+                current = groups.first ?? current
 
-        default:
-            base = nil
+            case "SOURCE_ROOT", "<group>" where current == mainGroup && groups.isEmpty:
+                return path.isEmpty ? sourceRoot : sourceRoot + "/" + path
+
+            default:
+                return nil
+            }
         }
-        return base.map { path.isEmpty ? $0 : $0 + "/" + path }
+        return nil
     }
 }
 

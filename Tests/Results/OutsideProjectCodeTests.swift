@@ -124,8 +124,8 @@ final class OutsideProjectCodeTests: XCTestCase {
     }
 
     // A link gives a folder two paths, but it is one package: the notice names it once, as the manifest that names it
-    // does. Xcode takes a location's `..` off by name, and doesn't open a package by a location that is itself a
-    // link. A folder that holds the project is left out through a link too.
+    // does. Xcode takes a location's `..` off by name, and opens a package by some locations that are themselves
+    // links, so each counts. A folder that holds the project is left out through a link too.
     func test_paths_nameAPackageThatALinkGivesTwoPaths_once() throws {
         try write([
             "App.xcworkspace/contents.xcworkspacedata": """
@@ -156,7 +156,7 @@ final class OutsideProjectCodeTests: XCTestCase {
             localPackages: [.init(url: URL(fileURLWithPath: "\(root)/Core"), relativePath: "../Core")]
         )
 
-        XCTAssertEqual(paths, ["../Core", "../linked/Kit"])
+        XCTAssertEqual(paths, ["../Alone", "../Core", "../linked/Kit"])
     }
 
     // An absolute path names the same folder from the copy, so code in the project that a workspace or a manifest

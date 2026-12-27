@@ -169,8 +169,8 @@ enum OutsideProjectCode {
     }
 
     /// What the workspaces among `paths`, relative to `projectRoot`, reference that is built: a file, or a folder that
-    /// is neither an Xcode project nor a package, isn't, and nor is anything that doesn't exist, or a package named by
-    /// a path that is itself a link, which Xcode doesn't open (`XcodeTargetSources.isALink`).
+    /// is neither an Xcode project nor a package, isn't, and nor is anything that doesn't exist. A package named by a
+    /// path that is itself a link is, as Xcode opens some of those (`XcodeTargetSources.isALink`).
     private static func builtReferences(
         in projectRoot: URL,
         workspaces paths: some Sequence<String>
@@ -203,7 +203,6 @@ enum OutsideProjectCode {
         if url.pathExtension == "xcodeproj" {
             return true
         }
-        guard !XcodeTargetSources.isALink(url.path) else { return false }
         let names = (try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? []
         return names.contains(where: LocalPackageDependencies.isManifest)
     }

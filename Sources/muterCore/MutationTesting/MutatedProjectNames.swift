@@ -25,6 +25,8 @@ enum MutatedProjectNames {
     static let oneMutantCopySuffix = "_mutant"
     /// Follows the project's name in a test plan's copy, which `mutate-without-running` makes.
     static let planCopySuffix = "_plan"
+    /// What can follow the project's name in a copy's.
+    static let copySuffixes = [copySuffix, oneMutantCopySuffix, planCopySuffix]
     /// Follows a copy's stem, before the worker's number, in a clone's name.
     static let workerInfix = "_worker"
     /// Follows a worker's folder's stem in its derived data folder's name, before `.noindex`.
@@ -136,7 +138,7 @@ enum MutatedProjectNames {
 
     /// Whether `name` ends as a copy's or a clone's stem does: in `_mutated`, `_mutant`, `_plan` or `_worker<n>`.
     private static func endsAsCopyOrClone(_ name: String) -> Bool {
-        if [copySuffix, oneMutantCopySuffix, planCopySuffix].contains(where: name.hasSuffix) { return true }
+        if copySuffixes.contains(where: name.hasSuffix) { return true }
         guard let infix = name.range(of: workerInfix, options: .backwards) else { return false }
         return isNumber(name[infix.upperBound...])
     }
