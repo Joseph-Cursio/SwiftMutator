@@ -16,8 +16,9 @@ extension MutationOperator.Id {
             ".zero".onCodeEscape) or a closure does, is left alone where the expression is the whole value of a \(
             "let".onCodeEscape) or \("var".onCodeEscape) with no type written, an \("if let".onCodeEscape) or \(
             "guard let".onCodeEscape), or what a \("for".onCodeEscape) loop goes over; and, for one with no type of \
-        its own, as \("[]".onCodeEscape), a member's base, as in \("(x ?? []).sorted()".onCodeEscape), or what a \
-        closure with no return type written gives.
+        its own, as \("[]".onCodeEscape), a member's base, as in \("(x ?? []).sorted()".onCodeEscape), a \(
+            "switch".onCodeEscape)'s subject, what a closure with no return type written gives, or a branch or an \
+        element of a value, as in \("let all = [mode ?? .fast]".onCodeEscape).
         So is one that would leave a \("try".onCodeEscape) or \("await".onCodeEscape) over no call, and one that is \
         what the expression is assigned to, as in \("one = other.one ?? one".onCodeEscape).
 
