@@ -27,6 +27,14 @@ extension Syntax {
     }
 }
 
+extension PatternSyntax {
+    /// Whether this says nothing of the type of what it matches: `let x`, `_`, `.fast` or `.some(let x)`, where
+    /// `Mode.fast`, `0` and a name do.
+    var namesNoType: Bool {
+        `as`(ExpressionPatternSyntax.self)?.expression.hasNoTypeOfItsOwn ?? true
+    }
+}
+
 extension ExprSyntax {
     /// Whether this needs its type from where it is, as Swift can't tell it from the expression alone, or would
     /// give it a default that needn't be the left side's, inside any parentheses, `try`, `await`, `unsafe` and prefix
@@ -91,11 +99,26 @@ extension ExprSyntax {
     /// `size` is. Operators between implicit members and numbers don't count, as some compile alone: `.pi * 2.0` does,
     /// and `.pi / 2` doesn't.
     var hasNoTypeOfItsOwn: Bool {
+        hasNoTypeOfItsOwn { _ in false }
+    }
+
+    /// Whether this gives no type to a value beside it, in an array or as a ternary's other branch: it has none of its
+    /// own, and is no closure, which has one mostly, nor a tuple or a dictionary, which may give one to only a part of
+    /// the other, as `(other, nil)` does beside `(x ?? .zero, y)`.
+    var givesNoTypeToThoseBesideIt: Bool {
+        hasNoTypeOfItsOwn {
+            $0.is(ClosureExprSyntax.self) || $0.is(TupleExprSyntax.self) || $0.is(DictionaryExprSyntax.self)
+        }
+    }
+
+    /// `hasNoTypeOfItsOwn`, but for a term in this, inside any parentheses and markers, that `hasOne` says has a type.
+    func hasNoTypeOfItsOwn(unlessIn hasOne: (ExprSyntax) -> Bool) -> Bool {
         // Listed rather than recursed into, as in `takesItsTypeFromItsContext`: a chain of ternaries can be long. The
         // rest goes only as deep as the brackets in the code do.
         var terms = [self]
         while let term = terms.popLast() {
             let core = term.withoutParenthesesOrAnyMarker
+            guard !hasOne(core) else { return false }
             if let prefix = core.as(PrefixOperatorExprSyntax.self) {
                 terms.append(prefix.expression)
             } else if let branches = core.ternaryBranches {
@@ -103,9 +126,9 @@ extension ExprSyntax {
             } else if let array = core.as(ArrayExprSyntax.self) {
                 terms += array.elements.map(\.expression)
             } else if let dictionary = core.as(DictionaryExprSyntax.self) {
-                guard dictionary.hasNoTypeOfItsOwn else { return false }
+                guard dictionary.hasNoTypeOfItsOwn(unlessIn: hasOne) else { return false }
             } else if let elements = core.elementsOfATuple {
-                guard elements.contains(where: \.hasNoTypeOfItsOwn) else { return false }
+                guard elements.contains(where: { $0.hasNoTypeOfItsOwn(unlessIn: hasOne) }) else { return false }
             } else if !core.is(NilLiteralExprSyntax.self), !core.is(ClosureExprSyntax.self),
                       !core.isRootedInAnImplicitMember {
                 return false
@@ -117,8 +140,12 @@ extension ExprSyntax {
     /// What this gives when it is a ternary, one value for each branch, those of a ternary in the last branch too; nil
     /// when it isn't one. Only the sequence around a `??` is folded, and a ternary in its fallback is in parentheses,
     /// as `??` binds tighter, so it is still as the file has it: `isOn ? a : isOff ? b : c` is the one sequence `isOn`,
-    /// `? a :`, `isOff`, `? b :`, `c`, whose last branch is all that follows the last `:`.
+    /// `? a :`, `isOff`, `? b :`, `c`, whose last branch is all that follows the last `:`. A branch beside a `??` may
+    /// be folded.
     private var ternaryBranches: [ExprSyntax]? {
+        if let ternary = self.as(TernaryExprSyntax.self) {
+            return [ternary.thenExpression, ternary.elseExpression]
+        }
         guard let elements = self.as(SequenceExprSyntax.self).map({ Array($0.elements) }),
               let last = elements.lastIndex(where: { $0.is(UnresolvedTernaryExprSyntax.self) })
         else { return nil }
@@ -196,8 +223,9 @@ extension ExprSyntax {
 
 private extension DictionaryExprSyntax {
     /// Whether no key, or no value, has a type of its own (`ExprSyntax.hasNoTypeOfItsOwn`), as in an empty one.
-    var hasNoTypeOfItsOwn: Bool {
+    func hasNoTypeOfItsOwn(unlessIn hasOne: (ExprSyntax) -> Bool) -> Bool {
         guard let elements = content.as(DictionaryElementListSyntax.self) else { return true }
-        return elements.allSatisfy(\.key.hasNoTypeOfItsOwn) || elements.allSatisfy(\.value.hasNoTypeOfItsOwn)
+        return elements.allSatisfy { $0.key.hasNoTypeOfItsOwn(unlessIn: hasOne) }
+            || elements.allSatisfy { $0.value.hasNoTypeOfItsOwn(unlessIn: hasOne) }
     }
 }

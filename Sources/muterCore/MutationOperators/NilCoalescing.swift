@@ -197,23 +197,11 @@ struct NilCoalescing {
         term: Range<AbsolutePosition>
     ) -> Bool {
         guard let foldedOuter = try? OperatorTable.standardOperators.foldSingle(outer),
-              let elementsFirst = element.firstToken(viewMode: .sourceAccurate),
-              let token = Comparison.token(
-                  at: elementsFirst.positionAfterSkippingLeadingTrivia,
-                  from: outer,
-                  in: foldedOuter
-              )
+              var node = counterpart(of: element, from: outer, in: foldedOuter)
         else { return false }
         // The folded tree holds the same tokens at the same offsets from its start.
         let inFolded = { (position: AbsolutePosition) in
             foldedOuter.position.advanced(by: outer.position.distance(to: position))
-        }
-        let start = inFolded(element.positionAfterSkippingLeadingTrivia)
-        let end = inFolded(element.endPositionBeforeTrailingTrivia)
-        var node = Syntax(token)
-        while node.positionAfterSkippingLeadingTrivia != start || node.endPositionBeforeTrailingTrivia != end {
-            guard let parent = node.parent else { return false }
-            node = parent
         }
         let leftInFolded = inFolded(left.lowerBound)..<inFolded(left.upperBound)
         let termInFolded = inFolded(term.lowerBound)..<inFolded(term.upperBound)
