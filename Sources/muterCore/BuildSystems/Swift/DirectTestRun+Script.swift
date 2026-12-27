@@ -14,6 +14,8 @@ extension DirectTestRun {
     /// which passes, as `swift test` takes it, where a bundle can have none: on Linux always; on macOS with a test
     /// filter among `arguments`, `--filter` or `--skip`, as a bundle of property tests alone runs none of them with the
     /// property tests skipped, and in a bundle with XCTest tests. Elsewhere 69 fails, as any status but 0 does.
+    ///
+    /// Each Swift Testing run writes a report, which shows whether its tests all ended (`checkingReport(of:in:)`).
     func script(in folder: URL, forMutantIn filePath: String? = nil) -> String {
         switch platform {
         case let .macOS(helper, _, xctest):
@@ -50,6 +52,7 @@ extension DirectTestRun {
         let products = products(in: folder)
         let passedOn = arguments.map(Logger.shellQuoted).joined(separator: " ")
         let filtered = arguments.contains("--filter") || arguments.contains("--skip")
+        let library = "--testing-library swift-testing" + (asksForAReport ? " \"$@\"" : "")
         let runs = bundles(forMutantIn: filePath).flatMap { bundle in
             let xctestRun = xctest.flatMap { xctest -> String? in
                 guard runsXCTest(in: bundle) else { return nil }
@@ -62,12 +65,11 @@ extension DirectTestRun {
             }
             let executable = Logger.shellQuoted("\(products)/\(bundle).xctest/Contents/MacOS/\(bundle)")
             let helperRun = Self.run(
-                "\"$helper\" --test-bundle-path \(executable) \(passedOn) \(executable) "
-                    + "--testing-library swift-testing",
+                "\"$helper\" --test-bundle-path \(executable) \(passedOn) \(executable) \(library)",
                 as: "\(helper) --test-bundle-path \(products)/\(bundle).xctest",
                 passingNoTestsFound: filtered || runsXCTest(in: bundle)
             )
-            return [xctestRun, helperRun].compactMap(\.self)
+            return [xctestRun, checkingReport(of: helperRun, in: folder)].compactMap(\.self)
         }
         return (exports + [startHelper, "failed=0"] + runs + ["exit $failed"]).joined(separator: "\n")
     }
@@ -89,11 +91,12 @@ extension DirectTestRun {
                 ? Self.run(Logger.shellQuoted(runner), as: runner, passingNoTestsFound: false)
                 : nil
             let swiftTestingRun = Self.run(
-                ([runner] + swiftTesting).map(Logger.shellQuoted).joined(separator: " "),
+                ([runner] + swiftTesting).map(Logger.shellQuoted).joined(separator: " ")
+                    + (asksForAReport ? " \"$@\"" : ""),
                 as: ([runner] + swiftTesting).joined(separator: " "),
                 passingNoTestsFound: true
             )
-            return [xctestRun, swiftTestingRun].compactMap(\.self)
+            return [xctestRun, checkingReport(of: swiftTestingRun, in: folder)].compactMap(\.self)
         }
         return (exports + ["failed=0"] + runs + ["exit $failed"]).joined(separator: "\n")
     }

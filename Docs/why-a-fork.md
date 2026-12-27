@@ -141,7 +141,8 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   `--experimental-xunit-message-failure`. With XCTest tests, property and example reruns, which add
   a filter, run `swift test` too, so workers don't share one build when `propertyTestFilter` is
   set. A wrapper `executable`, and Linux's native build system, which makes no runners, always run
-  `swift test`.
+  `swift test`. A direct run also asks each Swift Testing run for a report, which shows whether its
+  tests all ended ([How a test run is classified](results-and-logs.md#how-a-test-run-is-classified)).
   - **Each worker's own `UserDefaults`, for Swift Testing tests on macOS.** The helper has no bundle
     identifier, so its tests keep `UserDefaults.standard`, and `@AppStorage` without a `store:`, in a
     domain named after the helper's file, which every worker shared, and every other `swift test` run

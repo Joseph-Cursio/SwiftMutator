@@ -153,7 +153,7 @@ first of these that applies decides:
 | A line of its log starts with a build error's marker: `xcodebuild: error:`, `error: terminated(`, `error: … failed with a nonzero exit code`, `Command … failed with a nonzero exit code`, `Testing cancelled because the build failed` or `Command failed with exit code 1.` | Build error, even when the log ends with `** TEST FAILED **`, unless `swift` or `xcodebuild` itself exits with 0 |
 | Its log says `** TEST FAILED **` | Killed by a failed test, whatever the exit status |
 | It exits with a status other than 0 | Killed by a crash, even when the log shows no crash, or nothing at all |
-| It exits with 0, but a test run its log shows starting never ends, unless the tests run with xcodebuild | Killed by a crash |
+| It exits with 0, but a test run its log shows starting never ends, or a Swift Testing run finishes neither its report nor its log, unless the tests run with xcodebuild | Killed by a crash |
 | It exits with 0 | Survived, whatever else the log shows, or not covered when [its code never ran](running.md#whether-a-mutants-code-ran) |
 
 - **A `Fatal error` line decides nothing here.** A test process that crashes makes the test command
@@ -189,14 +189,22 @@ first of these that applies decides:
   match, or a `Test run started.` with no `Test run with …`. Its mutant is killed by a crash, and its log
   ends with a note that says so. Only more of them than the passing baseline left undone count, as a test
   can print such a line. With xcodebuild such a run exits with another status.
-- **Those lines don't show everything**
-  ([#538](https://github.com/Joseph-Cursio/SwiftMutator/issues/538)). Code that exits before the test
-  run starts, as when a Swift Testing test's arguments or an `.enabled(if:)` call it, leaves no line, so its
-  mutant survives. So does one that ends an XCTest test early under `--parallel`, where `swift test` shows
-  XCTest's lines only if a test fails, or with `-v` or `--verbose` in `arguments`. And the lines go to
-  standard error, so a mutant that leaves it redirected or closed is killed by a crash, though its tests
-  may all have passed. So can one be that changes which such lines the code itself prints, as in a tool
-  that formats test logs.
+- **Swift Testing's runs are judged by a report instead** when SwiftMutator starts [the test bundles
+  itself](why-a-fork.md), unless `arguments` has `--xunit-output`. Each run writes a report that it finishes
+  only once all its tests have ended. So one that exits with 0 before that is killed by a crash, even if it
+  never said that it started, as when a test's arguments or an `.enabled(if:)` call `exit(0)`. And one that
+  finishes its report passed, even if the mutant left standard error redirected and the log doesn't show the
+  end. A report that a mutant closed counts for nothing when the log shows every run's end. First the run
+  with no mutant on has to finish every report: a project whose own tests end their process is judged by the
+  lines above.
+- **The lines alone don't show everything**
+  ([#538](https://github.com/Joseph-Cursio/SwiftMutator/issues/538)). They are all there is for XCTest's
+  tests, and for Swift Testing's when they run through `swift test`, as with `--mutant`. There, code that exits before the test
+  run starts leaves no line, so its mutant survives. So does one that ends an XCTest test early under
+  `--parallel`, where `swift test` shows XCTest's lines only if a test fails, or with `-v` or `--verbose` in
+  `arguments`. And the lines go to standard error, so a mutant that leaves it redirected or closed is killed
+  by a crash, though its tests may all have passed. So can one be that changes which such lines the code
+  itself prints, as in a tool that formats test logs.
 - **A run SwiftMutator stops** has no exit status of its own. One [stopped at its first failed
   test](configuration.md#stopping-at-the-first-failed-test) is killed by it, and one stopped at a
   crash is killed by that. A run that ends within about 0.1 seconds of such a line isn't stopped, and is

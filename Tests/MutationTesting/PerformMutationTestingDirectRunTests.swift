@@ -68,7 +68,7 @@ final class PerformMutationTestingDirectRunTests: MuterTestCase {
         XCTAssertEqual(probed.value, [state.mutatedProjectDirectoryURL])
         XCTAssertEqual(ioDelegate.configurationsWithoutBuilding.map(\.directTestRun), [direct])
         XCTAssertEqual(ioDelegate.testLogs.filter { $0.hasSuffix("test run") }, ["/logs/running/direct test run"])
-        XCTAssertEqual(ioDelegate.configurations.map(\.directTestRun), [direct])
+        XCTAssertEqual(ioDelegate.configurations.map(\.directTestRun), [checked(direct)])
         XCTAssertEqual(sent(), [])
         let header = try XCTUnwrap(resultsFiles.records(ResultsHeader.self).first)
         XCTAssertTrue(header.testBundlesRunDirectly)
@@ -127,7 +127,7 @@ final class PerformMutationTestingDirectRunTests: MuterTestCase {
         let expected = direct.withXCTestBundles(ranIn: xctestSummary)
         XCTAssertEqual(expected.xctestBundles, ["CoreTests"])
         XCTAssertEqual(ioDelegate.configurationsWithoutBuilding.map(\.directTestRun), [expected])
-        XCTAssertEqual(ioDelegate.configurations.map(\.directTestRun), [expected])
+        XCTAssertEqual(ioDelegate.configurations.map(\.directTestRun), [checked(expected)])
         XCTAssertEqual(sent(), [])
     }
 
@@ -164,7 +164,7 @@ final class PerformMutationTestingDirectRunTests: MuterTestCase {
         _ = try await sut.run(with: state)
 
         XCTAssertEqual(ioDelegate.configurationsWithoutBuilding.count, 1)
-        XCTAssertEqual(ioDelegate.configurations.map(\.directTestRun), [direct])
+        XCTAssertEqual(ioDelegate.configurations.map(\.directTestRun), [checked(direct)])
         XCTAssertEqual(ioDelegate.configurations.map(\.testSuiteTimeout), [42])
     }
 
@@ -217,7 +217,7 @@ final class PerformMutationTestingDirectRunTests: MuterTestCase {
 
         _ = try await twoWorkers.run(with: state)
 
-        XCTAssertEqual(ioDelegate.configurations.map(\.directTestRun), [direct, direct])
+        XCTAssertEqual(ioDelegate.configurations.map(\.directTestRun), [checked(direct), checked(direct)])
         XCTAssertEqual(warnings(), 0)
     }
 

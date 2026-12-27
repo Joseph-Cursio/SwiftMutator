@@ -10,6 +10,10 @@ final class DirectTestRunTests: MuterTestCase {
     /// executable is its second argument. A bundle that waits gives a stopped run time to stop before it ends. One
     /// named for `UserDefaults` says what its domain, its process's name, holds, then writes to it.
     var helper: URL { directory.appendingPathComponent("swiftpm-testing-helper") }
+    /// What ends each Swift Testing run's arguments in the worker's folder.
+    var library: String {
+        "--testing-library swift-testing --xunit-output \(DirectTestRun.report(forWorkerIn: worker).path)"
+    }
     /// Stands for `xctest`: says what it was given, then runs its bundle's XCTest "tests", named for what they do.
     var xctest: URL { directory.appendingPathComponent("xctest") }
 
@@ -34,6 +38,7 @@ final class DirectTestRunTests: MuterTestCase {
         )
         XCTAssertTrue(script.contains("p_mutated_worker1.swiftpm-testing-helper"), script)
         XCTAssertFalse(script.contains("p_mutated_worker1.noindex"), script)
+        XCTAssertTrue(script.contains("/p_mutated_worker1.Activation.noindex/swift-testing.xml"), script)
     }
 
     func test_addingArguments_keepsTheSharedBuild() {
@@ -53,6 +58,15 @@ final class DirectTestRunTests: MuterTestCase {
         printf 'ran:'; printf ' %s' "$@"; printf '\\n'
         printf 'colour=%s\\n' "$NO_COLOR"
         printf 'as=%s\\n' "$(basename "$0")"
+        for report; do :; done
+        case "$2" in
+          *ExitsBeforeItsRun) exit 0 ;;
+        esac
+        echo "◇ Test run started."
+        case " $* " in
+          *" --xunit-output "*) printf '<testsuites>\\n' 2>/dev/null >"$report" || exit 1 ;;
+          *) report=/dev/null ;;
+        esac
         case "$2" in
           *UserDefaults)
             printf 'held=%s\\n' "$(defaults read "$(basename "$0")" sharedKey 2>/dev/null)"
@@ -63,7 +77,11 @@ final class DirectTestRunTests: MuterTestCase {
           *FailsThenWaits) echo "✘ Test sample() recorded an issue at SampleTests.swift:3:5: x"; sleep 10; exit 1 ;;
           *Waits) sleep 10 ;;
           *NoTests) echo "✔ Test run with 0 tests passed after 0.001 seconds."; exit 69 ;;
+          *ExitsInATest) exit 0 ;;
+          *ClosesItsReport) echo "✔ Test run with 2 tests in 1 suite passed after 0.1 seconds."; exit 0 ;;
+          *HidesItsEnd) printf '</testsuites>\\n' >>"$report"; exit 0 ;;
         esac
+        printf '</testsuites>\\n' >>"$report"
         echo "✔ Test run with 2 tests in 1 suite passed after 0.1 seconds."
         """.write(to: helper, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: helper.path)
@@ -80,8 +98,7 @@ final class DirectTestRunTests: MuterTestCase {
         let ran = run.testLog.split(separator: "\n").map(String.init).filter { $0.hasPrefix("ran:") }
         XCTAssertEqual(ran, ["AppTests", "CoreTests"].map { bundle in
             let executable = "\(products)/\(bundle).xctest/Contents/MacOS/\(bundle)"
-            return "ran: --test-bundle-path \(executable) --skip-build --filter Core \(executable) "
-                + "--testing-library swift-testing"
+            return "ran: --test-bundle-path \(executable) --skip-build --filter Core \(executable) \(library)"
         })
         XCTAssertTrue(run.testLog.contains("colour=1\n"), run.testLog)
         XCTAssertEqual(run.outcome, .passed)
@@ -194,7 +211,7 @@ final class DirectTestRunTests: MuterTestCase {
 
         let ran = run.testLog.split(separator: "\n").filter { $0.hasPrefix("ran:") }
         XCTAssertEqual(ran.count, 1, run.testLog)
-        XCTAssertTrue(ran.first?.hasSuffix("/FailsThenWaits --testing-library swift-testing") ?? false, run.testLog)
+        XCTAssertTrue(ran.first?.hasSuffix("/FailsThenWaits \(library)") ?? false, run.testLog)
         XCTAssertEqual(run.ending, .stoppedAtFailedTest)
         XCTAssertEqual(run.outcome, .failed)
     }
@@ -232,83 +249,5 @@ final class DirectTestRunTests: MuterTestCase {
             "export DYLD_LIBRARY_PATH=\(products.dropLast()):/Developer/usr/lib'",
             "export NO_COLOR='1'",
         ])
-    }
-
-    // MARK: - Helpers
-
-    /// Skips a test of the tests' `UserDefaults` domains where there is no `defaults` to read and remove them with, as
-    /// on Linux, where direct test runs make no helper link and `removeDefaultsDomain(_:)` does nothing.
-    func skipUnlessDefaultsIsThere() throws {
-        try XCTSkipUnless(FileManager.default.isExecutableFile(atPath: "/usr/bin/defaults"), "no /usr/bin/defaults")
-    }
-
-    /// What `defaults` printed with `arguments`, run as the tests' helpers would, outside this process: reading the
-    /// domains here would leave a copy of them that is written back to disk when the tests end.
-    @discardableResult
-    func defaults(_ arguments: String...) throws -> String {
-        let process = Foundation.Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/defaults")
-        process.arguments = arguments
-        let output = Pipe()
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return String(lossyUTF8: data)
-    }
-
-    func makeDirectTestRun(
-        bundles: [String],
-        testFiles: [String: [String]] = [:],
-        xctestBundles: Set<String> = [],
-        arguments: [String] = ["--skip-build", "--filter", "Core"]
-    ) -> DirectTestRun {
-        DirectTestRun(
-            platform: .macOS(helper: helper.path, platformDeveloperFolder: "/Developer", xctest: xctest.path),
-            productsFolder: ".build/out/Products/Debug",
-            bundles: bundles,
-            testFiles: testFiles,
-            arguments: arguments,
-            xctestBundles: xctestBundles
-        )
-    }
-
-    /// Runs the tests of a mutant in `Sample.swift` in the worker's folder, as a worker runs them, with the bundles run
-    /// directly. Cancels the run after 30 seconds, which kills its processes, so a run that never ends fails the test
-    /// instead of hanging it.
-    func runAMutant(
-        bundles: [String],
-        testFiles: [String: [String]] = [:],
-        stoppingAtFirstFailure: Bool = false,
-        in folder: URL? = nil,
-        with direct: DirectTestRun? = nil
-    ) async throws -> TestRun {
-        current.process = { MuterProcessFactory.makeProcess() }
-        current.writeFile = World().writeFile
-        current.testingTimeOutExecutor = { TestingTimeoutExecutor() }
-        // Unless stopped at the first failed test or crash, every bundle runs.
-        let configuration = MuterConfiguration(
-            executable: "/usr/bin/swift",
-            arguments: ["test", "--filter", "Core"],
-            testSuiteTimeOut: 60,
-            stopAtFirstFailure: stoppingAtFirstFailure ? .enabled : .disabled
-        ).withDirectTestRun(direct ?? makeDirectTestRun(bundles: bundles, testFiles: testFiles))
-        let mutant = try MutationSchema.make(filePath: "/path/Sample.swift", position: .init(line: 1))
-        let workingDirectory = try folder ?? XCTUnwrap(worker)
-        let run = Task { [sut] in
-            await sut.runTestSuite(
-                withSchemata: mutant,
-                using: configuration,
-                savingResultsIntoFileNamed: "\(UUID().uuidString).log",
-                workingDirectory: workingDirectory
-            )
-        }
-        let deadline = Task {
-            try await Task.sleep(nanoseconds: 30_000_000_000)
-            run.cancel()
-        }
-        defer { deadline.cancel() }
-        return await run.value
     }
 }

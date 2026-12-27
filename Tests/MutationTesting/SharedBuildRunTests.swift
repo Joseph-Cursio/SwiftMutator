@@ -113,9 +113,8 @@ final class SharedBuildRunTests: MuterTestCase {
         _ = try await sut.run(with: state)
 
         XCTAssertEqual(clonedCounts, [])
-        XCTAssertEqual(
-            ioDelegate.configurations.map(\.directTestRun), [linux, linux].map { $0.sharingBuild(of: project) }
-        )
+        let expected = linux.checkingReports(ifFinishedIn: "").sharingBuild(of: project)
+        XCTAssertEqual(ioDelegate.configurations.map(\.directTestRun), [expected, expected])
         XCTAssertEqual(choices.map(\.sharesBuild), [true])
     }
 

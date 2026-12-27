@@ -67,7 +67,7 @@ extension DirectTestRun {
     ]
 
     /// Whether `argument` is `option`, alone or with its value after `=`.
-    private static func isOption(_ argument: String, _ option: String) -> Bool {
+    static func isOption(_ argument: String, _ option: String) -> Bool {
         argument == option || argument.hasPrefix(option + "=")
     }
 

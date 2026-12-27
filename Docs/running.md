@@ -132,7 +132,9 @@ operators mutate the same place, as `RelationalBoundary` and `RelationalOperator
 `<`, the operator is needed.
 
 It runs the baseline, then the mutant's tests with `stopAtFirstFailure` off, so the log names every
-test that fails, and prints, in place of the report:
+test that fails. They run through `swift test`, so for a mutant that ends the test process early with
+`exit(0)`, or hides standard error, the verdict can differ from a full run's, which has [more to go
+by](results-and-logs.md#how-a-test-run-is-classified). It prints, in place of the report:
 
 ```
 🔬 Sources/Foo/Rules.swift:42:17 RelationalOperatorReplacement (changed < to !=)

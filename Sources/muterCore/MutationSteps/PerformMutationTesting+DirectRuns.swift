@@ -93,7 +93,7 @@ extension PerformMutationTesting {
             events.send(.testBundlesWroteInTheProject(path: firstChange))
         }
         return DirectRuns(
-            configuration: directConfiguration,
+            configuration: configuration.withDirectTestRun(direct.checkingReports(ifFinishedIn: testLog)),
             seconds: seconds,
             wroteNothing: filesBefore != nil && filesAfter != nil && firstChange == nil
         )

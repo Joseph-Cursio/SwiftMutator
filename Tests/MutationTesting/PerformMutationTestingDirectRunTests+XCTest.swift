@@ -89,7 +89,7 @@ extension PerformMutationTestingDirectRunTests {
 
         _ = try await sut.run(with: state)
 
-        XCTAssertEqual(ioDelegate.configurations.map(\.directTestRun), [filtered])
+        XCTAssertEqual(ioDelegate.configurations.map(\.directTestRun), [checked(filtered)])
     }
 
     // `xctest`'s bundle identifier fixes its tests' domain, which every worker's then shares, as under `swift test`.

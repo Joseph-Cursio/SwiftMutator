@@ -105,6 +105,11 @@ extension MutationTestingDelegate {
         if skipsBuild, let direct = configuration.directTestRun {
             let folder = workingDirectory ?? URL(fileURLWithPath: fileManager.currentDirectoryPath)
             let mutantFile = schemata == .null ? nil : schemata.filePath
+            // On the real disk, as the run's activation marker is. Without it, no run is asked for its report.
+            try? FileManager.default.createDirectory(
+                at: DirectTestRun.report(forWorkerIn: folder).deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
             newProcess.arguments = ["-c", direct.script(in: folder, forMutantIn: mutantFile)]
             newProcess.executableURL = URL(fileURLWithPath: "/bin/sh")
         } else {

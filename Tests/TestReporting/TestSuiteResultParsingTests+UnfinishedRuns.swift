@@ -16,6 +16,17 @@ extension TestSuiteResultParsingTests {
         XCTAssertEqual(outcome(of: Self.unfinished, baselineLeft: nil), .passed)
     }
 
+    // Swift Testing's runs go by their reports there, and XCTest's still by the log.
+    func test_whereReportsAreChecked_onlyXCTestsRunsGoByTheirStart() {
+        let xctest = "Test Suite 'All tests' started at 2026-12-25 05:26:31.372.\n"
+        for (log, expected) in [(Self.unfinished, TestSuiteOutcome.passed), (xctest, .runtimeError)] {
+            XCTAssertEqual(
+                .from(testLog: log, terminationStatus: 0, unfinishedRunsWhilePassing: 0, checkedSwiftTestingRuns: 1),
+                expected
+            )
+        }
+    }
+
     // Each says more of the mutant than that its tests ended early does.
     func test_aCountedFailureOrABuildError_outranksTestsLeftUndone() {
         let failure = "Executed 3 tests, with 1 failure (0 unexpected) in 0.095 (0.096) seconds"
