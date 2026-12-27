@@ -1,31 +1,47 @@
 import Foundation
 
 extension XcodeTargetSources {
+    /// The workspace or project the test command with `arguments`, run at `root`, opens: the one it names, or else, as
+    /// xcodebuild picks, the one project at the top of the folder, or else the one workspace. Nil when neither tells.
+    static func container(
+        openedAt root: FilePath,
+        arguments: [String],
+        fileManager: FileSystemManager
+    ) -> (isWorkspace: Bool, path: FilePath)? {
+        if let named = container(namedIn: arguments, at: root) {
+            return named
+        }
+        let topLevel = (try? fileManager.contentsOfDirectory(atPath: root)) ?? []
+        let projects = topLevel.filter { $0.hasSuffix(".xcodeproj") }
+        let workspaces = topLevel.filter { $0.hasSuffix(".xcworkspace") }
+        if projects.count == 1 {
+            return (false, root + "/" + projects[0])
+        }
+        return projects.isEmpty && workspaces.count == 1 ? (true, root + "/" + workspaces[0]) : nil
+    }
+
+    /// The workspace or project that `arguments` name with `-workspace` or `-project`, relative to `root`.
+    static func container(
+        namedIn arguments: [String],
+        at root: FilePath
+    ) -> (isWorkspace: Bool, path: FilePath)? {
+        let given = XcodebuildArguments(arguments).arguments.last { argument in
+            argument.kind == .option && ["-workspace", "-project"].contains(argument.name) && argument.written.count > 1
+        }
+        return given.map { given in
+            let path = given.written[1]
+            return (given.name == "-workspace", path.hasPrefix("/") ? path : root + "/" + path)
+        }
+    }
+
     /// The projects, and local packages, the test command opens: those a workspace names, or the one project.
     static func openedProjects(
         inProjectAt root: FilePath,
         arguments: [String],
         fileManager: FileSystemManager
     ) -> Result<Opened, Failure> {
-        let given = XcodebuildArguments(arguments).arguments.last { argument in
-            argument.kind == .option && ["-workspace", "-project"].contains(argument.name) && argument.written.count > 1
-        }
-        let container: (isWorkspace: Bool, path: FilePath)
-        if let given {
-            let path = given.written[1]
-            container = (given.name == "-workspace", path.hasPrefix("/") ? path : root + "/" + path)
-        } else {
-            // As xcodebuild picks: the one project at the top of the folder, or else the one workspace.
-            let topLevel = (try? fileManager.contentsOfDirectory(atPath: root)) ?? []
-            let projects = topLevel.filter { $0.hasSuffix(".xcodeproj") }
-            let workspaces = topLevel.filter { $0.hasSuffix(".xcworkspace") }
-            if projects.count == 1 {
-                container = (false, root + "/" + projects[0])
-            } else if projects.isEmpty, workspaces.count == 1 {
-                container = (true, root + "/" + workspaces[0])
-            } else {
-                return .failure(Failure(reason: "it can't tell which project or workspace the test command opens"))
-            }
+        guard let container = container(openedAt: root, arguments: arguments, fileManager: fileManager) else {
+            return .failure(Failure(reason: "it can't tell which project or workspace the test command opens"))
         }
         guard container.isWorkspace else {
             return .success(Opened(container: container, projects: [container.path]))

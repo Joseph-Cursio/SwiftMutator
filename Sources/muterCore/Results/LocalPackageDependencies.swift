@@ -6,10 +6,11 @@ import Foundation
 typealias LocalPackagesInUse = @Sendable (_ folder: URL) async -> Set<FilePath>?
 
 /// The local packages a project builds from outside its own folder: those its package manifests name with
-/// `.package(path:)`, and its Xcode projects with a local package reference, each by a literal path, and those theirs
-/// name in turn. SwiftMutator copies only the project, beside it, so a relative path names the same folder from the
-/// project and its copy, and every session builds whatever that folder holds then. A path a manifest computes, and any
-/// other file outside the project that a build or a test reads, isn't found.
+/// `.package(path:)`, and its Xcode projects with a local package reference, each by a literal path, those the
+/// workspace it is built with opens, and those theirs name in turn. SwiftMutator copies only the project, beside it,
+/// so a relative path names the same folder from the project and its copy, and every session builds whatever that
+/// folder holds then. A path a manifest computes, and any other file outside the project that a build or a test reads,
+/// isn't found.
 ///
 /// The paths are read from a manifest's text, which doesn't say which of them are in effect. So SwiftPM is asked, but
 /// only of a package whose text names a folder outside the project, as most don't. When it can't tell, every folder
@@ -27,7 +28,8 @@ enum LocalPackageDependencies {
     }
 
     /// The local packages outside `projectRoot` that the manifests among `paths`, relative to it, depend on, directly
-    /// or through each other, sorted by path, less those that `inUse` says a package doesn't use. The manifests are
+    /// or through each other, sorted by path, less those that `inUse` says a package doesn't use, and those that
+    /// `workspaces` open, which a target can use without saying which package its product is from. The manifests are
     /// read in `builtRoot`, the project or its copy beside it, where the tests are built: a test plan's copy keeps the
     /// manifests the plan was made with. A package inside the project is listed with it, and a folder that holds the
     /// project, which also holds SwiftMutator's copy and logs, is left out, and so is one that holds no package, as one
@@ -43,11 +45,15 @@ enum LocalPackageDependencies {
         _ projectRoot: URL,
         manifests paths: some Sequence<String>,
         readIn builtRoot: URL,
+        openedBy workspaces: [FilePath] = [],
         inUse: @escaping LocalPackagesInUse
     ) async -> [Dependency] {
         var search = Search(projectRoot: projectRoot, builtRoot: builtRoot, inUse: inUse)
         for path in paths.filter(isManifest).sorted() {
             _ = await search.follow([builtRoot.appendingPathComponent(path)], within: [])
+        }
+        for (folder, isAbsolute) in workspaces.flatMap(OutsideProjectCode.packages(openedByWorkspaceAt:)) {
+            await search.follow(packageAt: folder, isAbsolute: isAbsolute)
         }
         let root = builtRoot.standardizedFileURL.pathComponents
         return search.found

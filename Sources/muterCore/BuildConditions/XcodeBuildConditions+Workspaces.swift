@@ -24,8 +24,8 @@ private final class WorkspaceLocations: NSObject, XMLParserDelegate {
     ) {
         switch elementName {
         case "Group":
-            // A group without a location is only a name, so its references are relative to the group it is in.
-            groups.append(attributeDict["location"].map(resolve) ?? currentGroup)
+            // As xcodebuild has it, a group without a location starts from the container, whatever group it is in.
+            groups.append(attributeDict["location"].map(resolve) ?? container)
 
         case "FileRef":
             guard let location = attributeDict["location"] else { return }
@@ -69,7 +69,7 @@ private final class WorkspaceLocations: NSObject, XMLParserDelegate {
         if kind == "absolute" {
             return path.hasPrefix("/") ? path : nil
         }
-        // Only an `absolute:` location is a path of its own.
+        // xcodebuild takes such a path as one of its own after the other kinds too, but SwiftMutator doesn't follow it.
         guard !path.hasPrefix("/") else { return nil }
         let base: FilePath?
         switch kind {

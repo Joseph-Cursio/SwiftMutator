@@ -78,8 +78,24 @@ extension Logger {
     }
 
     /// "2 project files the plan doesn't mutate changed since …: Package.resolved (changed), …", up to
-    /// `ResumeRefusal.changedFilesNamed` of them by name.
+    /// `ResumeRefusal.changedFilesNamed` of them by name. The files of local packages outside the project are said
+    /// apart: the plan's copy doesn't hold them.
     func testPlanSourcesDiffer(_ changes: [ProjectTree.FileChange]) {
+        let outside = changes.filter { OutsidePackageTests.isOutside($0.path) }
+        if outside.count < changes.count {
+            testPlanProjectFilesDiffer(changes.filter { !OutsidePackageTests.isOutside($0.path) })
+        }
+        guard !outside.isEmpty else { return }
+        let one = outside.count == 1
+        let them = one ? "it" : "them"
+        print(
+            "⚠️ \(outside.count) file\(one ? "" : "s") of local packages outside the project changed since "
+                + "`swift-mutator mutate-without-running` made the plan: \(Self.named(outside)). SwiftMutator doesn't "
+                + "copy \(them), so the plan's mutants are tested with \(them) as \(one ? "it is" : "they are") now."
+        )
+    }
+
+    private func testPlanProjectFilesDiffer(_ changes: [ProjectTree.FileChange]) {
         let one = changes.count == 1
         let them = one ? "it" : "them"
         let was = one ? "it was" : "they were"

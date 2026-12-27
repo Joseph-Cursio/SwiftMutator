@@ -50,6 +50,7 @@ struct CheckTestPlanSources: MutationStep {
                 process: process
             ),
             list: listProjectFiles,
+            testedBy: state.muterConfiguration,
             // With the manifests the plan was made with.
             builtIn: copy
         )

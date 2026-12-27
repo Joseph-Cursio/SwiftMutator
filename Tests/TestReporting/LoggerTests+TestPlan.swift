@@ -71,6 +71,28 @@ extension LoggerTests {
         ])
     }
 
+    // SwiftMutator copies only the project, so a local package outside it is built as it is now.
+    func test_testPlanSourcesDiffer_saysThatThePackagesOutsideAreTestedAsTheyAre() {
+        sut.testPlanSourcesDiffer([.init(path: "../Core/Core.swift", kind: .changed)])
+        sut.testPlanSourcesDiffer([
+            .init(path: "../Core/Core.swift", kind: .changed),
+            .init(path: "../Core/New.swift", kind: .added),
+            .init(path: "Package.resolved", kind: .changed),
+        ])
+
+        XCTAssertEqual(printer.linesPassed, [
+            "⚠️ 1 file of local packages outside the project changed since `swift-mutator mutate-without-running` made "
+                + "the plan: ../Core/Core.swift (changed). SwiftMutator doesn't copy it, so the plan's mutants are "
+                + "tested with it as it is now.",
+            "⚠️ 1 project file the plan doesn't mutate changed since `swift-mutator mutate-without-running` made it: "
+                + "Package.resolved (changed). The plan's copy holds it as it was, so its mutants are tested with it "
+                + "as it was. Make the plan again to test with it as it is now.",
+            "⚠️ 2 files of local packages outside the project changed since `swift-mutator mutate-without-running` made "
+                + "the plan: ../Core/Core.swift (changed), ../Core/New.swift (added). SwiftMutator doesn't copy them, "
+                + "so the plan's mutants are tested with them as they are now.",
+        ])
+    }
+
     // Files the plan doesn't mutate, which the copy holds as they were: ten by name, and the rest counted.
     func test_testPlanSourcesDiffer_namesTheFiles_andSaysTheCopyHoldsThemAsTheyWere() {
         sut.testPlanSourcesDiffer([.init(path: "Package.resolved", kind: .changed)])

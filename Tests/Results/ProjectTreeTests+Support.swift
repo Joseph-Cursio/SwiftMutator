@@ -12,6 +12,7 @@ extension ProjectTreeTests {
         hashingIn hashingRoot: String? = nil,
         excluding excluded: [String] = [],
         pruning prunedFolders: Set<String> = [],
+        testedBy configuration: MuterConfiguration = MuterConfiguration(),
         list: ProjectFileListing = { await GitFileListing.list(in: $0) },
         packagesInUse: @escaping LocalPackagesInUse = { _ in nil }
     ) async -> ProjectTree {
@@ -21,6 +22,7 @@ extension ProjectTreeTests {
             excluding: excluded,
             packagesInUse: packagesInUse,
             list: list,
+            testedBy: configuration,
             pruning: prunedFolders
         )
     }

@@ -257,7 +257,8 @@ struct LoadResumeState: MutationStep {
                 testedBy: state.muterConfiguration,
                 process: process
             ),
-            list: listProjectFiles
+            list: listProjectFiles,
+            testedBy: state.muterConfiguration
         )
     }
 

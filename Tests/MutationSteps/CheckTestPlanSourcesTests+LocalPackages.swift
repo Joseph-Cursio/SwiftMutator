@@ -56,4 +56,27 @@ extension CheckTestPlanSourcesTests {
             [.init(path: "../Core/Gone.swift", kind: .removed)]
         )
     }
+
+    // A workspace that xcodebuild opens is read in the copy too, where the plan's tests are built.
+    func test_aPackageOnlyTheCopysWorkspaceNames_isCompared() async throws {
+        var files = recorded
+        files["App.xcworkspace/contents.xcworkspacedata"] =
+            #"<Workspace version = "1.0"><FileRef location = "group:../Core"/></Workspace>"#
+        try write(files, in: copyPath)
+        try write(files.merging(["App.xcworkspace/contents.xcworkspacedata": "<Workspace/>"]) { $1 }, in: project)
+        try write(["Core/Package.swift": "changed"], in: project.deletingLastPathComponent)
+        files["../Core/Package.swift"] = "core"
+        state.muterConfiguration = MuterConfiguration(
+            executable: "/usr/bin/xcodebuild",
+            arguments: ["-workspace", "App.xcworkspace", "test"]
+        )
+        plan(mutating: ["Sources/Sum.swift"], recorded: files)
+
+        _ = try await sut.run(with: state)
+
+        XCTAssertEqual(said.value.first?.object as? [ProjectTree.FileChange], [
+            .init(path: "../Core/Package.swift", kind: .changed),
+            .init(path: "App.xcworkspace/contents.xcworkspacedata", kind: .changed),
+        ])
+    }
 }

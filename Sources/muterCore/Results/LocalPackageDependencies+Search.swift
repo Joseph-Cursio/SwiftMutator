@@ -28,6 +28,16 @@ extension LocalPackageDependencies {
             bounds = ProjectBounds(projectRoot: projectRoot, builtRoot: builtRoot)
         }
 
+        /// Follows the package in `folder`, if there is one outside the project, that is built whatever names it.
+        mutating func follow(packageAt folder: URL, isAbsolute: Bool) async {
+            guard let package = bounds.package(at: folder, isAbsolute: isAbsolute), !package.manifests.isEmpty,
+                  whatIsKnown(below: package, within: []) == nil
+            else {
+                return
+            }
+            _ = await whatIsBelow(package, within: [])
+        }
+
         /// Follows the packages that `manifests`, a package's, name and use, but those that led to it, `within`, its
         /// own among them, which it stops at and gives back (`FollowedPackages`). SwiftPM refuses most such circles,
         /// but not one through a package no target uses, nor one in a branch that isn't taken.

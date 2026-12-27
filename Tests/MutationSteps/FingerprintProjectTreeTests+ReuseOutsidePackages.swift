@@ -56,4 +56,33 @@ extension FingerprintProjectTreeTests {
         XCTAssertEqual(changes.testFiles, [])
         XCTAssertEqual(changes.waived, [])
     }
+
+    // Nothing but the workspace xcodebuild opens names the package, so a change to it was once missed, and results
+    // it made wrong were kept (#547).
+    func test_onReuse_aChangeToAPackageOnlyTheWorkspaceNames_counts() async throws {
+        let files = [
+            "App.xcworkspace/contents.xcworkspacedata":
+                #"<Workspace version = "1.0"><FileRef location = "group:../Core"/></Workspace>"#,
+        ]
+        for root in [project, copyPath] {
+            try write(files, in: root)
+        }
+        try write(["../Core/Package.swift": "core", "../Core/Sources/Core.swift": "now"], in: project)
+        current.listProjectFiles = { _ in nil }
+        state.muterConfiguration = MuterConfiguration(
+            executable: "/usr/bin/xcodebuild",
+            arguments: ["-workspace", "App.xcworkspace", "test"]
+        )
+        state.runOptions = .make(reuseURL: URL(fileURLWithPath: resultsPath))
+        let earlier = files.merging(["../Core/Package.swift": "core", "../Core/Sources/Core.swift": "then"]) { $1 }
+        state.resumeState = try ResumeState.make(
+            lines: [ResultsHeader.make(project: projectTree(of: earlier))],
+            file: nil,
+            path: resultsPath
+        )
+
+        state.apply(try await sut.run(with: state))
+
+        XCTAssertEqual(state.reuseChanges?[1]?.otherFiles, [.init(path: "../Core/Sources/Core.swift", kind: .changed)])
+    }
 }

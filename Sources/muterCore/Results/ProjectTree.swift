@@ -52,9 +52,10 @@ struct ProjectTree: Codable, Equatable {
     /// Lists the project at `listingRoot` (git; without it, a walk of `hashingRoot`), adds every Swift and package
     /// file under `hashingRoot`, and hashes each as `hashingRoot` holds it. A listed path that isn't there is left out,
     /// so a tracked file deleted from the working tree reads as removed. The local packages outside the project that
-    /// its manifests name, less those `packagesInUse` says aren't used (`LocalPackageDependencies`), are listed and
-    /// hashed the same way where they are, by their paths relative to the project, which start with `../`: no copy is
-    /// made of them, and every session builds them. The manifests are read in `builtRoot`, where the tests are built:
+    /// its manifests name, less those `packagesInUse` says aren't used, and those that the workspace opens which the
+    /// tests are built with, by `configuration` (`LocalPackageDependencies`), are listed and hashed the same way where
+    /// they are, by their paths relative to the project, which start with `../`: no copy is made of them, and every
+    /// session builds them. The manifests and the workspace are read in `builtRoot`, where the tests are built:
     /// `hashingRoot`, unless given.
     ///
     /// The listing comes from the project, not its copy: a repository that ignores SwiftMutator's copies, or that
@@ -74,6 +75,7 @@ struct ProjectTree: Codable, Equatable {
         excluding excluded: [String],
         packagesInUse: @escaping LocalPackagesInUse,
         list: ProjectFileListing,
+        testedBy configuration: MuterConfiguration = MuterConfiguration(),
         pruning prunedFolders: Set<String> = [],
         builtIn builtRoot: URL? = nil,
         comparingAKeptCopy: Bool = false
@@ -84,6 +86,7 @@ struct ProjectTree: Codable, Equatable {
             excluding: excluded,
             packagesInUse: packagesInUse,
             list: list,
+            testedBy: configuration,
             pruning: prunedFolders,
             builtIn: builtRoot,
             comparingAKeptCopy: comparingAKeptCopy
@@ -107,6 +110,7 @@ struct ProjectTree: Codable, Equatable {
         excluding excluded: [String],
         packagesInUse: @escaping LocalPackagesInUse,
         list: ProjectFileListing,
+        testedBy configuration: MuterConfiguration = MuterConfiguration(),
         pruning prunedFolders: Set<String> = [],
         builtIn builtRoot: URL? = nil,
         comparingAKeptCopy: Bool = false
@@ -117,10 +121,12 @@ struct ProjectTree: Codable, Equatable {
         for path in paths {
             hashes[path] = digest(of: hashingRoot.appendingPathComponent(path))
         }
+        let root = builtRoot ?? hashingRoot
         let localPackages = await LocalPackageDependencies.outside(
             listingRoot,
             manifests: paths,
-            readIn: builtRoot ?? hashingRoot,
+            readIn: root,
+            openedBy: configuration.workspacesOpened(in: root, listed: paths),
             inUse: packagesInUse
         )
         let leftOut = Set(excluded)
