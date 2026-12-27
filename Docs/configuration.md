@@ -296,9 +296,9 @@ coverage, those the tests never ran.
   Braces (`{a,b}`) and regular expressions aren't supported.
 
 An `exclude` entry that starts with `!` keeps what the rest of it matches, including files the
-defaults leave out. The exclusions that always apply still take precedence. A lone `!` matches
-no paths and has no effect. In YAML such an entry must be quoted, as an unquoted `!` starts a
-tag. SwiftMutator refuses empty entries in the YAML `exclude` key:
+defaults leave out, but not the files nothing can bring back. A lone `!` keeps nothing. In YAML,
+an entry that starts with `!` must be quoted. An unquoted `!` starts a tag and leaves an empty
+entry, which SwiftMutator refuses in the `exclude` key. So write:
 
 ```yaml
 exclude:
