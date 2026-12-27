@@ -54,4 +54,18 @@ final class SourceFileExcludesTests: XCTestCase {
         XCTAssertFalse(SourceFileExcludes.matcher([""])("Sources/App/Model.swift"))
         XCTAssertTrue(SourceFileExcludes.matcher(["!"])("Tests/AppTests/ModelTests.swift"))
     }
+
+    func test_questionMarksAndCharacterSets_needAnAsteriskForWildcardMatching() {
+        let path = "Sources/App/Model1.swift"
+
+        let questionMark = SourceFileExcludes.matcher(["Sources/App/Model?.swift"])
+        XCTAssertFalse(questionMark(path))
+        XCTAssertTrue(questionMark("Sources/App/Model?.swift"))
+        XCTAssertTrue(SourceFileExcludes.matcher(["Sources/*/Model?.swift"])(path))
+
+        let characterSet = SourceFileExcludes.matcher(["Sources/App/Model[0-9].swift"])
+        XCTAssertFalse(characterSet(path))
+        XCTAssertTrue(characterSet("Sources/App/Model[0-9].swift"))
+        XCTAssertTrue(SourceFileExcludes.matcher(["Sources/*/Model[0-9].swift"])(path))
+    }
 }

@@ -35,7 +35,7 @@ as it goes (see [Results file](results-and-logs.md#results-file)). Its exit stat
 | Flag | Meaning | Default |
 |---|---|---|
 | `--files-to-mutate <path>` | Only mutate these files, folders or globs; comma-separated or repeated ([Choosing the files](configuration.md#choosing-the-files)) | Every file discovery finds |
-| `--exclude <pattern>` | Add an `exclude` entry for this run; `!` in front keeps what it matches. Repeatable ([Choosing the files](configuration.md#choosing-the-files)) | `exclude` alone |
+| `--exclude <pattern>` | Add an `exclude` entry for this run. A leading `!` keeps what the rest of the entry matches. An empty entry or a lone `!` matches no paths. Repeatable ([Choosing the files](configuration.md#choosing-the-files)) | `exclude` alone |
 | `--exclude-calls <name>` | Add an `excludeCalls` entry for this run: `RemoveSideEffects` never removes calls of that name. Repeatable ([Configuration](configuration.md)) | `excludeCalls` alone |
 | `--coverage-threshold <percent>` | Leave out the files whose share of lines the tests ran is at or below this, from 0 to 100 ([Choosing the files](configuration.md#choosing-the-files)) | `coverageThreshold`, else 0 |
 | `--operators <name>…` | Only use these operators, space-separated, over both keys ([Choosing the operators](configuration.md#choosing-the-operators)) | `operators`, else all |
