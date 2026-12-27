@@ -41,6 +41,27 @@ extension ProjectTreeTests {
         }
     }
 
+    /// Makes a link at `path`, and the folder it is in.
+    func link(_ path: String, to destination: String) throws {
+        try FileManager.default.createDirectory(
+            at: URL(fileURLWithPath: path).deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try FileManager.default.createSymbolicLink(atPath: path, withDestinationPath: destination)
+    }
+
+    /// The local packages outside the project, by their paths relative to it.
+    func localPackages(inUse: @escaping LocalPackagesInUse = { _ in nil }) async -> [String] {
+        await ProjectTree.fingerprinting(
+            listingIn: projectURL,
+            hashingIn: projectURL,
+            excluding: [],
+            packagesInUse: inUse
+        ) { _ in nil }
+        .localPackages
+        .map(\.relativePath)
+    }
+
     func digest(of path: String) -> String? {
         FileDigest.sha256(of: URL(fileURLWithPath: "\(project)/\(path)"))
     }
