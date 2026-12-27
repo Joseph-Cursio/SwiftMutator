@@ -85,7 +85,8 @@ extension XcodeTargetSources {
     /// 27.3 was seen to do. With those that a link there leads to when `withLinks`, though not what is below a linked
     /// folder, which Xcode doesn't look in.
     static func packages(below folder: FilePath, withLinks: Bool = false) -> [FilePath] {
-        guard let paths = FileManager.default.enumerator(atPath: folder) else { return [] }
+        // On Linux, the enumerator finds nothing in a folder that is itself a link.
+        guard let paths = FileManager.default.enumerator(atPath: folder.canonicalPath) else { return [] }
         var packages: [FilePath] = []
         while let path = paths.nextObject() as? FilePath {
             // The type of every file takes long to read in a big folder.
