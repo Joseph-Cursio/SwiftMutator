@@ -42,7 +42,9 @@ enum TestSuiteOutcome: String, Codable, CaseIterable {
     /// build errors' markers it printed, and `statusIsTheTestCommandsOwn` is whether a status of 0 can only mean that
     /// the build and the tests passed (`MuterConfiguration.exitStatusIsTheTestCommandsOwn`).
     /// `unfinishedRunsWhilePassing` is how many test runs the baseline's log showed starting but not ending, or nil if
-    /// that isn't checked (`MuterConfiguration.unfinishedRunsWhilePassing`).
+    /// that isn't checked (`MuterConfiguration.unfinishedRunsWhilePassing`). `checkedSwiftTestingRuns` is how many
+    /// Swift Testing runs a run starts whose reports say whether they ended, or nil if none do
+    /// (`DirectTestRun.checkedSwiftTestingRuns`).
     static func from(
         testLog: String,
         terminationStatus: Int32,
@@ -50,7 +52,8 @@ enum TestSuiteOutcome: String, Codable, CaseIterable {
         signsPrintedWhilePassing: Set<FailureSign> = [],
         buildErrorsPrintedWhilePassing: Set<BuildErrorMarker> = [],
         statusIsTheTestCommandsOwn: Bool = false,
-        unfinishedRunsWhilePassing: Int? = nil
+        unfinishedRunsWhilePassing: Int? = nil,
+        checkedSwiftTestingRuns: Int? = nil
     ) -> Self {
         // Stopped because a test failed (stopAtFirstFailure): the mutant is killed, whatever the log shows. The
         // log ends where the run was killed, with no summary to count it, and the exit status is our SIGKILL.
@@ -88,7 +91,17 @@ enum TestSuiteOutcome: String, Codable, CaseIterable {
             return .runtimeError
         }
         // The log shows tests that never ended, so the status doesn't say that the mutant passed them.
-        if let unfinishedRunsWhilePassing, UnfinishedTestRun.count(in: testLog) > unfinishedRunsWhilePassing {
+        let judgedByLog: [UnfinishedTestRun.Framework] = checkedSwiftTestingRuns == nil
+            ? [.xctest, .swiftTesting]
+            : [.xctest]
+        if let unfinishedRunsWhilePassing,
+           UnfinishedTestRun.count(in: testLog, of: judgedByLog) > unfinishedRunsWhilePassing {
+            return .runtimeError
+        }
+        // A mutant can keep a run from finishing its report, as by closing its file, though its tests all ended. The
+        // log then shows an end for every run.
+        if let checkedSwiftTestingRuns, testLog.contains(DirectTestRun.noReportNotice),
+           UnfinishedTestRun.ends(in: testLog, of: .swiftTesting) < checkedSwiftTestingRuns {
             return .runtimeError
         }
 

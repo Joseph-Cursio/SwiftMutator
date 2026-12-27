@@ -56,7 +56,8 @@ extension MutationTestingDelegate {
             signsPrintedWhilePassing: configuration.signsPrintedWhilePassing,
             buildErrorsPrintedWhilePassing: configuration.buildErrorsPrintedWhilePassing,
             statusIsTheTestCommandsOwn: configuration.exitStatusIsTheTestCommandsOwn,
-            unfinishedRunsWhilePassing: configuration.unfinishedRunsWhilePassing
+            unfinishedRunsWhilePassing: configuration.unfinishedRunsWhilePassing,
+            checkedSwiftTestingRuns: configuration.directTestRun?.checkedSwiftTestingRuns
         )
         // Nothing else in the log says why a run that exited with 0 is a crash.
         let note = ending.reason == .exited && exit.status == 0 && testResult == .runtimeError

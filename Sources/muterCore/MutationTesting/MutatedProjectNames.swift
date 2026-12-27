@@ -90,7 +90,8 @@ enum MutatedProjectNames {
             .appendingPathComponent(folder + derivedDataSuffix + unindexedSuffix)
     }
 
-    /// The folder of the activation markers (`ActivationMarker`) of runs in `folder`, a copy or a clone, beside it:
+    /// The folder of the activation markers (`ActivationMarker`) of runs in `folder`, a copy or a clone, and of their
+    /// Swift Testing report (`DirectTestRun.report(forWorkerIn:)`), beside it:
     /// `<stem>.Activation.noindex`. Never in it, where a test that lists the package's files would see them. An
     /// xcodebuild worker has no clone, so its runs share the copy's.
     static func activationFolder(of folder: URL) -> URL {

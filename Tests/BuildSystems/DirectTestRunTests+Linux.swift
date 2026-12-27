@@ -29,6 +29,8 @@ extension DirectTestRunTests {
         case "$name" in
           *NoSwiftTesting) echo "✔ Test run with 0 tests in 0 suites passed after 0.001 seconds."; exit 69 ;;
         esac
+        for report; do :; done
+        printf '<testsuites>\n</testsuites>\n' >"$report"
         echo "✔ Test run with 2 tests in 1 suite passed after 0.1 seconds."
         """#
 
@@ -37,6 +39,7 @@ extension DirectTestRunTests {
         let runs = { (bundle: String) in
             let runner = "'/w/p/.b/\(bundle)-test-runner'"
             let process = "/w/p/.b/\(bundle)-test-runner"
+            let report = "'/w/p.Activation.noindex/swift-testing.xml'"
             let status = [
                 "status=$?",
                 "case $status in 129|130|143) exit $status ;; esac",
@@ -47,11 +50,15 @@ extension DirectTestRunTests {
                 signal + "'\(process)' $((status - 128)) >&2",
                 "fi",
                 "[ $status -eq 0 ] || failed=1",
-                "\(runner) '--skip-build' '--quiet' '--testing-library' 'swift-testing'",
+                "if true 2>/dev/null >\(report); then set -- --xunit-output \(report); else set --; fi",
+                "\(runner) '--skip-build' '--quiet' '--testing-library' 'swift-testing' \"$@\"",
             ] + status + [
                 signal + "'\(process) --skip-build --quiet --testing-library swift-testing' $((status - 128)) >&2",
                 "fi",
                 "[ $status -eq 0 ] || [ $status -eq 69 ] || failed=1",
+                "if [ $status -eq 0 ] && ! grep -q '</testsuites>' \(report) 2>/dev/null; then",
+                "  printf '%s\\n' '' '\(DirectTestRun.noReportNotice)' >&2",
+                "fi",
             ]
         }
         let expected = [
@@ -73,7 +80,8 @@ extension DirectTestRunTests {
 
         let lines = script.split(separator: "\n").map(String.init)
         XCTAssertEqual(lines.filter { $0.hasPrefix("'/w/p/.b/") }, [
-            "'/w/p/.b/STests-test-runner' '--skip-build' '--quiet' '--testing-library' 'swift-testing'",
+            "'/w/p/.b/STests-test-runner' '--skip-build' '--quiet' '--testing-library' 'swift-testing' "
+                + "\"$@\"",
         ])
         XCTAssertTrue(lines.contains("[ $status -eq 0 ] || [ $status -eq 69 ] || failed=1"), script)
     }
@@ -88,12 +96,13 @@ extension DirectTestRunTests {
         let products = worker.appendingPathComponent(".build/out/Products/Debug").path
         XCTAssertEqual(run.testLog.split(separator: "\n").filter { $0.hasPrefix("runner ran:") }, [
             "runner ran: MTests-test-runner",
-            "runner ran: MTests-test-runner --skip-build --quiet --testing-library swift-testing",
+            "runner ran: MTests-test-runner --skip-build --quiet \(library)",
             "runner ran: XNoSwiftTesting-test-runner",
-            "runner ran: XNoSwiftTesting-test-runner --skip-build --quiet --testing-library swift-testing",
+            "runner ran: XNoSwiftTesting-test-runner --skip-build --quiet \(library)",
         ], run.testLog)
         XCTAssertTrue(run.testLog.contains("library path=\(products)"), run.testLog)
         XCTAssertEqual(run.outcome, .passed, run.testLog)
+        XCTAssertFalse(run.testLog.contains("[SwiftMutator]"), run.testLog)
     }
 
     func test_aFailedXCTestTestOnLinux_killsTheMutant() async throws {

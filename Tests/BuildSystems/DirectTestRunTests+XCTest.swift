@@ -25,9 +25,8 @@ extension DirectTestRunTests {
         echo "	 Executed 3 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds"
         """#
 
-    // A run of Swift Testing tests alone is the script it was before XCTest tests could run directly, `xctest` found
-    // or not.
-    func test_theScriptOfASwiftTestingProject_isUnchanged() {
+    // Whether `xctest` was found or not.
+    func test_theScriptOfASwiftTestingProject_startsNoXCTestRun() {
         let direct = DirectTestRun(
             platform: .macOS(helper: "/h", platformDeveloperFolder: "/P", xctest: "/X/xctest"),
             productsFolder: ".b",
@@ -38,9 +37,11 @@ extension DirectTestRunTests {
         let folder = #"'/w/it'\''s a p'"#
         let helperRun = { (bundle: String) in
             let executable = "\(folder.dropLast())/.b/\(bundle).xctest/Contents/MacOS/\(bundle)'"
+            let report = "\(folder.dropLast()).Activation.noindex/swift-testing.xml'"
             return [
+                "if true 2>/dev/null >\(report); then set -- --xunit-output \(report); else set --; fi",
                 #""$helper" --test-bundle-path "# + executable + " '--skip-build' '--quiet' " + executable
-                    + " --testing-library swift-testing",
+                    + " --testing-library swift-testing \"$@\"",
                 "status=$?",
                 "case $status in 129|130|143) exit $status ;; esac",
                 "if [ $status -gt 128 ]; then",
@@ -48,6 +49,9 @@ extension DirectTestRunTests {
                     + #"'/h --test-bundle-path /w/it'\''s a p/.b/"# + bundle + ".xctest' $((status - 128)) >&2",
                 "fi",
                 "[ $status -eq 0 ] || failed=1",
+                "if [ $status -eq 0 ] && ! grep -q '</testsuites>' \(report) 2>/dev/null; then",
+                "  printf '%s\\n' '' '\(DirectTestRun.noReportNotice)' >&2",
+                "fi",
             ]
         }
         let expected = [
@@ -80,10 +84,10 @@ extension DirectTestRunTests {
         let ran = run.testLog.split(separator: "\n").map(String.init).filter { $0.contains("ran:") }
         XCTAssertEqual(ran, [
             "ran: --test-bundle-path \(products)/AppTests.xctest/Contents/MacOS/AppTests --skip-build "
-                + "\(products)/AppTests.xctest/Contents/MacOS/AppTests --testing-library swift-testing",
+                + "\(products)/AppTests.xctest/Contents/MacOS/AppTests \(library)",
             "xctest ran: \(products)/CoreNoTests.xctest",
             "ran: --test-bundle-path \(products)/CoreNoTests.xctest/Contents/MacOS/CoreNoTests --skip-build "
-                + "\(products)/CoreNoTests.xctest/Contents/MacOS/CoreNoTests --testing-library swift-testing",
+                + "\(products)/CoreNoTests.xctest/Contents/MacOS/CoreNoTests \(library)",
         ], run.testLog)
         XCTAssertTrue(run.testLog.contains("swift testing=0\n"), run.testLog)
         XCTAssertEqual(run.outcome, .passed, run.testLog)

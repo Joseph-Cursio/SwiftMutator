@@ -50,6 +50,9 @@ struct DirectTestRun: Equatable, Sendable {
     /// Whether the baseline ran XCTest tests, whether or not its log says in which bundles
     /// (`withXCTestBundles(ranIn:)`), which `whyXCTestTestsNeedSwiftTest` checks before any check run.
     var baselineRanXCTest = false
+    /// Whether each Swift Testing run is judged by its report: once the run with no mutant on has shown that they all
+    /// finish theirs (`checkingReports(ifFinishedIn:)`).
+    var checksReports = false
 
     /// Why the bundles can't be run directly. A nil `reason` isn't worth telling: when `executable` isn't `swift`
     /// itself, as for a wrapper, say.
