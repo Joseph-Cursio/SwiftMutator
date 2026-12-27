@@ -75,13 +75,13 @@ extension LoadResumeStateTests {
     }
 
     /// The project's files as they are now.
-    func projectTree() async -> ProjectTree {
+    func projectTree(list: ProjectFileListing = { _ in nil }) async -> ProjectTree {
         await ProjectTree.fingerprint(
             listingIn: URL(fileURLWithPath: project),
             hashingIn: URL(fileURLWithPath: project),
             excluding: [],
             packagesInUse: { _ in nil },
-            list: { _ in nil },
+            list: list,
             testedBy: state.muterConfiguration
         )
     }

@@ -52,11 +52,11 @@ struct ProjectTree: Codable, Equatable {
     /// Lists the project at `listingRoot` (git; without it, a walk of `hashingRoot`), adds every Swift and package
     /// file under `hashingRoot`, and hashes each as `hashingRoot` holds it. A listed path that isn't there is left out,
     /// so a tracked file deleted from the working tree reads as removed. The local packages outside the project that
-    /// its manifests name, less those `packagesInUse` says aren't used, and those that the workspace opens which the
-    /// tests are built with, by `configuration` (`LocalPackageDependencies`), are listed and hashed the same way where
-    /// they are, by their paths relative to the project, which start with `../`: no copy is made of them, and every
-    /// session builds them. The manifests and the workspace are read in `builtRoot`, where the tests are built:
-    /// `hashingRoot`, unless given.
+    /// its manifests name, less those `packagesInUse` says aren't used, and those that the workspace or project opens
+    /// which the tests are built with, by `configuration` (`LocalPackageDependencies`), are listed and hashed the same
+    /// way where they are, by their paths relative to the project, which start with `../`: no copy is made of them, and
+    /// every session builds them. The manifests, the workspace and the projects are read in `builtRoot`, where the
+    /// tests are built: `hashingRoot`, unless given.
     ///
     /// The listing comes from the project, not its copy: a repository that ignores SwiftMutator's copies, or that
     /// holds the project in a folder of its own, lists nothing, or the wrong files, in the copy.
@@ -66,6 +66,10 @@ struct ProjectTree: Codable, Equatable {
     /// left out by its path there is left out. The link has an entry of its own, by where it leads in the project, as
     /// it can be pointed at another package there. With `comparingAKeptCopy`, `hashingRoot` is a test plan's copy,
     /// which isn't the project: the build uses the package from the project, so its files are listed by the link too.
+    ///
+    /// The Xcode projects and workspaces that git ignores are read there too, but when a script runs the tests, in the
+    /// project: the script may generate them in the copy, which a test plan's runs keep, and one that wasn't there for
+    /// the session before would read as a change, though that session built the same.
     ///
     /// Nothing in `prunedFolders`, folders by their paths relative to `hashingRoot`, is listed or hashed, whatever it
     /// holds.
@@ -122,11 +126,14 @@ struct ProjectTree: Codable, Equatable {
             hashes[path] = digest(of: hashingRoot.appendingPathComponent(path))
         }
         let root = builtRoot ?? hashingRoot
+        // A script may have generated them in a kept copy since the last session, which built them too.
+        let unlistedRoot = configuration.executablesBuildSystem == .unknown ? listingRoot : root
         let localPackages = await LocalPackageDependencies.outside(
             listingRoot,
             manifests: paths,
             readIn: root,
-            openedBy: configuration.workspacesOpened(in: root, listed: paths),
+            openedBy: configuration.containersOpened(in: unlistedRoot, listed: paths),
+            unlistedIn: unlistedRoot,
             inUse: packagesInUse
         )
         let leftOut = Set(excluded)

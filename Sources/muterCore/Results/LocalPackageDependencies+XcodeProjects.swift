@@ -21,6 +21,86 @@ extension LocalPackageDependencies {
         return (references + project.packageFolders).sorted { $0.path < $1.path }
     }
 
+    /// The project files of the projects that `containers`, workspaces and projects, open, and of those that these open
+    /// in turn, at any depth, whether or not git ignores them. One outside the project and its copy isn't read, unless
+    /// the test command opens it itself or by its own workspace, and nor are those it opens.
+    static func projectFiles(
+        openedBy containers: [(isWorkspace: Bool, path: FilePath)],
+        in roots: ContainerRoots
+    ) -> [URL] {
+        // Where xcodebuild reads each, as `XcodeTargetSources.whereXcodeReads(_:in:)` says.
+        let openedItself = containers.flatMap { container in
+            let path = roots.whereToRead(container.path)
+            return container.isWorkspace
+                ? OutsideProjectCode.projects(owningWorkspaceAt: path)
+                : [path.canonicalPath]
+        }
+        let named = containers.filter(\.isWorkspace).flatMap { workspace in
+            OutsideProjectCode.projects(namedByWorkspaceAt: roots.whereToRead(workspace.path))
+        }
+        var toRead = openedItself + named.map(XcodeTargetSources.withItsFolderResolved)
+        var read: Set<FilePath> = []
+        var files: [URL] = []
+        while let project = toRead.popLast() {
+            let place = roots.whereToRead(project)
+            guard read.insert(place).inserted else { continue }
+            let file = URL(fileURLWithPath: place).appendingPathComponent("project.pbxproj")
+            guard roots.contain(place) || openedItself.contains(project),
+                  let text = try? String(contentsOf: file, encoding: .utf8)
+            else {
+                continue
+            }
+            files.append(file)
+            let buildFile = XcodeBuildConditions.BuildFile(name: "project.pbxproj", text: text, path: file.path)
+            let opened = ProjectFile(buildFile, takingVariablesAsWritten: true)?.projectsOpened ?? []
+            toRead += opened.map(XcodeTargetSources.withItsFolderResolved)
+        }
+        return files.sorted { $0.path < $1.path }
+    }
+
+    /// Where the workspaces and projects that the test command opens are read.
+    struct ContainerRoots {
+        let project: URL
+        /// The project or its copy, where the tests are built.
+        let built: URL
+        /// Where those that `listed` doesn't have are read: `built`, or `project`.
+        let unlisted: URL
+        /// The project's listed files, by their paths relative to it.
+        let listed: Set<String>
+
+        /// Where to read the workspace or project at `path`: one in the project or its copy may be read in the other.
+        func whereToRead(_ path: FilePath) -> FilePath {
+            guard unlisted != built, let relative = relativePath(of: path) else { return path }
+            let place = built.appendingPathComponent(relative).path
+            return isListed(relative) || isListedByALink(relative, at: place)
+                ? place
+                : unlisted.appendingPathComponent(relative).path
+        }
+
+        private func isListed(_ relative: String) -> Bool {
+            ["project.pbxproj", "contents.xcworkspacedata"].contains { listed.contains(relative + "/" + $0) }
+        }
+
+        /// Whether `relative` is a link that is listed, or is below one: git lists a link by its own path, and nothing
+        /// that it leads to. One that leads to a workspace or project in the project is as listed as that is.
+        private func isListedByALink(_ relative: String, at place: FilePath) -> Bool {
+            let parts = relative.split(separator: "/")
+            guard parts.indices.contains(where: { listed.contains(parts[...$0].joined(separator: "/")) }) else {
+                return false
+            }
+            guard let target = relativePath(of: LinksOnDisk.destination(ofLinkAt: place)) else { return true }
+            return target == relative || isListed(target)
+        }
+
+        func contain(_ path: FilePath) -> Bool {
+            relativePath(of: path) != nil
+        }
+
+        private func relativePath(of path: FilePath) -> String? {
+            [built, project].lazy.compactMap { pathInProject(of: URL(fileURLWithPath: path), at: $0) }.first
+        }
+    }
+
     /// The first group of `pattern` that took part in each match in `text`, unescaped.
     private static func captures(of pattern: String, in text: String) -> [String] {
         let expression = NSRegularExpression.regexWithPattern(pattern)
@@ -40,6 +120,13 @@ extension LocalPackageDependencies {
 }
 
 extension ProjectFile {
+    /// A file reference or a folder synced with a group, and where it is.
+    private struct OpenedPlace {
+        let place: LocalPackageDependencies.PackagePath
+        let isAReference: Bool
+        let hasAnExplicitType: Bool
+    }
+
     /// Whether the folder the project's paths start from is given by an absolute path.
     var startsFromAnAbsolutePath: Bool {
         let folder = objects[rootObjectID]?["projectDirPath"] as? String ?? ""
@@ -52,6 +139,30 @@ extension ProjectFile {
     /// else. Xcode opens some of those named by a link and not others, by the folder it runs in
     /// (`XcodeTargetSources.isALink`), so each counts: one too many only tests mutants again.
     var packageFolders: [LocalPackageDependencies.PackagePath] {
+        placesOpened.flatMap { opened -> [LocalPackageDependencies.PackagePath] in
+            let place = opened.place
+            guard opened.isAReference else {
+                return XcodeTargetSources.packages(below: place.path, withLinks: true)
+                    .map { .init(path: $0, isAbsolute: place.isAbsolute, stepsOut: 0) }
+            }
+            let isAPackage = !opened.hasAnExplicitType
+                && FileManager.default.fileExists(atPath: place.path + "/Package.swift")
+            return isAPackage ? [place] : []
+        }
+    }
+
+    /// The projects the project opens, as `xcodebuild -list` was seen to: one that a file reference leads to, whatever
+    /// type the reference has, and those below a folder synced with a group.
+    var projectsOpened: [FilePath] {
+        placesOpened.flatMap { opened in
+            opened.isAReference
+                ? [opened.place.path].filter { $0.hasSuffix(".xcodeproj") }
+                : XcodeTargetSources.projects(below: opened.place.path)
+        }
+    }
+
+    /// The file references and the folders synced with a group that the project's object leads to.
+    private var placesOpened: [OpenedPlace] {
         let used = usedObjects
         var groups: [String: String] = [:]
         for id in used.sorted() {
@@ -59,19 +170,19 @@ extension ProjectFile {
                 groups[child] = id
             }
         }
-        return used.flatMap { id -> [LocalPackageDependencies.PackagePath] in
+        return used.compactMap { id in
             let object = objects[id] ?? [:]
-            let isAReference = object["isa"] as? String == "PBXFileReference" && object["explicitFileType"] == nil
+            let isAReference = object["isa"] as? String == "PBXFileReference"
             guard isAReference || object["isa"] as? String == "PBXFileSystemSynchronizedRootGroup",
                   let place = place(of: id, in: groups)
             else {
-                return []
+                return nil
             }
-            guard isAReference else {
-                return XcodeTargetSources.packages(below: place.path, withLinks: true)
-                    .map { .init(path: $0, isAbsolute: place.isAbsolute, stepsOut: 0) }
-            }
-            return FileManager.default.fileExists(atPath: place.path + "/Package.swift") ? [place] : []
+            return OpenedPlace(
+                place: place,
+                isAReference: isAReference,
+                hasAnExplicitType: object["explicitFileType"] != nil
+            )
         }
     }
 

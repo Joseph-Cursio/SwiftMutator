@@ -7,10 +7,10 @@ typealias LocalPackagesInUse = @Sendable (_ folder: URL) async -> Set<FilePath>?
 
 /// The local packages a project builds from outside its own folder: those its package manifests name with
 /// `.package(path:)`, and its Xcode projects with a local package reference or as a folder, each by a literal path,
-/// those the workspace it is built with opens, and those theirs name in turn. SwiftMutator copies only the project,
-/// beside it, so a relative path names the same folder from the project and its copy, and every session builds
-/// whatever that folder holds then. A path a manifest computes, and any other file outside the project that a build or
-/// a test reads, isn't found.
+/// those the workspace or project it is built with opens, though git ignores that one, and those theirs name in turn.
+/// SwiftMutator copies only the project, beside it, so a relative path names the same folder from the project and its
+/// copy, and every session builds whatever that folder holds then. A path a manifest computes, and any other file
+/// outside the project that a build or a test reads, isn't found.
 ///
 /// The paths are read from a manifest's text, which doesn't say which of them are in effect. So SwiftPM is asked, but
 /// only of a package whose text names a folder outside the project, as most don't. When it can't tell, every folder
@@ -29,11 +29,13 @@ enum LocalPackageDependencies {
 
     /// The local packages outside `projectRoot` that the manifests among `paths`, relative to it, depend on, directly
     /// or through each other, sorted by path, less those that `inUse` says a package doesn't use, and those that
-    /// `workspaces` open, which a target can use without saying which package its product is from. The manifests are
-    /// read in `builtRoot`, the project or its copy beside it, where the tests are built: a test plan's copy keeps the
-    /// manifests the plan was made with. A package inside the project is listed with it, and a folder that holds the
-    /// project, which also holds SwiftMutator's copy and logs, is left out, and so is one that holds no package, as one
-    /// that isn't there.
+    /// `containers`, workspaces and projects, open, which a target can use without saying which package its product is
+    /// from. git may ignore such a project, and those it opens (`projectFiles(openedBy:in:)`), as a tool generates
+    /// many, so `paths` may not have them. The manifests are read in `builtRoot`, the project or its copy beside it,
+    /// where the tests are built: a test plan's copy keeps the manifests the plan was made with. Those of `containers`,
+    /// and of the projects they open, that `paths` doesn't have are read in `unlistedRoot`, if given. A package inside
+    /// the project is listed with it, and a folder that holds the project, which also holds SwiftMutator's copy and
+    /// logs, is left out, and so is one that holds no package, as one that isn't there.
     ///
     /// What a package reached through a link names is looked for from the link, as SwiftPM and Xcode do, so a package
     /// is followed from each path that leads to it, but listed once. One that nothing at or below leaves with a `..`
@@ -45,13 +47,24 @@ enum LocalPackageDependencies {
         _ projectRoot: URL,
         manifests paths: some Sequence<String>,
         readIn builtRoot: URL,
-        openedBy workspaces: [FilePath] = [],
+        openedBy containers: [(isWorkspace: Bool, path: FilePath)] = [],
+        unlistedIn unlistedRoot: URL? = nil,
         inUse: @escaping LocalPackagesInUse
     ) async -> [Dependency] {
         var search = Search(projectRoot: projectRoot, builtRoot: builtRoot, inUse: inUse)
         for path in paths.filter(isManifest).sorted() {
             _ = await search.follow([builtRoot.appendingPathComponent(path)], within: [])
         }
+        let roots = ContainerRoots(
+            project: projectRoot,
+            built: builtRoot,
+            unlisted: unlistedRoot ?? builtRoot,
+            listed: Set(paths)
+        )
+        for manifest in projectFiles(openedBy: containers, in: roots) {
+            _ = await search.follow([manifest], within: [])
+        }
+        let workspaces = containers.filter(\.isWorkspace).map { roots.whereToRead($0.path) }
         for (folder, isAbsolute) in workspaces.flatMap(OutsideProjectCode.packages(openedByWorkspaceAt:)) {
             await search.follow(packageAt: folder, isAbsolute: isAbsolute)
         }
@@ -97,8 +110,10 @@ enum LocalPackageDependencies {
     /// project leads into it, where it leads. Nil for one outside the project, and for the project itself.
     static func pathInProject(of folder: URL, at projectRoot: URL) -> String? {
         let named = (folder.path.inTheCaseOnDisk, projectRoot.standardizedFileURL.path.inTheCaseOnDisk)
+        // Standardizing drops the `/private` of a path in `/private/tmp`, which `folder` may have.
+        let namedInTheResolvedRoot = (named.0, projectRoot.path.canonicalPath)
         let resolved = (folder.path.canonicalPath, projectRoot.path.canonicalPath)
-        return [named, resolved].lazy.compactMap { path, root in
+        return [named, namedInTheResolvedRoot, resolved].lazy.compactMap { path, root in
             let (components, rootComponents) = (path.pathComponents, root.pathComponents)
             return components.count > rootComponents.count && components.starts(with: rootComponents)
                 ? relativePath(of: components, from: rootComponents)

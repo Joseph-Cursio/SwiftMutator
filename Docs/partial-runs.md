@@ -370,8 +370,7 @@ they are a usage error, with status 64.
   as a local package reference, as a folder, or in a folder that Xcode keeps in sync with the disk,
   is built from where it is, as it is then. So is a package that the workspace your tests are built
   with opens. Its files count under their path from the project, such as
-  `../Core/Sources/Core/Core.swift`. Only literal paths are followed, and an Xcode project that git
-  ignores, as a generated one often is, isn't read for its packages.
+  `../Core/Sources/Core/Core.swift`. Only literal paths are followed.
   When `../Core` is a symbolic link, the paths in its own `Package.swift` start from the link, as they
   do for SwiftPM and Xcode, not from the folder it points to. A link inside your project to a package
   outside it counts too, under the path of the folder it points to. When a link outside your project
@@ -386,9 +385,22 @@ they are a usage error, with status 64.
   reached through a symbolic link or has a manifest that looks at files or git. One an Xcode project
   references always counts, though nothing may use it.
   A package a workspace opens counts when xcodebuild opens that workspace: the one `-workspace`
-  names, or the one it picks, even if git ignores it. When a wrapper script runs the tests, it can't
-  be told which one the script opens, so those of every workspace git doesn't ignore count, and of
-  one that `arguments` names with `-workspace`. With `swift test`, none do.
+  names, or the one it picks, even if git ignores it. So do the packages of an Xcode project that
+  git ignores, as a generated one often is, when xcodebuild opens it: by `-project`, as the one it
+  picks, or from the workspace or another project it opens. When a wrapper script runs the tests, it
+  can't be told what the script opens, so every workspace and project counts that git doesn't
+  ignore, that is at the top of your project's folder, or whose path is one of `arguments`, alone or
+  after a `=`, with the projects those open. With `swift test`, or a script with
+  `buildSystem: swift`, no workspace counts, and no project that git ignores.
+  The ignored project file itself doesn't count, so generating it again with the same packages
+  refuses no resume, unless the `Package.resolved` that Xcode keeps in it changes. What it is
+  generated from, such as a `project.yml`, counts if git lists it.
+  A project that your wrapper script generates while it runs is only in the copy, and isn't seen:
+  a change to its packages keeps results that may no longer hold. With a script, even in a run of
+  a test plan, an ignored project or workspace is read in your project's folder, so a change by
+  hand to the one in the plan's copy isn't seen either. Generate it in your folder before the
+  first run, and keep it there: when it is there for one session and not for the next, or with
+  other packages, a resume is refused, as its packages read as added or removed.
   Nothing else outside the project counts, such as sources an Xcode project references there, or a
   project that a workspace or another project references there, with the packages only it opens:
   after changing a file like that, which a test can read, start a new run rather than resume.
