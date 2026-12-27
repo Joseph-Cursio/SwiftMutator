@@ -37,7 +37,8 @@ extension LocalPackageDependencies {
 
         /// The package to follow in the folder `given`, by its name on disk: on a disk that ignores case, a manifest
         /// can name it in another. Nil when the folder holds the project, or is in it and not reached through a link:
-        /// then the project's listing has its manifests.
+        /// then the project's listing has its manifests. Nil too in another folder SwiftMutator makes beside the
+        /// project, which one that Xcode syncs with a group can hold.
         func package(at given: URL, isAbsolute: Bool) -> NamedPackage? {
             let folder = Self.named(given)
             let target = Self.resolved(folder)
@@ -47,6 +48,11 @@ extension LocalPackageDependencies {
                 || resolved.contains { $0.starts(with: targetPath) }
             guard !holdsTheProject else { return nil }
             guard named.contains(where: { path.starts(with: $0) }) else {
+                guard !isMadeBySwiftMutator(path, beside: named[0]),
+                      !isMadeBySwiftMutator(targetPath, beside: resolved[0])
+                else {
+                    return nil
+                }
                 return NamedPackage(url: folder, target: target, listedAs: folder, isAbsolute: isAbsolute)
             }
             guard resolved.contains(where: { targetPath.starts(with: $0) }) else {
@@ -55,6 +61,19 @@ extension LocalPackageDependencies {
             return path == targetPath
                 ? nil
                 : NamedPackage(url: folder, target: target, listedAs: nil, isAbsolute: isAbsolute)
+        }
+
+        /// Whether `path` is in a copy of `project`, or in another folder a run of one makes beside it.
+        private func isMadeBySwiftMutator(_ path: [String], beside project: [String]) -> Bool {
+            let folder = project.dropLast()
+            guard path.count > folder.count, path.starts(with: folder), let projectName = project.last else {
+                return false
+            }
+            let name = path[folder.count]
+            return name.hasSuffix(MutatedProjectNames.unindexedSuffix)
+                && MutatedProjectNames.copySuffixes.contains {
+                    MutatedProjectNames.isLeftover(name, of: projectName + $0)
+                }
         }
 
         /// Whether a link leads from the copy to `package`, as `isReachedThroughALink(_:from:)` says, but from what is

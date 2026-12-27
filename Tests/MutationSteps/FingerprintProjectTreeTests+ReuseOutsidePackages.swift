@@ -85,4 +85,40 @@ extension FingerprintProjectTreeTests {
 
         XCTAssertEqual(state.reuseChanges?[1]?.otherFiles, [.init(path: "../Core/Sources/Core.swift", kind: .changed)])
     }
+
+    // Nor was one to a package that an Xcode project has only as a folder, which the notice of code outside the
+    // project didn't name either (#553).
+    func test_onReuse_aChangeToAPackageAProjectHasAsAFolder_counts_andThePackageIsSaid() async throws {
+        let files = [
+            "App.xcodeproj/project.pbxproj": """
+            {objects = {
+            F = {isa = PBXFileReference; lastKnownFileType = folder; path = "../Core"; sourceTree = "<group>"; };
+            M = {isa = PBXGroup; children = (F, ); sourceTree = "<group>"; };
+            P = {isa = PBXProject; mainGroup = M; };
+            }; rootObject = P; }
+            """,
+        ]
+        for root in [project, copyPath] {
+            try write(files, in: root)
+        }
+        try write(["../Core/Package.swift": "core", "../Core/Sources/Core.swift": "now"], in: project)
+        current.listProjectFiles = { _ in nil }
+        let said = recordPaths(of: .codeOutsideTheProjectBuilt)
+        state.muterConfiguration = MuterConfiguration(
+            executable: "/usr/bin/xcodebuild",
+            arguments: ["-project", "App.xcodeproj", "test"]
+        )
+        state.runOptions = .make(reuseURL: URL(fileURLWithPath: resultsPath))
+        let earlier = files.merging(["../Core/Package.swift": "core", "../Core/Sources/Core.swift": "then"]) { $1 }
+        state.resumeState = try ResumeState.make(
+            lines: [ResultsHeader.make(project: projectTree(of: earlier))],
+            file: nil,
+            path: resultsPath
+        )
+
+        state.apply(try await sut.run(with: state))
+
+        XCTAssertEqual(state.reuseChanges?[1]?.otherFiles, [.init(path: "../Core/Sources/Core.swift", kind: .changed)])
+        XCTAssertEqual(said.value, [["../Core"]])
+    }
 }

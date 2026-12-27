@@ -88,7 +88,7 @@ enum XcodeTargetSources {
             let buildFile = (try? String(contentsOfFile: path, encoding: .utf8)).map { text in
                 XcodeBuildConditions.BuildFile(name: "project.pbxproj", text: text, path: path)
             }
-            guard let file = buildFile.flatMap(ProjectFile.init) else {
+            guard let file = buildFile.flatMap({ ProjectFile($0) }) else {
                 return .failure(Failure(reason: "\(relative(project, to: root)) has no project file it can read"))
             }
             read.projects[resolved] = file
@@ -173,7 +173,7 @@ enum XcodeTargetSources {
     ) -> Failure? {
         let object = file.objects[id] ?? [:]
         guard object["isa"] as? String == "PBXNativeTarget" else {
-            read.openedPackages.formUnion(file.location(of: id).map(packages(below:)) ?? [])
+            read.openedPackages.formUnion(file.location(of: id).map { packages(below: $0) } ?? [])
             switch exceptionsAdding(from: id, of: file, named: named) {
             case let .success(added):
                 for (target, listing) in added {

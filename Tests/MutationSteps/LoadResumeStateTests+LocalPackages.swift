@@ -108,4 +108,29 @@ extension LoadResumeStateTests {
             )
         )
     }
+
+    // An Xcode project may have the package only as a folder, which was once dragged into it (#553).
+    func test_aChangeToAPackageAProjectHasAsAFolder_refusesTheResume() async throws {
+        try write([
+            "App.xcodeproj/project.pbxproj": """
+            {objects = {
+            F = {isa = PBXFileReference; lastKnownFileType = folder; path = "../Core"; sourceTree = "<group>"; };
+            M = {isa = PBXGroup; children = (F, ); sourceTree = "<group>"; };
+            P = {isa = PBXProject; mainGroup = M; };
+            }; rootObject = P; }
+            """,
+        ], in: project)
+        let core = project.deletingLastPathComponent + "/Core"
+        try write(["Package.swift": "core"], in: core)
+        try await writeResults(ResultsHeader.make(project: projectTree()), ResultsEnd.make())
+        try write(["Package.swift": "changed"], in: core)
+
+        await assertRefused(
+            ResumeRefused(
+                path: resultsPath,
+                reasons: [.filesChanged([.init(path: "../Core/Package.swift", kind: .changed)])],
+                beforeTheCopy: true
+            )
+        )
+    }
 }

@@ -82,22 +82,29 @@ extension XcodeTargetSources {
 
     /// The local packages at any depth below `folder`, one synced with a project's group, which Xcode opens as it does
     /// a package a folder reference names. Not one that is the folder itself, or is inside another package, as Xcode
-    /// 27.3 was seen to do.
-    static func packages(below folder: FilePath) -> [FilePath] {
+    /// 27.3 was seen to do. With those that a link there leads to when `withLinks`, though not what is below a linked
+    /// folder, which Xcode doesn't look in.
+    static func packages(below folder: FilePath, withLinks: Bool = false) -> [FilePath] {
         guard let paths = FileManager.default.enumerator(atPath: folder) else { return [] }
         var packages: [FilePath] = []
         while let path = paths.nextObject() as? FilePath {
+            // The type of every file takes long to read in a big folder.
+            guard FileManager.default.fileExists(atPath: "\(folder)/\(path)/Package.swift") else { continue }
             let isAFolder = paths.fileAttributes?[.type] as? FileAttributeType == .typeDirectory
-            if isAFolder, FileManager.default.fileExists(atPath: "\(folder)/\(path)/Package.swift") {
+            if isAFolder || withLinks {
                 packages.append(folder + "/" + path)
+            }
+            if isAFolder {
                 paths.skipDescendants()
             }
         }
         return packages
     }
 
-    /// Whether the last part of `path` is a symbolic link. Xcode doesn't open a package by a workspace entry, or a
-    /// project's folder reference, that is itself a link to it, as Xcode 27.3 was seen to do; a link above it is fine.
+    /// Whether the last part of `path` is a symbolic link. Xcode 27.3 was seen to open a package by a workspace entry,
+    /// or a project's folder reference, that is itself a link to it only when the link's destination, taken from the
+    /// folder xcodebuild runs in and not from the link's, is a folder; a link above it is fine. Those it does open
+    /// aren't told apart here, but `LocalPackageDependencies` counts them all.
     static func isALink(_ path: FilePath) -> Bool {
         (try? FileManager.default.destinationOfSymbolicLink(atPath: path)) != nil
     }

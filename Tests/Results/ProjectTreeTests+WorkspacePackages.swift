@@ -5,7 +5,7 @@ import XCTest
 extension ProjectTreeTests {
     // Xcode finds a product for a target that doesn't say which package it is from, among those the workspace opens.
     // What such a package names in turn is built too. The project the workspace opens there isn't fingerprinted, nor
-    // is a folder with no package, nor a package it names by a link, which Xcode doesn't open.
+    // is a folder with no package. A package it names by a link is, as Xcode opens some of those.
     func test_aPackageTheWorkspaceOpens_counts_withThoseItNames() async throws {
         let root = try projectWithAWorkspace(naming: [
             "group:../Core", "group:../Other/Other.xcodeproj", "group:../Notes", "group:../Link", "group:../Gone",
@@ -28,6 +28,7 @@ extension ProjectTreeTests {
             "../Base/Package.swift",
             "../Core/Package.swift",
             "../Core/Sources/Core.swift",
+            "../Link/Package.swift",
             "App.xcworkspace/contents.xcworkspacedata",
             "Packages/Inside/Package.swift",
         ])

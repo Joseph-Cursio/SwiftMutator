@@ -366,10 +366,12 @@ they are a usage error, with status 64.
   `muter.conf.yml`: its settings are compared one by one, as the table above says.
   [Project](results-file.md#project) has the details.
 - **Local packages outside the project count too.** SwiftMutator copies only your project, so a
-  package that a `Package.swift` names with `.package(path: "../Core")`, or an Xcode project with a
-  local package reference, is built from where it is, as it is then. So is a package that the
-  workspace your tests are built with opens. Its files count under their path from the project, such
-  as `../Core/Sources/Core/Core.swift`. Only literal paths are followed.
+  package that a `Package.swift` names with `.package(path: "../Core")`, or that an Xcode project has
+  as a local package reference, as a folder, or in a folder that Xcode keeps in sync with the disk,
+  is built from where it is, as it is then. So is a package that the workspace your tests are built
+  with opens. Its files count under their path from the project, such as
+  `../Core/Sources/Core/Core.swift`. Only literal paths are followed, and an Xcode project that git
+  ignores, as a generated one often is, isn't read for its packages.
   When `../Core` is a symbolic link, the paths in its own `Package.swift` start from the link, as they
   do for SwiftPM and Xcode, not from the folder it points to. A link inside your project to a package
   outside it counts too, under the path of the folder it points to. When a link outside your project
@@ -381,15 +383,15 @@ they are a usage error, with status 64.
   `Package@swift-5.9.swift` that this Swift doesn't read, doesn't. Every package named counts when
   that can't be told: with xcodebuild, a wrapper script or `--toolchain`, when a dependency is in
   edit mode (`swift package edit`), when describe fails, or when the package that names it is
-  reached through a symbolic link or has a manifest that looks at files or git. One an Xcode project references always counts.
+  reached through a symbolic link or has a manifest that looks at files or git. One an Xcode project
+  references always counts, though nothing may use it.
   A package a workspace opens counts when xcodebuild opens that workspace: the one `-workspace`
   names, or the one it picks, even if git ignores it. When a wrapper script runs the tests, it can't
   be told which one the script opens, so those of every workspace git doesn't ignore count, and of
   one that `arguments` names with `-workspace`. With `swift test`, none do.
-  Nothing else outside the project counts, such as sources an Xcode project references there, a
-  package it has only as a folder and not as a local package reference, or a project a workspace
-  references there: after changing a file like that, which a test can read, start a new run rather
-  than resume.
+  Nothing else outside the project counts, such as sources an Xcode project references there, or a
+  project that a workspace or another project references there, with the packages only it opens:
+  after changing a file like that, which a test can read, start a new run rather than resume.
 - **A waiver is your call.** Mutants in a changed Swift file are always tested again, but a change
   can also change the results of mutants elsewhere: a test file, a fixture a test reads, or a source
   file the mutated code calls. Waive only files that no test's result depends on.

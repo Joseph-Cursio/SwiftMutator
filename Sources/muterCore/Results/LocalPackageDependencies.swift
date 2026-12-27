@@ -6,11 +6,11 @@ import Foundation
 typealias LocalPackagesInUse = @Sendable (_ folder: URL) async -> Set<FilePath>?
 
 /// The local packages a project builds from outside its own folder: those its package manifests name with
-/// `.package(path:)`, and its Xcode projects with a local package reference, each by a literal path, those the
-/// workspace it is built with opens, and those theirs name in turn. SwiftMutator copies only the project, beside it,
-/// so a relative path names the same folder from the project and its copy, and every session builds whatever that
-/// folder holds then. A path a manifest computes, and any other file outside the project that a build or a test reads,
-/// isn't found.
+/// `.package(path:)`, and its Xcode projects with a local package reference or as a folder, each by a literal path,
+/// those the workspace it is built with opens, and those theirs name in turn. SwiftMutator copies only the project,
+/// beside it, so a relative path names the same folder from the project and its copy, and every session builds
+/// whatever that folder holds then. A path a manifest computes, and any other file outside the project that a build or
+/// a test reads, isn't found.
 ///
 /// The paths are read from a manifest's text, which doesn't say which of them are in effect. So SwiftPM is asked, but
 /// only of a package whose text names a folder outside the project, as most don't. When it can't tell, every folder
@@ -124,12 +124,9 @@ enum LocalPackageDependencies {
             .joined(separator: "/")
     }
 
-    /// An Xcode project's local package reference: `relativePath = ../Core;`, or quoted.
-    private static let xcodeReference =
-        #"isa\s*=\s*XCLocalSwiftPackageReference\s*;\s*relativePath\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^;\s]+))\s*;"#
-
     /// The folders the manifest at `manifest` names, standardized, and whether it names each by an absolute path: a
-    /// package manifest's other paths are relative to its folder, and an Xcode project's to the folder that holds it.
+    /// package manifest's other paths are relative to its folder, and an Xcode project's to the folder that holds it,
+    /// or that it says its paths start from.
     static func packageFolders(namedIn manifest: URL) -> [(url: URL, isAbsolute: Bool)] {
         packagePaths(namedIn: manifest).map { (folder(at: $0.path), $0.isAbsolute) }
     }
@@ -139,30 +136,31 @@ enum LocalPackageDependencies {
         /// The path, from the root of the disk, with its `..` taken off by name.
         let path: FilePath
         let isAbsolute: Bool
-        /// How many folders it climbs, at most, above the one it is relative to, though it may come back by name.
+        /// How many folders it climbs, at most, above the one it is relative to, though it may come back by name. Only
+        /// what a package's manifest names is followed by this, so it is 0 for a folder of an Xcode project.
         let stepsOut: Int
     }
 
     /// The paths of the folders `packageFolders` gives, with their `..` taken off by name.
     static func packagePaths(namedIn manifest: URL) -> [PackagePath] {
         guard let text = try? String(contentsOf: manifest, encoding: .utf8) else { return [] }
-        let isXcodeProject = manifest.lastPathComponent == "project.pbxproj"
-        let base = isXcodeProject
-            ? manifest.deletingLastPathComponent().deletingLastPathComponent()
-            : manifest.deletingLastPathComponent()
-        let paths = isXcodeProject
-            ? captures(of: xcodeReference, in: text)
-            : ManifestVisitor.reading(text).packagePaths
-        return paths.map { path in
-            let expanded = path.expandingTildeInPath
-            let isAbsolute = expanded.hasPrefix("/")
-            let named = isAbsolute ? expanded : base.path + "/" + expanded
-            return PackagePath(
-                path: XcodeBuildConditions.lexicallyNormalized(named),
-                isAbsolute: isAbsolute,
-                stepsOut: stepsOut(of: expanded)
-            )
+        guard manifest.lastPathComponent != "project.pbxproj" else {
+            return packagePaths(namedInProjectFile: text, at: manifest.path)
         }
+        let base = manifest.deletingLastPathComponent().path
+        return ManifestVisitor.reading(text).packagePaths.map { packagePath($0, from: base) }
+    }
+
+    /// The path a manifest names by `path`, from the folder `base`, which is itself named by an absolute path when
+    /// `isAbsolute`.
+    static func packagePath(_ path: String, from base: FilePath, isAbsolute: Bool = false) -> PackagePath {
+        let expanded = path.expandingTildeInPath
+        let startsFromTheRoot = expanded.hasPrefix("/")
+        return PackagePath(
+            path: XcodeBuildConditions.lexicallyNormalized(startsFromTheRoot ? expanded : base + "/" + expanded),
+            isAbsolute: isAbsolute || startsFromTheRoot,
+            stepsOut: stepsOut(of: expanded)
+        )
     }
 
     /// How many folders `path` climbs, at most, above the one it is relative to: 1 for `../Core` and `a/../../b`.
@@ -201,22 +199,5 @@ enum LocalPackageDependencies {
     static func packageManifests(in folder: URL) -> [URL] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         return names.filter(isManifest).sorted().map { folder.appendingPathComponent($0) }
-    }
-
-    /// The first group of `pattern` that took part in each match in `text`, unescaped.
-    private static func captures(of pattern: String, in text: String) -> [String] {
-        let expression = NSRegularExpression.regexWithPattern(pattern)
-        return expression.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
-            (1..<match.numberOfRanges)
-                .lazy
-                .compactMap { Range(match.range(at: $0), in: text) }
-                .first
-                .map { unescaped(String(text[$0])) }
-        }
-    }
-
-    /// A quoted string's contents, with each `\"` and `\\` unescaped.
-    private static func unescaped(_ quoted: String) -> String {
-        quoted.replacingOccurrences(of: #"\""#, with: "\"").replacingOccurrences(of: #"\\"#, with: #"\"#)
     }
 }
