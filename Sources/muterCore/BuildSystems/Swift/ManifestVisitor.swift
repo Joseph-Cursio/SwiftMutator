@@ -17,6 +17,10 @@ final class ManifestVisitor: SyntaxVisitor {
         let kind: TargetKind
         let name: String
         let path: String?
+        /// What its `exclude:` names by literals, relative to its folder, and SwiftPM leaves out.
+        var excluded: [String] = []
+        /// Whether it is only named as another's dependency, `dependencies: [.target(name: "Kit")]`.
+        var isADependency = false
     }
 
     enum TargetKind {
@@ -33,6 +37,12 @@ final class ManifestVisitor: SyntaxVisitor {
     private(set) var targets: [Target] = []
     /// Whether a target's name or path isn't a literal, or may be set after the target is made.
     private(set) var computesATarget = false
+    /// Whether what a target excludes, or its resources, may be set after the target is made.
+    private(set) var changesExclusions = false
+    /// The paths of its binary targets that are in the package. They aren't among `targets`, as they compile nothing.
+    private(set) var binaryTargetPaths: [String] = []
+    /// Whether a binary target's path isn't a literal.
+    private(set) var computesABinaryTargetPath = false
     /// The names of its products, and of its executable targets, which are products without being declared.
     private(set) var products: Set<String> = []
     /// Whether a product's name isn't a literal.
@@ -45,7 +55,10 @@ final class ManifestVisitor: SyntaxVisitor {
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         if let called = Self.name(of: node.calledExpression) {
-            addTarget(calling: called, with: node.arguments)
+            addTarget(calling: called, with: node.arguments, asADependency: Self.isInDependencies(node))
+            if called == "binaryTarget", node.arguments.expression("path") != nil {
+                addBinaryTarget(at: node.arguments.literal("path"))
+            }
             addProduct(calling: called, with: node.arguments)
             if called == "package" {
                 addPackage(with: node.arguments)
@@ -67,27 +80,46 @@ final class ManifestVisitor: SyntaxVisitor {
         let elements = Array(node.elements)
         for (assigned, sign) in zip(elements, elements.dropFirst())
             where sign.is(AssignmentExprSyntax.self) || sign.is(BinaryOperatorExprSyntax.self) {
-            computesATarget = computesATarget || Self.isABarePath(assigned)
+            noteUse(ofProperty: Self.bareName(assigned))
         }
         return .visitChildren
     }
 
-    /// Whether `expression` is `path`, `path!` or `path?`, of nothing.
-    private static func isABarePath(_ expression: ExprSyntax) -> Bool {
+    /// `path` for `path`, `path!` or `path?`, of nothing.
+    private static func bareName(_ expression: ExprSyntax) -> String? {
         let unwrapped = expression.as(ForceUnwrapExprSyntax.self)?.expression
             ?? expression.as(OptionalChainingExprSyntax.self)?.expression
             ?? expression
-        return unwrapped.as(DeclReferenceExprSyntax.self)?.baseName.text == "path"
+        return unwrapped.as(DeclReferenceExprSyntax.self)?.baseName.text
     }
 
-    /// `target.path = "Code/\(target.name)"`, or `package.targets[0].path! += "/Kit"`: any use of something's path is
-    /// taken to change a target's. An argument label isn't one.
+    /// Any use of a property with the name of a target's is taken to change a target's.
+    private func noteUse(ofProperty name: String?) {
+        computesATarget = computesATarget || name == "path"
+        changesExclusions = changesExclusions || name == "exclude" || name == "resources"
+    }
+
+    /// `target.path = "Code/\(target.name)"`, or `package.targets[0].path! += "/Kit"`. An argument label isn't one.
     override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-        if node.base != nil, node.declName.baseName.text == "path" || node.base.map(Self.isABarePath) ?? false {
-            computesATarget = true
+        if let base = node.base {
+            noteUse(ofProperty: node.declName.baseName.text)
+            noteUse(ofProperty: Self.bareName(base))
         }
         addPackage(madeBy: node)
         return .visitChildren
+    }
+
+    /// `target[keyPath: \.path] = "Code"`.
+    override func visit(_ node: KeyPathPropertyComponentSyntax) -> SyntaxVisitorContinueKind {
+        noteUse(ofProperty: node.declName.baseName.text)
+        return .visitChildren
+    }
+
+    /// Whether `node` is in the argument `dependencies:` of another call.
+    private static func isInDependencies(_ node: FunctionCallExprSyntax) -> Bool {
+        sequence(first: Syntax(node), next: \.parent).contains {
+            $0.as(LabeledExprSyntax.self)?.label?.text == "dependencies"
+        }
     }
 
     /// `.map(Package.Dependency.package(path:))`, which names the function rather than call it, so that what it is
@@ -111,7 +143,7 @@ final class ManifestVisitor: SyntaxVisitor {
         }
     }
 
-    private func addTarget(calling called: String, with arguments: LabeledExprListSyntax) {
+    private func addTarget(calling called: String, with arguments: LabeledExprListSyntax, asADependency: Bool) {
         // `.plugin(name: "Lint", package: "Linter")` uses another package's, and `.plugin(name:targets:)` is a product.
         guard let kind = Self.targetKinds[called],
               arguments.expression("package") == nil, arguments.expression("targets") == nil
@@ -123,7 +155,21 @@ final class ManifestVisitor: SyntaxVisitor {
             computesATarget = true
             return
         }
-        targets.append(Target(kind: kind, name: name, path: arguments.literal("path")))
+        targets.append(Target(
+            kind: kind,
+            name: name,
+            path: arguments.literal("path"),
+            excluded: arguments.exclusions,
+            isADependency: asADependency
+        ))
+    }
+
+    private func addBinaryTarget(at path: String?) {
+        if let path {
+            binaryTargetPaths.append(path)
+        } else {
+            computesABinaryTargetPath = true
+        }
     }
 
     private func addProduct(calling called: String, with arguments: LabeledExprListSyntax) {
@@ -147,5 +193,37 @@ private extension LabeledExprListSyntax {
     /// The value of the argument `label`, when it is a string literal without interpolation.
     func literal(_ label: String) -> String? {
         expression(label)?.as(StringLiteralExprSyntax.self)?.representedLiteralValue
+    }
+
+    /// What a target's `exclude:` names by literals, less what SwiftPM doesn't leave out: a path below a folder that
+    /// its `resources:` copy, as `.copy` takes the folder whole. None when what they copy isn't given by literals.
+    var exclusions: [String] {
+        guard let resources = expression("resources") else { return literals("exclude") }
+        guard let elements = resources.as(ArrayExprSyntax.self)?.elements else { return [] }
+        var copied: [String] = []
+        for element in elements {
+            guard let call = element.expression.as(FunctionCallExprSyntax.self),
+                  let rule = call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
+            else {
+                return []
+            }
+            guard rule == "copy" else { continue }
+            guard let path = call.arguments.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue
+            else {
+                return []
+            }
+            copied.append(XcodeBuildConditions.lexicallyNormalized("/" + path))
+        }
+        return literals("exclude").filter { excluded in
+            let path = XcodeBuildConditions.lexicallyNormalized("/" + excluded)
+            return !copied.contains { path != $0 && path.hasPrefix($0 == "/" ? $0 : $0 + "/") }
+        }
+    }
+
+    /// The values of the elements of the argument `label`, an array literal, that are such string literals.
+    func literals(_ label: String) -> [String] {
+        (expression(label)?.as(ArrayExprSyntax.self)?.elements).map { elements in
+            elements.compactMap { $0.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue }
+        } ?? []
     }
 }

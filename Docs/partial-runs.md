@@ -433,12 +433,31 @@ changes that can reach its mutant's target (see **The package's targets** below)
   test's fixtures and resources aren't test files, Swift ones included, nor are helpers that import
   neither, as a test file can't name what it reads from them, so their changes count as other files'.
   So does a removed Swift file in a test folder, or named like a test, as nothing shows what it was,
-  and no glob lets its removal through. A local package's own tests, outside the project, are left
-  out: the project never builds them. Only the folders inside such a package count for this, not those
-  that lead to it: `../SharedTests/Net/Sources/Net/Net.swift` isn't one of its tests. Two things
-  among its tests do count, as the project may build from them: a package there, such as a fixture
-  with a `Package.swift`, and a symbolic link. In an Xcode project, adding or removing a test file
-  changes `project.pbxproj`, which isn't a test file, so every result is tested again.
+  and no glob lets its removal through. In an Xcode project, adding or removing a test file changes
+  `project.pbxproj`, which isn't a test file, so every result is tested again.
+- **A local package's own tests,** outside the project, are left out, as `swift test` doesn't run
+  them. An Xcode scheme can, and they can test the project's code if their package depends on one in
+  the project. So without `swift test`, they count too when the project has a `Package.swift`.
+  They are the files in the folders of the test targets that their `Package.swift` declares. Its other
+  files are never test files, whatever they import, so a change to one, or its removal, has every
+  result tested again, unless `--reuse-ignoring` lets it through. So does a change to a file among
+  its tests that the project may build from:
+  - the package's `Package.swift`, wherever its test targets are;
+  - a file that another target of the package has in its folder too, and doesn't name in a literal
+    `exclude:`. One that `Package.swift` may change later doesn't count, nor does one for a path in a
+    folder that the target's `.copy` resources take whole;
+  - a symbolic link, and what one in the project or its packages leads to, even one that git ignores;
+  - a file of a package there, such as a fixture with a `Package.swift`, but for that one's own tests;
+  - every file, when `Package.swift` computes its targets' names or paths, uses the `.path` of
+    anything, or declares no target by name, so that SwiftMutator can't tell.
+
+  SwiftMutator doesn't see that the project builds from a file there in these cases, so start a new
+  run after changing one:
+  - only a target's code or settings name it, such as a header that a C target includes from there;
+  - an Xcode project's own target compiles it by a file reference;
+  - a target of the project, or of another package outside it, has its folder there, by a path
+    through a link to the whole package;
+  - a link leads to it from a folder that is in neither the project nor one of its packages.
 - **The package's targets.** In a SwiftPM package, a change to a Swift file that a library,
   executable or test target compiles reaches a mutant only if one test can run both: the mutant's
   target depends on the changed file's, at any depth, or a test target of the package depends on
