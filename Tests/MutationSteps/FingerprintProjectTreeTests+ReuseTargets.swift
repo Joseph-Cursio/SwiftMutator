@@ -29,8 +29,33 @@ extension FingerprintProjectTreeTests {
         }
     }
 
-    /// The targets a reuse is handed after a change to a source file of a package that depends on the one at `path`.
-    private func targetsOfAReuse(ofAPackageNaming path: String) async throws -> TargetGraph? {
+    // The project's own targets don't say that a target of the other package compiles this file too, so results that a
+    // change to it made wrong were kept (#442).
+    func test_onReuse_theTargetsNarrowNothing_whenAPackageOutsideLinksToASourceFile() async throws {
+        let root = project.deletingLastPathComponent
+        try write(["Kit/Package.swift": #"[.target(name: "Kit")]"#, "Kit/Sources/Kit/Kit.swift": ""], in: root)
+        let without = try await targetsOfAReuse(ofAPackageNaming: "../Kit")
+        XCTAssertNotNil(without)
+        let link = "\(root)/Kit/Sources/Kit/App.swift"
+        for folder in ["../../../project", copyPath] {
+            try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: folder + "/Sources/App.swift")
+
+            let named = try await targetsOfAReuse(ofAPackageNaming: "../Kit")
+            // Only describe says where this one is.
+            let computed = try await targetsOfAReuse(ofAPackageNaming: "../Kit", by: #"root + "/../Kit""#)
+
+            XCTAssertNil(named, folder)
+            XCTAssertNil(computed, folder)
+            try FileManager.default.removeItem(atPath: link)
+        }
+    }
+
+    /// The targets a reuse is handed after a change to a source file of a package that depends on the one at `path`,
+    /// which its manifest gives by `expression`, or else as a literal.
+    private func targetsOfAReuse(
+        ofAPackageNaming path: String,
+        by expression: String? = nil
+    ) async throws -> TargetGraph? {
         let process = ProcessSpy()
         let dependency = project.deletingLastPathComponent + "/" + path.lastPathComponent
         current.process = { process }
@@ -43,7 +68,7 @@ extension FingerprintProjectTreeTests {
             return CommandResult(status: 0, endedBySignal: false, output: output, errors: "")
         }
         let files = [
-            "Package.swift": ".package(path: \"\(path)\")",
+            "Package.swift": ".package(path: \(expression ?? "\"\(path)\""))",
             "Packages/Base/Package.swift": "base",
             "Sources/App.swift": "app",
         ]

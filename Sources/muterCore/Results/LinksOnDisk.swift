@@ -28,4 +28,31 @@ final class LinksOnDisk {
         }
         return links
     }
+
+    /// Where the link at `path` leads, with the links in that resolved. What it leads to may be gone.
+    static func destination(ofLinkAt path: FilePath) -> FilePath {
+        guard !FileManager.default.fileExists(atPath: path),
+              let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: path)
+        else {
+            return path.canonicalPath
+        }
+        let folder = path.deletingLastPathComponent.canonicalPath
+        return ProjectTree.resolved(destination.hasPrefix("/") ? destination : folder + "/" + destination)
+    }
+
+    /// Where the link at `path` leads, step by step: each link on the way, and the end, with the links in its folder's
+    /// path resolved.
+    static func steps(fromLinkAt path: FilePath) -> [FilePath] {
+        var steps: [FilePath] = []
+        var link = path
+        while let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: link) {
+            let absolute = destination.hasPrefix("/") ? destination : link.deletingLastPathComponent + "/" + destination
+            let step = absolute.deletingLastPathComponent.canonicalPath + "/" + absolute.lastPathComponent
+            // Links can go round in a circle.
+            guard !steps.contains(step) else { break }
+            steps.append(step)
+            link = step
+        }
+        return steps + [Self.destination(ofLinkAt: path)]
+    }
 }
