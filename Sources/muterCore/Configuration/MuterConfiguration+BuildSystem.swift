@@ -8,8 +8,9 @@ extension MuterConfiguration {
         return executablesBuildSystem
     }
 
-    /// The build system whose own program `executable` is, by its file name.
-    private var executablesBuildSystem: BuildSystem {
+    /// The build system whose own program `executable` is, by its file name. A script's isn't known, whatever
+    /// `buildSystem` says it runs.
+    var executablesBuildSystem: BuildSystem {
         guard let executableName = testCommandExecutable.components(separatedBy: "/").last?.trimmed else {
             return .unknown
         }

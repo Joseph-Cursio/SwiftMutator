@@ -82,4 +82,30 @@ extension LoadResumeStateTests {
             return
         }
     }
+
+    // Only the workspace xcodebuild opens names the package, so nothing in the project says that its tests build it
+    // (#547). The project is checked before anything is copied.
+    func test_aChangeToAPackageOnlyTheWorkspaceNames_refusesTheResume() async throws {
+        let workspace = #"<Workspace version = "1.0"><FileRef location = "group:../Core"/></Workspace>"#
+        try write(["App.xcworkspace/contents.xcworkspacedata": workspace], in: project)
+        let core = project.deletingLastPathComponent + "/Core"
+        try write(["Package.swift": "core"], in: core)
+        state.muterConfiguration = MuterConfiguration(
+            executable: "/usr/bin/xcodebuild",
+            arguments: ["-workspace", "App.xcworkspace", "test"]
+        )
+        try await writeResults(
+            ResultsHeader.make(project: projectTree(), configuration: state.muterConfiguration),
+            ResultsEnd.make()
+        )
+        try write(["Package.swift": "changed"], in: core)
+
+        await assertRefused(
+            ResumeRefused(
+                path: resultsPath,
+                reasons: [.filesChanged([.init(path: "../Core/Package.swift", kind: .changed)])],
+                beforeTheCopy: true
+            )
+        )
+    }
 }

@@ -133,8 +133,9 @@ wrong either way: an argument for a check the build doesn't make changes nothing
   To mutate that code too, run SwiftMutator from a folder that holds both, with `muter.conf.yml`
   there and `arguments` naming the project in it, such as `--package-path App` for `swift test` or
   `-workspace App/App.xcworkspace` for xcodebuild. The copy is then of that whole folder. Only
-  literal paths are followed, a workspace git ignores isn't read, and the projects a workspace
-  references aren't read in turn.
+  literal paths are followed, and the projects a workspace references aren't read in turn. Of a
+  workspace git ignores, only the packages are said, and only if xcodebuild opens it or a wrapper
+  script's `arguments` name it with `-workspace`.
 
   An absolute path names the same folder from the copy, so code in the project that a workspace or
   manifest names by one, such as a workspace reference to your own `.xcodeproj` with the location

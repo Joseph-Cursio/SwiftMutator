@@ -192,7 +192,7 @@ enum RunEvent {
     /// against it.
     case testPlanSourcesUnchecked
     /// Project files the plan doesn't mutate that changed since it was made, whether or not `--plan-ignoring` matches
-    /// them: the copy holds them as they were.
+    /// them: the copy holds them as they were, but none that is outside the project.
     case testPlanSourcesDiffer([ProjectTree.FileChange])
     /// Files with the plan's other mutants, which `--mutant` leaves out of the run, that changed since it was made: a
     /// run that tests those mutants refuses the plan unless `--plan-ignoring` lets the changes through.

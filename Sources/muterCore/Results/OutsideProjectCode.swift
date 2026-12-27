@@ -10,11 +10,11 @@ private struct WorkspaceReference {
     let isAbsolute: Bool
 }
 
-/// Reads a workspace's `FileRef` locations, resolving each against the `Group`s it is in.
+/// Reads a workspace's `FileRef` locations, resolving each against the `Group`s it is in, as xcodebuild was seen to.
 private final class WorkspaceReader: NSObject, XMLParserDelegate {
     private let container: WorkspaceReference
-    /// Where each group the parser is in is, innermost last; nil for one whose location names nothing.
-    private var groups: [WorkspaceReference?] = []
+    /// Where each group the parser is in is, innermost last.
+    private var groups: [WorkspaceReference] = []
     private(set) var references: [WorkspaceReference] = []
 
     init(container: URL) {
@@ -30,12 +30,7 @@ private final class WorkspaceReader: NSObject, XMLParserDelegate {
     ) {
         switch elementName {
         case "Group":
-            // A group without a location is only a name, so its references are relative to the group it is in.
-            if let location = attributeDict["location"] {
-                groups.append(resolve(location))
-            } else {
-                groups.append(currentGroup)
-            }
+            groups.append(folder(ofGroupAt: attributeDict["location"] ?? ""))
 
         case "FileRef":
             if let location = attributeDict["location"], let reference = resolve(location) {
@@ -58,30 +53,36 @@ private final class WorkspaceReader: NSObject, XMLParserDelegate {
         }
     }
 
-    /// Where the innermost group the parser is in is, or the container outside every group.
-    private var currentGroup: WorkspaceReference? {
-        guard let innermost = groups.last else { return container }
-        return innermost
+    /// Where the references in a group with `location` start from: its folder, or the container, whatever group it is
+    /// in, when it has no location, one that names no folder, as any `self:` one, or one where there is nothing.
+    private func folder(ofGroupAt location: String) -> WorkspaceReference {
+        guard !location.hasPrefix("self:"), let folder = resolve(location),
+              FileManager.default.fileExists(atPath: folder.url.path)
+        else {
+            return container
+        }
+        return folder
     }
 
+    /// Where `location` is; nil if it names nothing that is opened.
     private func resolve(_ location: String) -> WorkspaceReference? {
         guard let colon = location.firstIndex(of: ":") else { return nil }
-        let path = String(location[location.index(after: colon)...])
-        let base: WorkspaceReference?
-        switch location[..<colon] {
-        case "group":
-            base = currentGroup
-
-        case "container":
-            base = container
-
-        case "absolute":
+        let path = String(location[location.index(after: colon)...]).expandingTildeInPath
+        let kind = location[..<colon]
+        if path.hasPrefix("/"), ["group", "container", "absolute", "self", "developer"].contains(kind) {
             return WorkspaceReference(url: LocalPackageDependencies.folder(at: path), isAbsolute: true)
+        }
+        let base: WorkspaceReference
+        switch kind {
+        case "group":
+            base = groups.last ?? container
+
+        case "container", "absolute":
+            base = container
 
         default:
             return nil
         }
-        guard let base else { return nil }
         return path.isEmpty
             ? base
             : WorkspaceReference(
@@ -159,6 +160,14 @@ enum OutsideProjectCode {
             && !components.dropLast(2).contains { $0.hasSuffix(".xcodeproj") }
     }
 
+    /// The folders of the packages that the workspace at `workspace` opens, in the project or outside it, and whether
+    /// it names each by an absolute path. xcodebuild resolves the links in the workspace's own path first.
+    static func packages(openedByWorkspaceAt workspace: FilePath) -> [(url: URL, isAbsolute: Bool)] {
+        references(in: URL(fileURLWithPath: workspace.canonicalPath + "/contents.xcworkspacedata"))
+            .filter { $0.url.pathExtension != "xcodeproj" && isBuilt($0.url) }
+            .map { ($0.url, $0.isAbsolute) }
+    }
+
     /// What the workspaces among `paths`, relative to `projectRoot`, reference that is built: a file, or a folder that
     /// is neither an Xcode project nor a package, isn't, and nor is anything that doesn't exist, or a package named by
     /// a path that is itself a link, which Xcode doesn't open (`XcodeTargetSources.isALink`).
@@ -172,9 +181,9 @@ enum OutsideProjectCode {
     }
 
     /// What the workspace file at `file` references. A `group:` location is relative to the group it is in, and a
-    /// top-level one, as a `container:` location, to the folder that holds the workspace. `absolute:` is a path of
-    /// its own, and so is a `group:` location in a group with one. Any other kind, such as `self:` or `developer:`,
-    /// names nothing of the project's, and nor does anything in a group with such a location.
+    /// top-level one, as a `container:` or a relative `absolute:` location, to the folder that holds the workspace. An
+    /// absolute path, or one from `~`, is a path of its own after any kind, and so is a `group:` location in a group
+    /// with one. A relative path after another kind, as `self:` or `developer:`, names nothing of the project's.
     private static func references(in file: URL) -> [WorkspaceReference] {
         guard let data = try? Data(contentsOf: file) else { return [] }
         let reader = WorkspaceReader(container: file.deletingLastPathComponent().deletingLastPathComponent())

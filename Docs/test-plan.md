@@ -182,7 +182,7 @@ The hashes are shortened here. The plan holds no date, host name, absolute path 
   ```
 
   Make the plan again, or give `--plan-ignoring <glob>` to test the copy as it is. The glob is matched against each path relative to the project, and `*` also matches `/`, so `--plan-ignoring 'Sources/*'` lets every change under `Sources` through. It can be given more than once. The run then says which changes it let through.
-- A change to any other file, such as a test or `Package.resolved`, is only said, with or without `--plan-ignoring`: the copy holds the file as it was, and its mutants are tested with it. Make the plan again to test with the file as it is now.
+- A change to any other file, such as a test or `Package.resolved`, is only said, with or without `--plan-ignoring`: the copy holds the file as it was, and its mutants are tested with it. Make the plan again to test with the file as it is now. A change to a [local package outside the project](partial-runs.md) is said too, but SwiftMutator doesn't copy it, so the mutants are tested with it as it is now.
 - Only the files of the mutants the run tests count. With `--mutant`, a change to a file with the plan's other mutants is only said, as a file a run of those mutants would refuse.
 - The plan itself, wherever in the project it is, and what a run leaves out of its results file's project files, such as the `-o` report and `muter.conf.yml`, are never changes.
 - The check hashes every file of the project, as a run does when it records them, so it takes about as long.

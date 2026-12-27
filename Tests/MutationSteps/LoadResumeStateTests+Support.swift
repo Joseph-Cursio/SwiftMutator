@@ -81,7 +81,8 @@ extension LoadResumeStateTests {
             hashingIn: URL(fileURLWithPath: project),
             excluding: [],
             packagesInUse: { _ in nil },
-            list: { _ in nil }
+            list: { _ in nil },
+            testedBy: state.muterConfiguration
         )
     }
 
