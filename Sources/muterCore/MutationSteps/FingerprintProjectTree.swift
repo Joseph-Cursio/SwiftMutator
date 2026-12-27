@@ -167,17 +167,22 @@ struct FingerprintProjectTree: MutationStep {
         since resume: ResumeState,
         state: AnyMutationTestState
     ) -> (bySession: [Int: ReuseChanges], resolutionsWritten: [ProjectTree.FileChange]) {
+        // A local package outside the project isn't copied: its files were hashed where they are.
+        let location = { (path: String) -> URL in
+            let isOutside = OutsidePackageTests.isOutside(path)
+            return (isOutside ? state.projectDirectoryURL : state.mutatedProjectDirectoryURL)
+                .appendingPathComponent(path)
+        }
         var sources: [String: String?] = [:]
         let readSource = { (path: String) -> String? in
             if let read = sources[path] {
                 return read
             }
-            // A local package outside the project isn't copied: its files were hashed where they are.
-            let root = path.hasPrefix("../") ? state.projectDirectoryURL : state.mutatedProjectDirectoryURL
-            let read = try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
+            let read = try? String(contentsOf: location(path), encoding: .utf8)
             sources[path] = read
             return read
         }
+        let linksOnDisk = LinksOnDisk()
         var changes: [Int: ReuseChanges] = [:]
         var resolved: [ProjectTree.FileChange] = []
         for header in resume.recorded.headers {
@@ -193,10 +198,16 @@ struct FingerprintProjectTree: MutationStep {
                     treeSHA256: tree.treeSHA256
                 )
             }
+            let outsideTests = OutsidePackageTests(
+                in: [sessionTree, compared],
+                testedBy: state.muterConfiguration.buildSystem,
+                linksOnDisk: linksOnDisk
+            ) { location($0).path }
             changes[header.session] = ReuseChanges(
                 from: sessionTree,
                 to: compared,
                 waiving: state.runOptions.resumeIgnoring,
+                isOutsideTest: outsideTests.contains,
                 readSource: readSource
             )
         }

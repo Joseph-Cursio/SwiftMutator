@@ -23,8 +23,62 @@ struct PackageDeclarations {
     /// The folders of its targets, which SwiftPM compiles each from alone. Nil when a manifest's text doesn't say: it
     /// declares no target, or computes one's name or path.
     var targetFolders: Set<FilePath>? {
-        guard manifests.allSatisfy({ !$0.computesATarget && !$0.targets.isEmpty }) else { return nil }
+        guard saysWhatItsTargetsAre else { return nil }
         return Set(manifests.flatMap(\.targets).compactMap(targetFolder))
+    }
+
+    private var saysWhatItsTargetsAre: Bool {
+        manifests.allSatisfy { !$0.computesATarget && !$0.targets.isEmpty }
+    }
+
+    /// The folders of its test targets alone, nil as `targetFolders` is. One of several without a folder of its own has
+    /// none: SwiftPM gives the whole folder that it looks in only to a manifest's one test target.
+    var testTargetFolders: Set<FilePath>? {
+        guard saysWhatItsTargetsAre else { return nil }
+        return Set(manifests.flatMap { manifest in
+            let tests = manifest.targets.filter { $0.kind == .test }
+            return tests.compactMap { target -> FilePath? in
+                let found = targetFolder(of: target)
+                return tests.count == 1 || target.path != nil || found?.lastPathComponent == target.name ? found : nil
+            }
+        })
+    }
+
+    /// The folder of a target, and what in it the target leaves out.
+    struct TargetFolder {
+        let path: FilePath
+        /// Relative to `path`.
+        let excluded: [String]
+
+        /// Whether `file` is the folder, or in it, and isn't left out.
+        func holds(_ file: FilePath) -> Bool {
+            guard file == path || file.hasPrefix(path + "/") else { return false }
+            return !excluded.contains { entry in
+                let left = XcodeBuildConditions.lexicallyNormalized(path + "/" + entry)
+                return file == left || file.hasPrefix(left + "/")
+            }
+        }
+    }
+
+    /// The folders of its other targets: of plugins, and of binary targets, whose folder can be a file, among them.
+    /// Nil as `targetFolders` is, and when a binary target's path is computed.
+    var otherTargetFolders: [TargetFolder]? {
+        guard saysWhatItsTargetsAre, !manifests.contains(where: \.computesABinaryTargetPath) else { return nil }
+        let compiled = manifests.flatMap { manifest in
+            // A dependency, `.target(name: "Kit")`, gives neither the path nor the exclusions of the target it names.
+            let declared = Set(manifest.targets.filter { !$0.isADependency }.map(\.name))
+            return manifest.targets
+                .filter { $0.kind != .test && !($0.isADependency && declared.contains($0.name)) }
+                .compactMap { target in
+                    widestFolder(of: target).map {
+                        TargetFolder(path: $0, excluded: manifest.changesExclusions ? [] : target.excluded)
+                    }
+                }
+        }
+        let binary = manifests.flatMap(\.binaryTargetPaths).map { path in
+            TargetFolder(path: XcodeBuildConditions.lexicallyNormalized(folder + "/" + path), excluded: [])
+        }
+        return compiled + binary
     }
 
     /// Whether it depends on a package that isn't local, whose own manifest can't be read here.
@@ -66,6 +120,16 @@ struct PackageDeclarations {
         guard let top = tops.map({ folder + "/" + $0 }).first(where: Self.isAFolder) else { return nil }
         let own = top + "/" + target.name
         return Self.isAFolder(own) ? own : top
+    }
+
+    /// `targetFolder(of:)`, but the folder around it when only the case of its name differs from the target's: SwiftPM
+    /// minds the case even on a disk that doesn't, and gives a manifest's one target the whole folder around it.
+    private func widestFolder(of target: ManifestVisitor.Target) -> FilePath? {
+        let found = targetFolder(of: target)
+        guard let found, target.path == nil else { return found }
+        let around = found.deletingLastPathComponent
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: around)) ?? []
+        return names.contains(found.lastPathComponent) ? found : around
     }
 
     private static func isAFolder(_ path: FilePath) -> Bool {

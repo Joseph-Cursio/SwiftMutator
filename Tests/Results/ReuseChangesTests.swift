@@ -9,7 +9,6 @@ final class ReuseChangesTests: XCTestCase {
         "Tests/SumTests/ProductTests.swift": "0002",
         "Tests/SumTests/Helpers.swift": "0003",
         "README.md": "0004",
-        "../Shared/Package.swift": "0007",
     ]
     /// The test files' text, unless a test says otherwise.
     private static let sources = [
@@ -54,14 +53,12 @@ final class ReuseChangesTests: XCTestCase {
 
     func test_init_splitsTestFilesFromOthers_andGlobsWaiveOnlyTheOthers() {
         // A glob that matches everything still can't let a test file's change through: that's what decides which
-        // results a reuse keeps. A local package's own tests aren't built by the project, so their changes are left
-        // out.
+        // results a reuse keeps.
         let changes = reuse(
             to: Self.recorded.merging([
                 "Tests/SumTests/SumTests.swift": "ffff",
                 "README.md": "ffff",
                 "Sources/New.swift": "0005",
-                "../Shared/Tests/SharedTests/SharedTests.swift": "0006",
             ]) { $1 },
             waiving: ["README.md"]
         )
