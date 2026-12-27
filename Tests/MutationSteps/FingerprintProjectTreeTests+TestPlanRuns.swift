@@ -261,4 +261,45 @@ extension FingerprintProjectTreeTests {
         }
         XCTAssertEqual(said.value, [])
     }
+
+    // The plan's copy is kept, and the script generates in it the Xcode project that git ignores: the last session
+    // built its package too, but was fingerprinted before that, so nothing changed since (#555). So a script's are
+    // read in the project's own folder, though a workspace that git lists, in the copy, leads to them. xcodebuild
+    // generates none, and its are read in the copy, as the plan was made with them.
+    func test_onResumeOfAPlansRun_aProjectAScriptGeneratedInTheCopy_isntRead() async throws {
+        let files = [
+            "App.xcworkspace/contents.xcworkspacedata":
+                #"<Workspace version = "1.0"><FileRef location = "group:App.xcodeproj"/></Workspace>"#,
+        ]
+        let generated = ["App.xcodeproj/project.pbxproj": String.projectOpeningCore]
+        try write(files, in: project)
+        try write(files.merging(generated) { $1 }, in: copyPath)
+        try write(["Core/Package.swift": "changed"], in: project.deletingLastPathComponent)
+        current.listProjectFiles = { [folder = project] in $0.path == folder ? Array(files.keys) : nil }
+        let script = MuterConfiguration(executable: "./test.sh")
+        let xcodebuild = MuterConfiguration(executable: "/usr/bin/xcodebuild", arguments: ["test"])
+
+        try resumePlan(projectTree(of: files), sources: projectTree(of: files), configuration: script)
+        state.apply(try await sut.run(with: state))
+        XCTAssertEqual(state.projectTree?.files.keys.sorted(), Array(files.keys))
+
+        try resumePlan(projectTree(of: files), sources: projectTree(of: files), configuration: xcodebuild)
+        await assertRefused(byCore: .added)
+
+        try write(generated, in: project)
+        let core = files.merging(["../Core/Package.swift": "core"]) { $1 }
+        try resumePlan(projectTree(of: core), sources: projectTree(of: core), configuration: script)
+        await assertRefused(byCore: .changed)
+    }
+
+    /// Expects the run to be refused for a change of `kind` to Core's manifest alone.
+    private func assertRefused(byCore kind: ProjectTree.FileChangeKind, line: UInt = #line) async {
+        await AssertThrowsError(try await sut.run(with: state)) { error in
+            XCTAssertEqual(
+                (error as? ResumeRefused)?.reasons,
+                [.copyChanged([.init(path: "../Core/Package.swift", kind: kind)], copy: self.copyPath)],
+                line: line
+            )
+        }
+    }
 }

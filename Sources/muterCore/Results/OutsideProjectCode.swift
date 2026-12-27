@@ -168,6 +168,22 @@ enum OutsideProjectCode {
             .map { ($0.url, $0.isAbsolute) }
     }
 
+    /// The project whose own workspace the one at `workspace` is, which it opens, though its file names it by none of
+    /// the locations read here; none for a workspace that isn't in a project. The workspace may not be on disk, as
+    /// Xcode makes one, or be a link to another project's, which is the one opened then: both count.
+    static func projects(owningWorkspaceAt workspace: FilePath) -> [FilePath] {
+        [workspace.deletingLastPathComponent.canonicalPath, workspace.canonicalPath.deletingLastPathComponent]
+            .filter { $0.hasSuffix(".xcodeproj") }
+    }
+
+    /// The Xcode projects that the workspace at `workspace` names, in the project or outside it.
+    static func projects(namedByWorkspaceAt workspace: FilePath) -> [FilePath] {
+        references(in: URL(fileURLWithPath: workspace.canonicalPath + "/contents.xcworkspacedata"))
+            .map(\.url)
+            .filter { $0.pathExtension == "xcodeproj" }
+            .map(\.path)
+    }
+
     /// What the workspaces among `paths`, relative to `projectRoot`, reference that is built: a file, or a folder that
     /// is neither an Xcode project nor a package, isn't, and nor is anything that doesn't exist. A package named by a
     /// path that is itself a link is, as Xcode opens some of those (`XcodeTargetSources.isALink`).

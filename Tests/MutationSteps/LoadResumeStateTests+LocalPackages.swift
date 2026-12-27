@@ -133,4 +133,28 @@ extension LoadResumeStateTests {
             )
         )
     }
+
+    // git may ignore the project, as one that a tool generates, so that the project's listing doesn't have it (#555).
+    func test_aChangeToAPackageOfAProjectGitIgnores_refusesTheResume() async throws {
+        try write(["App.xcodeproj/project.pbxproj": .projectOpeningCore], in: project)
+        let core = project.deletingLastPathComponent + "/Core"
+        try write(["Package.swift": "core"], in: core)
+        // As git lists the project, without what it ignores.
+        let list: ProjectFileListing = { [folder = project] in $0.path == folder ? ["README.md"] : nil }
+        current.listProjectFiles = list
+        state.muterConfiguration = MuterConfiguration(executable: "/usr/bin/xcodebuild", arguments: ["test"])
+        try await writeResults(
+            ResultsHeader.make(project: projectTree(list: list), configuration: state.muterConfiguration),
+            ResultsEnd.make()
+        )
+        try write(["Package.swift": "changed"], in: core)
+
+        await assertRefused(
+            ResumeRefused(
+                path: resultsPath,
+                reasons: [.filesChanged([.init(path: "../Core/Package.swift", kind: .changed)])],
+                beforeTheCopy: true
+            )
+        )
+    }
 }

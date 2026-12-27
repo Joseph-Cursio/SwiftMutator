@@ -121,4 +121,35 @@ extension FingerprintProjectTreeTests {
         XCTAssertEqual(state.reuseChanges?[1]?.otherFiles, [.init(path: "../Core/Sources/Core.swift", kind: .changed)])
         XCTAssertEqual(said.value, [["../Core"]])
     }
+
+    // Nor one to a package of an Xcode project that git ignores, as one that a tool generates (#555). The project file
+    // itself doesn't count. `swift test` opens no Xcode project.
+    func test_onReuse_aChangeToAPackageOfAProjectGitIgnores_counts_andThePackageIsSaid() async throws {
+        for root in [project, copyPath] {
+            try write(["App.xcodeproj/project.pbxproj": .projectOpeningCore, "App.swift": "app"], in: root)
+        }
+        try write(["../Core/Package.swift": "core", "../Core/Sources/Core.swift": "now"], in: project)
+        current.listProjectFiles = { [folder = project] in $0.path == folder ? ["App.swift"] : nil }
+        let said = recordPaths(of: .codeOutsideTheProjectBuilt)
+        state.runOptions = .make(reuseURL: URL(fileURLWithPath: resultsPath))
+        let core = ["../Core/Package.swift": "core", "../Core/Sources/Core.swift": "then"]
+        let changed = ProjectTree.FileChange(path: "../Core/Sources/Core.swift", kind: .changed)
+
+        for (executable, earlier, expected) in [
+            ("/usr/bin/swift", [:], []),
+            ("/usr/bin/xcodebuild", core, [changed]),
+        ] {
+            state.muterConfiguration = MuterConfiguration(executable: executable, arguments: ["test"])
+            state.resumeState = try ResumeState.make(
+                lines: [ResultsHeader.make(project: projectTree(of: ["App.swift": "app"].merging(earlier) { $1 }))],
+                file: nil,
+                path: resultsPath
+            )
+
+            state.apply(try await sut.run(with: state))
+
+            XCTAssertEqual(state.reuseChanges?[1]?.otherFiles, expected, executable)
+        }
+        XCTAssertEqual(said.value, [["../Core"]])
+    }
 }

@@ -25,10 +25,11 @@ import Foundation
 ///
 /// It also says what the build uses from outside the project, which gets no mutants (`OutsideProjectCode`). Every run
 /// fingerprints once, so the notice comes once, from the listing the fingerprint made. The local packages among it are
-/// fingerprinted, those a workspace opens too, if the tests may be built with it. The projects a workspace references
-/// outside the project aren't: adding their files would make every earlier results file of such a project read as
-/// changed, and refuse its `--resume`. It warns, also once, of code inside the project that a workspace or manifest
-/// names by an absolute path, which the copy builds unmutated.
+/// fingerprinted, those a workspace opens too, or a project git ignores, if the tests may be built with it. The project
+/// file of such a project isn't, as it isn't one of the files that are always listed (`ProjectTree.isAlwaysIncluded`),
+/// and the projects a workspace references outside the project aren't: adding their files would make every earlier
+/// results file of such a project read as changed, and refuse its `--resume`. It warns, also once, of code inside the
+/// project that a workspace or manifest names by an absolute path, which the copy builds unmutated.
 struct FingerprintProjectTree: MutationStep {
     @Dependency(\.events)
     private var events: RunEvents

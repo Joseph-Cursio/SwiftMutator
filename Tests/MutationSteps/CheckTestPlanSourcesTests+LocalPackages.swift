@@ -79,4 +79,30 @@ extension CheckTestPlanSourcesTests {
             .init(path: "App.xcworkspace/contents.xcworkspacedata", kind: .changed),
         ])
     }
+
+    // The script generates the Xcode project, which git ignores, in the copy: the plan was made without its packages,
+    // but nothing was added since (#555). When the project's own folder has it, its packages are compared.
+    func test_aPackageOfAProjectGeneratedInTheCopy_isComparedOnlyIfTheProjectHasItToo() async throws {
+        try write(recorded, in: project)
+        listOnlyWhatIsRecorded()
+        try write(recorded.merging(["App.xcodeproj/project.pbxproj": .projectOpeningCore]) { $1 }, in: copyPath)
+        try write(["Core/Package.swift": "changed"], in: project.deletingLastPathComponent)
+        state.muterConfiguration = MuterConfiguration(executable: "./test.sh")
+
+        plan(mutating: ["Sources/Sum.swift"], recorded: recorded)
+        _ = try await sut.run(with: state)
+        XCTAssertEqual(said.value.map(\.name), [])
+
+        try write(["App.xcodeproj/project.pbxproj": .projectOpeningCore], in: project)
+        plan(mutating: ["Sources/Sum.swift"], recorded: recorded.merging(["../Core/Package.swift": "core"]) { $1 })
+        _ = try await sut.run(with: state)
+        XCTAssertEqual(said.value.first?.object as? [ProjectTree.FileChange], [
+            .init(path: "../Core/Package.swift", kind: .changed),
+        ])
+    }
+
+    /// As git lists the project, without what it ignores.
+    private func listOnlyWhatIsRecorded() {
+        current.listProjectFiles = { [folder = project, recorded] in $0.path == folder ? Array(recorded.keys) : nil }
+    }
 }

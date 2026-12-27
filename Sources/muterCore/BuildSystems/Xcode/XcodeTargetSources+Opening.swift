@@ -102,6 +102,23 @@ extension XcodeTargetSources {
         return packages
     }
 
+    /// The Xcode projects at any depth below `folder`, one synced with a project's group, which Xcode opens as it does
+    /// a project a file reference names.
+    static func projects(below folder: FilePath) -> [FilePath] {
+        // On Linux, the enumerator finds nothing in a folder that is itself a link.
+        guard let paths = FileManager.default.enumerator(atPath: folder.canonicalPath) else { return [] }
+        var projects: [FilePath] = []
+        while let path = paths.nextObject() as? FilePath {
+            guard path.hasSuffix(".xcodeproj") else { continue }
+            projects.append(folder + "/" + path)
+            // On Darwin, skipping the descendants of anything but a folder skips the next folder.
+            if paths.fileAttributes?[.type] as? FileAttributeType == .typeDirectory {
+                paths.skipDescendants()
+            }
+        }
+        return projects
+    }
+
     /// Whether the last part of `path` is a symbolic link. Xcode 27.3 was seen to open a package by a workspace entry,
     /// or a project's folder reference, that is itself a link to it only when the link's destination, taken from the
     /// folder xcodebuild runs in and not from the link's, is a folder; a link above it is fine. Those it does open
