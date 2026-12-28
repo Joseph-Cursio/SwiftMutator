@@ -116,6 +116,34 @@ final class XcodeTargetSourcesTests: MuterTestCase {
         XCTAssertTrue(listing.contains(root + "/Sub/Lib.swift"))
     }
 
+    // Xcode opens a package by its folder, whatever type the reference last knew it by, but not if one is set
+    // explicitly. It takes a name for a missing path, and an absolute path that isn't one from the project's folder. A
+    // file or a build product that can't be placed is no failure.
+    func test_aPackageFolderOfAnotherType_isRead() throws {
+        try FileManager.default.createDirectory(atPath: root + "/Kit", withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: root + "/Kit/Package.swift", contents: Data())
+        let ofNoType = ["isa": "PBXFileReference", "path": "Kit", "sourceTree": "<group>"]
+        let references: [(reference: [String: String], isRead: Bool)] = [
+            (ofNoType, true),
+            (ofNoType.merging(["lastKnownFileType": "text"]) { _, new in new }, true),
+            (ofNoType.merging(["explicitFileType": "text"]) { _, new in new }, false),
+            (ofNoType.merging(["path": "$(KIT)"]) { _, new in new }, false),
+            (ofNoType.merging(["sourceTree": "BUILT_PRODUCTS_DIR"]) { _, new in new }, false),
+            (ofNoType.merging(["sourceTree": "<absolute>"]) { _, new in new }, true),
+            (["isa": "PBXFileReference", "name": "Kit", "sourceTree": "<group>"], true),
+            (["isa": "PBXFileReference", "name": "Notes", "sourceTree": "<group>"], false),
+        ]
+
+        for (reference, isRead) in references {
+            try writeProject(objects: [
+                "MAIN": group(children: ["KIT"]),
+                "KIT": reference,
+            ])
+
+            XCTAssertEqual(try listing().contains(root + "/Kit/Sources/Kit/Kit.swift"), isRead, "\(reference)")
+        }
+    }
+
     // A workspace's projects, and its packages, as `-workspace` names it or as xcodebuild finds it at the top of the
     // project.
     func test_aWorkspacesProjectsAndPackages_areRead() throws {

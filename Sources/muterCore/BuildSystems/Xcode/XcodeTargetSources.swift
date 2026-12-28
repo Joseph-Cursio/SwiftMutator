@@ -132,6 +132,8 @@ enum XcodeTargetSources {
     ) -> Result<[FilePath], Failure> {
         let named = relative(project, to: root)
         var referenced: [FilePath] = []
+        // Whatever type their references have, which `reference(_:of:named:)` goes by.
+        read.openedPackages.formUnion(file.packagesReferencedAsFolders.map(\.path).filter { !isALink($0) })
         for (id, object) in file.objects {
             switch object["isa"] as? String {
             case "PBXLegacyTarget":
@@ -206,7 +208,8 @@ enum XcodeTargetSources {
     }
 
     /// What the object `id` of `file`, the project file of the project `named`, references: a local package, by a
-    /// package reference or as a folder in a group, or another project; nil for anything else.
+    /// package reference or as a folder in a group, or another project; nil for anything else, such as a package's
+    /// folder of another type (`ProjectFile.packagesReferencedAsFolders`).
     private static func reference(_ id: String, of file: ProjectFile, named: String) -> Result<Reference?, Failure> {
         let object = file.objects[id] ?? [:]
         if object["isa"] as? String == "XCLocalSwiftPackageReference" {

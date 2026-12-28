@@ -133,22 +133,25 @@ extension ProjectFile {
         return folder.expandingTildeInPath.hasPrefix("/")
     }
 
-    /// The packages the project opens as folders, as `xcodebuild -list` was seen to: one that a file reference leads
-    /// to, whatever type the reference has, unless that is an explicit one, and those below a folder synced with a
-    /// group. Only what the project's object leads to counts, by its groups or its targets, as Xcode reads nothing
-    /// else. Xcode opens some of those named by a link and not others, by the folder it runs in
-    /// (`XcodeTargetSources.isALink`), so each counts: one too many only tests mutants again.
+    /// The packages the project opens as folders, as `xcodebuild -list` was seen to: those its file references lead to
+    /// (`packagesReferencedAsFolders`), and those below a folder synced with a group. Only what the project's object
+    /// leads to counts, by its groups or its targets, as Xcode reads nothing else. Xcode opens some of those named by a
+    /// link and not others, by the folder it runs in (`XcodeTargetSources.isALink`), so each counts: one too many only
+    /// tests mutants again.
     var packageFolders: [LocalPackageDependencies.PackagePath] {
-        placesOpened.flatMap { opened -> [LocalPackageDependencies.PackagePath] in
-            let place = opened.place
-            guard opened.isAReference else {
-                return XcodeTargetSources.packages(below: place.path, withLinks: true)
-                    .map { .init(path: $0, isAbsolute: place.isAbsolute, stepsOut: 0) }
-            }
-            let isAPackage = !opened.hasAnExplicitType
-                && FileManager.default.fileExists(atPath: place.path + "/Package.swift")
-            return isAPackage ? [place] : []
+        packagesReferencedAsFolders + placesOpened.filter { !$0.isAReference }.flatMap { opened in
+            XcodeTargetSources.packages(below: opened.place.path, withLinks: true)
+                .map { .init(path: $0, isAbsolute: opened.place.isAbsolute, stepsOut: 0) }
         }
+    }
+
+    /// The packages whose folders the project's file references lead to, whatever type a reference has, unless that is
+    /// an explicit one.
+    var packagesReferencedAsFolders: [LocalPackageDependencies.PackagePath] {
+        placesOpened
+            .filter { $0.isAReference && !$0.hasAnExplicitType }
+            .map(\.place)
+            .filter { FileManager.default.fileExists(atPath: $0.path + "/Package.swift") }
     }
 
     /// The projects the project opens, as `xcodebuild -list` was seen to: one that a file reference leads to, whatever
