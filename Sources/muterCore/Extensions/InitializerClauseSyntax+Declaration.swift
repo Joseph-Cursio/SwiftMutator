@@ -31,17 +31,8 @@ extension InitializerClauseSyntax {
         !value.trimmedDescription.hasPrefix("#line") && !isTheDefaultOfANonEscapingFunction
     }
 
-    /// `() -> Int = …`. An `@escaping` one can take a closure's result, and an `@autoclosure` one's default is its
-    /// value.
+    /// `() -> Int = …`, however the type is written.
     private var isTheDefaultOfANonEscapingFunction: Bool {
-        guard var type = parent?.as(FunctionParameterSyntax.self)?.type else { return false }
-        while let attributed = type.as(AttributedTypeSyntax.self) {
-            let names = attributed.attributes.compactMap {
-                $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription
-            }
-            if names.contains("escaping") || names.contains("autoclosure") { return false }
-            type = attributed.baseType
-        }
-        return type.is(FunctionTypeSyntax.self)
+        parent?.as(FunctionParameterSyntax.self)?.type.isANonEscapingFunction == true
     }
 }

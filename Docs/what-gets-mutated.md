@@ -41,7 +41,9 @@ Some code still has nowhere to put a switch, and its mutants are dropped:
 - an attribute's arguments, as in `@Wrapper(limit > 1) var value`;
 - a `guard let` or `guard case` at a file's top level, which may bind a name the code after it uses;
 - a value that starts with `#line`, which a branch would read as a directive;
-- the default of a parameter of a non-escaping function type, which a closure's result can't convert to;
+- the default of a parameter of a non-escaping function type, which a closure's result can't convert to. A typealias of
+  one is followed when the same file declares it, at its top level or in the type or an extension of it. Behind one from
+  another file, or one a type inherits, such a mutant is a build error;
 - the code of a closure with a postfix `#if` in its capture list, after a value it captures, as swift-syntax misreads
   where such a closure starts;
 - a closure in a body of a `some` type that has mutants of its own, and a closure passed to what looks like a type's
