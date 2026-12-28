@@ -24,30 +24,25 @@ extension CodeBlockItemListSyntax {
         return nil
     }
 
-    /// Whether these may be a result builder's parts: in a closure whose type isn't written and that returns no value,
-    /// or a getter or function marked `@…Builder` or of a `some` type.
+    /// Whether these may be a result builder's parts. A `return` of a value turns a builder off, so they are in code
+    /// without one that is:
+    /// - a closure whose type isn't written, or a getter or function marked `@…Builder` or of a `some` type; or
+    /// - any other that gives a value, unless it shows that it is no builder's (`isNoBuildersBody`). Without a
+    ///   `return`, only a builder makes several lines a value, whatever its attribute is called, and with none where a
+    ///   protocol's requirement or a closure's parameter has it, which may be in another file. The one line of such
+    ///   code is kept as its value.
+    ///
+    /// Asked of each statement, so what walks the whole body comes last.
     var mayBeABuildersParts: Bool {
-        guard let owner else {
+        guard let owner, let body = CodeBody(of: owner) else {
             return false
         }
-        if let closure = owner.as(ClosureExprSyntax.self) {
-            return closure.signature?.returnClause == nil && !closure.returnsAValue
-        }
-        // A `return` of a value turns the builder off.
-        if let function = owner.as(FunctionDeclSyntax.self) {
-            return (function.attributes.containsResultBuilder || function.signature.returnClause?.type.isOpaque == true)
-                && !(function.body.map { ValueReturnFinder.findsAValueReturn(in: Syntax($0.statements)) } ?? false)
-        }
-        if let accessorBlock = owner.as(AccessorBlockSyntax.self),
-           case let .getter(statements) = accessorBlock.accessors {
-            return Self.mayBeAResultBuilder(owner) && !ValueReturnFinder.findsAValueReturn(in: Syntax(statements))
-        }
-        guard let accessor = owner.as(AccessorDeclSyntax.self), accessor.accessorSpecifier.tokenKind == .keyword(.get)
-        else {
+        let isKnownByItsType = body.isMarkedAsABuilders || body.type?.isOpaque == true
+            || body.type == nil && owner.is(ClosureExprSyntax.self)
+        guard isKnownByItsType || body.givesAValue && !body.statements.isNoBuildersBody else {
             return false
         }
-        return Self.mayBeAResultBuilder(owner)
-            && !(accessor.body.map { ValueReturnFinder.findsAValueReturn(in: Syntax($0.statements)) } ?? false)
+        return !ValueReturnFinder.findsAValueReturn(in: Syntax(body.statements))
     }
 
     /// Whether these are the parts of a result builder known to take no `if`, where no mutant's switch builds: an

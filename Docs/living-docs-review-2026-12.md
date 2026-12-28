@@ -77,14 +77,14 @@ Confirmed by running on 2026-12-23, for SwapTernary, and now pinned in Specs/Fea
 
 Confirmed by running on 2026-12-23, for ReplaceReturnValue, and now pinned in Specs/Features/operators/replace_return_value.feature:
 
-- The plan's behaviours all hold. Docs/mutation_operators.md now also says that any attribute in a `#if`, a project's own global actor, and an attribute in a closure's signature count as a possible builder, though Swift takes no builder in a closure's signature, and Docs/why-a-fork.md names subscripts (item 14 below, #386). Whether the two operators should agree on what is a builder is still open there. **(run)**
+- The plan's behaviours all hold. Docs/mutation_operators.md now also says that any attribute in a `#if`, a project's own global actor, and an attribute in a closure's signature count as a possible builder, though Swift takes no builder in a closure's signature, and Docs/why-a-fork.md names subscripts (item 14 below, #386). Since #386 was settled, an attribute in a closure's signature no longer counts. **(run)**
 - An empty value that isn't a literal, as `[Int]()`, `String()` or `.zero`, got a mutant that changes nothing, which a run counted as survived. Fixed since (#471): such a value is left alone. **(run)**
 - The one expression of a `#if` clause, which the function returns, gets no mutant from this operator or ReplaceBooleanValue. The docs now say so. **(run)**
 
 Confirmed by running on 2026-12-23, for RemoveSideEffects, and now pinned in Specs/Features/operators/remove_side_effects.feature:
 
 - The plan's behaviours all hold, but for a lock made in code the tests never ran, which needs a step for coverage and is left to exclusions/coverage.feature. **(run)**
-- Open question 4 below is still open. Its first five cases, and the builder one (#386), are `@undecided` in the feature, so a change to any of them shows there. **(run)**
+- Open question 4 below is still open. Its first five cases are `@undecided` in the feature, so a change to any of them shows there. The builder one is settled (#386): RemoveSideEffects now takes code that gives a value with no `return` for a builder's, whatever its attribute, so the two operators agree on a builder of several lines. **(run)**
 - What the last-line rules are for was checked with the compiler: a `guard` body that falls through, a constant or a stored property left unset, an empty case, `break` in a result builder, and an `if` in a scene, widget bundle, app shortcuts or regex builder all fail to build. `do {}` in a SwiftUI builder builds. **(run)**
 - A report's `before` keeps the `;` that ends a removed line. **(run)**
 
@@ -202,7 +202,7 @@ Checked on 2026-12-25, for code no test ran, and now pinned in Specs/Features/ex
     - The explanation at MutationOperator.swift:88 omits non-call discards and whole closure statements (+Bodies.swift:47).
     - Documented but unpinned: :182 (closure-end and `repeat` cases that still fail to build), :176 (`forEach { reset($0) }`), :170 (`self.print`), :184 (a same-named non-lock is kept).
 13. **ReplaceNilCoalescing.** `return(a) ?? .low` → `return.low` is undocumented (Docs :493; ReplaceNilCoalescingOperatorTests.swift:216). Docs :481 says "an operator the project declares", but any non-standard operator blocks it, declared or not (NilCoalescing.swift:208; +WhatIsLeftOut.swift:230-233). **(#385; Docs/mutation_operators.md now says both.)**
-14. **ReplaceReturnValue.** Builder attributes inside `#if` or in a closure signature count, undocumented at :449 (+ResultBuilders.swift:14, 45; ReplaceReturnValueOperator.swift:134, 254-259). RemoveSideEffects (`…Builder` / `some`, Docs :182; CodeBlockItemListSyntax+OpaqueBodies.swift:124-127) and ReplaceReturnValue (any unlisted attribute, :449; ReplaceReturnValueOperator.swift:245-260) disagree about what may be a builder. README.md:355 omits subscripts (Docs :426; Tests :146-150). (#386) The docs gaps are fixed since; whether the two should agree is open in #386.
+14. **ReplaceReturnValue.** Builder attributes inside `#if` or in a closure signature count, undocumented at :449 (+ResultBuilders.swift:14, 45; ReplaceReturnValueOperator.swift:134, 254-259). RemoveSideEffects (`…Builder` / `some`, Docs :182; CodeBlockItemListSyntax+OpaqueBodies.swift:124-127) and ReplaceReturnValue (any unlisted attribute, :449; ReplaceReturnValueOperator.swift:245-260) disagree about what may be a builder. README.md:355 omits subscripts (Docs :426; Tests :146-150). (#386) The docs gaps are fixed since, and #386 is settled: RemoveSideEffects goes by the code too, and ReplaceReturnValue no longer counts an attribute in a closure's signature.
 15. **Test-readability nit:** ChangeLogicalConnectorOperatorTests.swift:35-55 pairs `source:` labels with the wrong mutations. It passes only because of how `==` compares (SchemataMutationMapping.swift:248-254). **(#387; the labels are now right, and `==` compares which block holds each mutant.)**
 
 **Shared rules**
@@ -246,7 +246,7 @@ Checked on 2026-12-25, for code no test ran, and now pinned in Specs/Features/ex
    - A type-member call in an untyped Void closure is kept as a possible builder part (:163-164, 196-202). Intended?
    - `record(flag)` before an all-returning #if is kept (+LastStatements.swift:107-109). Limitation or spec?
    - `continuation.finish()` is removed, as only `resume` is known, though a loop over the stream then waits until the time limit. Should `finish` be kept too?
-   - Its builder detection differs from ReplaceReturnValue's. Deliberate?
+   - Its builder detection differs from ReplaceReturnValue's. Deliberate? (Settled, #386: it goes by the code too, see above.)
 5. Outcomes:
    - Should any non-zero exit with no failure count as a kill (TestSuiteOutcome.swift:79-81)?
    - ~~Should "Command failed with exit code 1." printed by a test turn a real failure into a build error (TestSuiteOutcome.swift:168-174)?~~ **Settled on 2026-12-24: no, fixed for #493.** A failure that a test framework counts now outranks the marker.

@@ -163,7 +163,7 @@ enum RemoveSideEffectsOperator {
             let doesntContainVariableAssignment = doesntContainVariableAssignment(statement.allChildren)
             let containsDiscardedResult = discardsAResult(statement)
             let containsFunctionCall = statement.item.withoutTryAwaitOrUnsafe.is(FunctionCallExprSyntax.self)
-                && !(statements.mayBeABuildersParts && Self.makesAValueOfAType(statement.item))
+                && !(Self.makesAValueOfAType(statement.item) && statements.mayBeABuildersParts)
 
             let found = CallCollector(viewMode: .sourceAccurate)
             found.walk(statement)
