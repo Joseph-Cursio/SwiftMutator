@@ -39,7 +39,8 @@ the guide is here, a page for each part:
   [Commands and flags](commands.md), [Mutation operators](mutation_operators.md),
   [Test plans in full](test-plan.md)
 - Behavior: the [specs](../Specs/README.md) show exactly what SwiftMutator does, as examples that run
-  as tests, and [what each feature covers](../Specs/README.md#what-each-feature-covers)
+  as tests, [what each feature covers](../Specs/README.md#what-each-feature-covers), and
+  [the outcomes they serve](../Specs/OUTCOMES.md)
 - [Mutation score and code coverage](mutation_score_vs_test_code_coverage.md): how the score is
   counted, and how the two differ
 - Other tools: [Why a fork of Muter](why-a-fork.md), on what SwiftMutator changed and what Muter has
