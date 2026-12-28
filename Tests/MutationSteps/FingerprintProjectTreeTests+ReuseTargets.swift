@@ -4,9 +4,9 @@ import XCTest
 
 /// Whether the targets of a SwiftPM package narrow what a reuse tests again.
 extension FingerprintProjectTreeTests {
-    // The packages in the copy are described, but not one outside. When that one leads back into the project, by its
-    // manifest or as a link, a target can reach code there that the described packages don't say it does, so a result
-    // that a change there made wrong was kept.
+    // The packages in the copy are described, but not every one outside. When one of those leads back into the project,
+    // by its manifest or as a link, a target can reach code there that the described packages don't say it does, so a
+    // result that a change there made wrong was kept.
     func test_onReuse_theTargetsNarrowNothing_whenAPackageOutsideLeadsBackIntoTheProject() async throws {
         let root = project.deletingLastPathComponent
         for (name, path) in [("Shared", "project/Packages/Base"), ("Link", "project/Packages/Base")] {
@@ -27,6 +27,22 @@ extension FingerprintProjectTreeTests {
 
             XCTAssertEqual(targets != nil, narrows, "\(outside): \(manifest)")
         }
+    }
+
+    // One that a link in the project leads to is described too, but its files aren't seen.
+    func test_onReuse_theTargetsNarrowNothing_whenALinkedPackageOutsideNamesOneInTheProject() async throws {
+        try write(["Kit/Package.swift": #".package(path: "../Base")"#], in: project.deletingLastPathComponent)
+        for folder in [project, copyPath] {
+            try FileManager.default.createDirectory(atPath: folder + "/Packages", withIntermediateDirectories: true)
+            try FileManager.default.createSymbolicLink(
+                atPath: folder + "/Packages/Kit",
+                withDestinationPath: "../../Kit"
+            )
+        }
+
+        let targets = try await targetsOfAReuse(ofAPackageNaming: "Packages/Kit", at: copyPath + "/Packages/Kit")
+
+        XCTAssertNil(targets)
     }
 
     // The project's own targets don't say that a target of the other package compiles this file too, so results that a
@@ -51,13 +67,15 @@ extension FingerprintProjectTreeTests {
     }
 
     /// The targets a reuse is handed after a change to a source file of a package that depends on the one at `path`,
-    /// which its manifest gives by `expression`, or else as a literal.
+    /// which its manifest gives by `expression`, or else as a literal, and describe as `described`, or else beside the
+    /// project.
     private func targetsOfAReuse(
         ofAPackageNaming path: String,
-        by expression: String? = nil
+        by expression: String? = nil,
+        at described: String? = nil
     ) async throws -> TargetGraph? {
         let process = ProcessSpy()
-        let dependency = project.deletingLastPathComponent + "/" + path.lastPathComponent
+        let dependency = described ?? project.deletingLastPathComponent + "/" + path.lastPathComponent
         current.process = { process }
         process.commandResult = { command in
             guard let package = command.firstIndex(of: "--package-path").map({ command[$0 + 1] }) else { return nil }

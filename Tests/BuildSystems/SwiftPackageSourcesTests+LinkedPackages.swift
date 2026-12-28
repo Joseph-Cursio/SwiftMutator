@@ -80,6 +80,69 @@ extension SwiftPackageSourcesTests {
         ])
     }
 
+    // Kit is outside the project, and names the project's Base from the link to it. Its own files aren't listed, but
+    // what it uses of Base is, and describing it leaves no build folder in it.
+    func test_aPackageInTheProject_thatOnlyALinkedOneOutsideUses_isListed() async throws {
+        let swiftPath = "/usr/bin/swift"
+        try XCTSkipUnless(FileManager.default.isExecutableFile(atPath: swiftPath), "no \(swiftPath)")
+        let parent = try makeTemporaryDirectory().canonicalPath
+        let root = parent + "/App"
+        try makePackage(
+            in: root,
+            manifest: manifest("App", naming: [#""Packages/Kit""#: "Kit"], tests: true),
+            files: ["Sources/App/App.swift", "Tests/AppTests/AppTests.swift"]
+        )
+        let unused = manifest("Base")
+            .replacingOccurrences(of: "targets: [.target(", with: #"targets: [.target(name: "Unused"), .target("#)
+        try makePackage(
+            in: root + "/Packages/Base",
+            manifest: unused,
+            files: ["Sources/Base/Base.swift", "Sources/Unused/Unused.swift"]
+        )
+        let kit = parent + "/Kit"
+        try makeFiles(["Sources/Kit/Kit.swift"], in: kit)
+        try FileManager.default.createSymbolicLink(atPath: root + "/Packages/Kit", withDestinationPath: "../../Kit")
+
+        for path in [#""../Base""#, #"above + "/Base""#] {
+            try manifest("Kit", naming: [path: "Base"])
+                .write(toFile: kit + "/Package.swift", atomically: true, encoding: .utf8)
+
+            let files = await SwiftPackageSources.files(
+                inProjectAt: root,
+                testedBy: MuterConfiguration(executable: swiftPath, arguments: ["test"])
+            ) { MuterProcessFactory.makeProcess() }
+
+            XCTAssertEqual(
+                files,
+                .success(["Packages/Base/Sources/Base/Base.swift", "Sources/App/App.swift"]),
+                path
+            )
+        }
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: kit).sorted(),
+            ["Package.swift", "Sources"]
+        )
+    }
+
+    // As before the project's packages were looked for from there: the build says what is wrong with it.
+    func test_aLinkedPackageOutsideThatCantBeDescribed_isLeftOut() async throws {
+        let parent = try makeTemporaryDirectory().canonicalPath
+        let root = parent + "/App"
+        try makePackage(in: root, manifest: "", files: [])
+        try makePackage(in: root + "/Base", manifest: "", files: [])
+        try makePackage(in: parent + "/Kit", manifest: #".package(path: "../Base")"#, files: [])
+        try FileManager.default.createSymbolicLink(atPath: root + "/Kit", withDestinationPath: "../Kit")
+        describing(
+            [root: [target("library", path: "Sources", sources: ["App.swift"])]],
+            dependencies: [root: [root + "/Kit"]]
+        )
+
+        let result = await files(in: root)
+
+        XCTAssertEqual(result, .success(["Sources/App.swift"]))
+        XCTAssertEqual(process.commandsRun.compactMap { $0.dropFirst(3).first }, [root, parent + "/Kit"])
+    }
+
     /// The manifest of the package `name`, with a library of that name, which uses the products named, each of the
     /// local package at the path that is its key, as Swift code.
     private func manifest(_ name: String, naming dependencies: [String: String] = [:], tests: Bool = false) -> String {
