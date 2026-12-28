@@ -221,7 +221,7 @@ final class ExecutionCountsTests: XCTestCase {
     }
 
     // A chain of ternaries is one flat sequence, and the walk goes a call deeper for each, up to a limit well within
-    // the 512 KB stack that discovery's threads have.
+    // even the 512 KB stack of a Swift concurrency thread. Discovery's threads have 64 MB.
     func test_aLongChainOfTernaries_isWalkedOnADiscoveryThreadsStack() throws {
         let chain = (0 ..< 400).map { "c[\($0)] ? v[\($0)] : " }.joined()
         let source = "public func pick(_ c: [Bool], _ v: [Int]) -> Int {\n    return \(chain)-1\n}"
