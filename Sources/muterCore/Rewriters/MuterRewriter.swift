@@ -163,18 +163,18 @@ final class MuterRewriter: SyntaxRewriter {
         return statement.with(\.semicolon, node.semicolon)
     }
 
-    /// A stored property's or a global's initial value, or a default argument, which have no statement list. Its
-    /// switch is an `if` expression, so that each branch type-checks by itself, as a body's does, and `CompileRecovery`
-    /// can tell the branches apart. A closure called on the spot holds it where that can't compile: a default argument,
-    /// a macro alone as a branch (`MutationSwitch.apply`), and under an attribute that may copy the value into a call.
-    /// The closure can't stand everywhere: `try` and `await` in a `main.swift`'s value would have to go around its
-    /// call.
+    /// A stored property's or a global's initial value, or a default argument, which have no statement list. Its switch
+    /// is an `if` expression, so that each branch type-checks by itself, as a body's does, and `CompileRecovery` can
+    /// tell the branches apart. A closure called on the spot holds it where that can't compile: a default argument, a
+    /// macro alone as a branch (`MutationSwitch.apply`), in parentheses or not, and under an attribute that may copy
+    /// the value into a call. The closure can't stand everywhere: `try` and `await` in a `main.swift`'s value would
+    /// have to go around its call.
     override func visit(_ node: InitializerClauseSyntax) -> InitializerClauseSyntax {
         guard let mutationSchemata = schemataMappings.schemata(at: .initialValue(node.value)) else {
             return super.visit(node)
         }
         let childrenRewritten = super.visit(node)
-        let isAMacro = node.value.is(MacroExpansionExprSyntax.self)
+        let isAMacro = node.value.isAMacroAlone
         let inAClosure = isAMacro || node.isADefaultArgument || node.isUnderAnAttribute
         // The value's line break and indentation go before the closure's brace, which would otherwise touch the `=`,
         // or end a comment after it.
