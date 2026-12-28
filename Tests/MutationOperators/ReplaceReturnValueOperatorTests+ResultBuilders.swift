@@ -42,12 +42,13 @@ extension ReplaceReturnValueOperatorTests {
             "func f() { lines { () -> [String] in load() } footer: { () -> [String] in load() } }",
             "func f() { x[{ () -> Int in load() }] }",
             "func f() { #lines({ () -> [String] in load() }) }",
-            "let f = { @Lines () -> [String] in load() }",
         ] {
             XCTAssertEqual(try values(in: code), [], code)
         }
         XCTAssertEqual(try values(in: "func f() { lines { () -> [String] in return load() } }"), ["load()"])
+        // Swift takes no builder in a closure's signature, so an attribute there is another's, as a global actor.
         XCTAssertEqual(try values(in: "let f = { @MainActor () -> [String] in load() }"), ["load()"])
+        XCTAssertEqual(try values(in: "let f = { @DatabaseActor () -> [String] in load() }"), ["load()"])
     }
 
     // Swift gives a protocol's requirement's builder to the member that meets it, which carries no attribute of its

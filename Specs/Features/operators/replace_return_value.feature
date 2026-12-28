@@ -467,19 +467,25 @@ Feature: ReplaceReturnValue replaces what a body returns with an empty value: ni
         | @objc                   |
         | @MainActor              |
 
-    # It is written as a builder is, though the mutant would compile. Swift takes no builder at all on a closure.
-    Scenario Outline: A project's own global actor on <place> counts as a possible builder
+    # It is written as a builder is, though the mutant would compile.
+    Scenario: A project's own global actor on a function counts as a possible builder
       Given the Swift file:
         """swift
-        <code>
+        @DatabaseActor func count() -> Int { rows.count }
         """
       When ReplaceReturnValue looks for mutants
       Then there are no mutants
 
-      Examples:
-        | place      | code                                                   |
-        | a function | @DatabaseActor func count() -> Int { rows.count }      |
-        | a closure  | let count = { @DatabaseActor () -> Int in rows.count } |
+    # Swift takes no builder there.
+    Scenario: An attribute in a closure's signature isn't a builder
+      Given the Swift file:
+        """swift
+        let count = { @DatabaseActor () -> Int in rows.count }
+        """
+      When ReplaceReturnValue looks for mutants
+      Then the changes are:
+        | before     | after |
+        | rows.count | 0     |
 
     Scenario: An attribute in a #if counts as a possible builder, whatever it is
       Given the Swift file:

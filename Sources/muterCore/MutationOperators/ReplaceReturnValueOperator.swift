@@ -124,13 +124,14 @@ enum ReplaceReturnValueOperator {
 
         /// Whether `owner`'s body may be a result builder's. The tree can't tell which attribute is a builder, so any
         /// attribute but those known not to be one says it may be: on the function, the property, the subscript or
-        /// the accessor, or in a closure's signature. So does a closure passed to a call, whose parameter may be
-        /// declared with a builder in another file, and a member named as a requirement this file's protocols declare
-        /// with such an attribute, as Swift gives a witness its requirement's builder. A protocol declared in another
-        /// file isn't seen.
+        /// the accessor, but not in a closure's signature, where Swift takes no builder. So does a closure passed to
+        /// a call, whose parameter may be declared with a builder in another file, and a member named as a requirement
+        /// this file's protocols declare with such an attribute, as Swift gives a witness its requirement's builder. A
+        /// protocol declared in another file isn't seen. `mayBeABuildersParts` tells a body of several lines without
+        /// its attributes, but this is about one line, which is a value without a builder too.
         private func mayBeBuiltByAResultBuilder(_ owner: Syntax, in root: Syntax) -> Bool {
             if let closure = owner.as(ClosureExprSyntax.self) {
-                return closure.isPassedToACall || closure.signature?.attributes.mayHoldAResultBuilder == true
+                return closure.isPassedToACall
             }
             let declaration = owner.declarationOfItsValue
             let attributes = [owner.as(AccessorDeclSyntax.self)?.attributes, declaration?.attributes]

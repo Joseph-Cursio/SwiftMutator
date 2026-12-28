@@ -798,7 +798,8 @@ Feature: RemoveSideEffects removes a line that is there only for its effect
 
     In a builder, a line that makes a value is a part of what the body builds, as Text("a") is in a SwiftUI view. The
     syntax doesn't say which code is a builder's, so it goes by a closure that writes no type and returns nothing, a
-    mark that ends in Builder, or a some type.
+    mark that ends in Builder, a some type, or code that gives a value with no return: only a builder makes one of
+    several lines.
 
     # A lowercase call may be a part too, but may also be for its effect, and is removed.
     Scenario Outline: <part> is left alone in a view
@@ -855,7 +856,64 @@ Feature: RemoveSideEffects removes a line that is there only for its effect
         | place                                               | text                                            |
         | a plain function                                    | func f() { Text("a") }                          |
         | a function with a return, which turns a builder off | func f() -> some View { Text("a"); return row } |
-        | a closure that writes its type                      | let f = { () -> Void in Text("a") }             |
+        | a closure that writes that it gives nothing         | let f = { () -> Void in Text("a") }             |
+        | a function that gives nothing, whatever its mark    | @MainActor func f() { Text("a") }               |
+
+    # Without a return, code that gives a value is a builder's or never returns. A builder takes none of the statements
+    # below but the throws and the calls, and has no reason to end in one of those.
+    Scenario Outline: Text("a") is removed in code of type <type> that never returns: <statement>
+      Given the Swift file:
+        """swift
+        func f() throws -> <type> {
+            Text("a")
+            <statement>
+        }
+        """
+      When RemoveSideEffects looks for mutants
+      Then the changes are:
+        | before    |
+        | Text("a") |
+
+      Examples:
+        | type        | statement                                               |
+        | Int         | throw e                                                 |
+        | Int         | fatalError()                                            |
+        | Int         | Swift.fatalError()                                      |
+        | Int         | preconditionFailure()                                   |
+        | Int         | exit(1)                                                 |
+        | Int         | abort()                                                 |
+        | Int         | Darwin._exit(1)                                         |
+        | Int         | pthread_exit(nil)                                       |
+        | Int         | if x { throw e } else if y { abort() } else { throw e } |
+        | Int         | switch x { case 1: throw e; default: exit(1) }          |
+        | Int         | while true { x = 1 }                                    |
+        | Int         | loop: while true { x = 1 }                              |
+        | Int         | repeat { x = 1 } while true                             |
+        | Int         | do { throw e } catch { throw e }                        |
+        | Int         | guard x else { throw e }; usage()                       |
+        | Int         | defer { x = 1 }; usage()                                |
+        | Never       | usage()                                                 |
+        | Swift.Never | usage()                                                 |
+        | Done        | return                                                  |
+
+    # The syntax doesn't say that usage() never returns, and a type's own exit isn't the system's.
+    Scenario Outline: Text("a") is left alone in code that gives a value and ends in <statement>
+      Given the Swift file:
+        """swift
+        func f() throws -> Int {
+            Text("a")
+            <statement>
+        }
+        """
+      When RemoveSideEffects looks for mutants
+      Then there are no mutants
+
+      Examples:
+        | statement                   |
+        | usage()                     |
+        | Stage.exit("b")             |
+        | if x { throw e }            |
+        | if x { throw e } else { y } |
 
     # A method of a value that a type holds isn't a part, and a Task starts work.
     Scenario Outline: <call> is removed in a closure, though it may be a builder's
@@ -908,22 +966,47 @@ Feature: RemoveSideEffects removes a line that is there only for its effect
         | let digits = Regex { sign(); number() }                                                        |
         | let found = line.firstMatch { sign(); number() }                                               |
 
-    # ReplaceReturnValue takes any mark it doesn't know for a builder's. Whether they should agree is open: #386.
-    @undecided
-    Scenario: A builder known only by a name that doesn't end in Builder isn't seen
+    # Without a builder, several lines with no return don't compile as a value.
+    Scenario Outline: A builder is known by its code when <what>
       Given the Swift file:
         """swift
-        struct Page {
-            @Markup var content: [Node] {
+        struct Page: Report {
+            <property> {
                 Header()
                 Footer()
-            }
+            <end>
+        }
+        """
+      When RemoveSideEffects looks for mutants
+      Then there are no mutants
+
+      Examples:
+        | what                                             | property                                    | end |
+        | its name doesn't end in Builder                  | @Markup var content: [Node]                 | }   |
+        | a protocol, even in another file, has it instead | var content: [Node]                         | }   |
+        | it is a written getter's                         | @Markup var content: [Node] { get           | } } |
+        | it is a subscript's                              | @Markup subscript(row: Int) -> [Node]       | }   |
+        | it is a subscript's written getter's             | @Markup subscript(row: Int) -> [Node] { get | } } |
+
+    # Its last line may be what never returns, so it is kept there too.
+    Scenario Outline: In <a builder> known only by its code, a line for its effect is removed, but the last
+      Given the Swift file:
+        """swift
+        <start>
+            Header()
+            note()
+            footer()
         }
         """
       When RemoveSideEffects looks for mutants
       Then the changes are:
-        | before   |
-        | Header() |
+        | before |
+        | note() |
+
+      Examples:
+        | a builder            | start                              |
+        | a builder's function | @Markup func content() -> [Node] { |
+        | a builder's closure  | let f = { () -> [Node] in          |
 
   Rule: A report places the mutant where the line ends
 
