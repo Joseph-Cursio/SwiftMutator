@@ -160,7 +160,9 @@ private extension CodeBlockItemListSyntax {
     var containsDeclaration: Bool {
         contains { Syntax($0.item).asProtocol(DeclSyntaxProtocol.self) != nil }
     }
+}
 
+extension CodeBlockItemListSyntax {
     /// The statement list holding the `#if` this clause belongs to, or `nil` when the `#if` sits in
     /// a type's member list, where clauses hold members rather than statements.
     var enclosingListOfIfConfig: CodeBlockItemListSyntax? {

@@ -1,26 +1,6 @@
 import SwiftSyntax
 
 extension CodeBlockItemListSyntax {
-    /// Whether this list is the body of a function, a getter or a closure, and its one item a macro that is the body's
-    /// value, as in `func byID(_ id: String) -> Predicate<Item> { #Predicate { $0.id == id } }`. Returning it there
-    /// returns what the body did. An initializer may return no value, and `return` in a `case` would leave the
-    /// function, so neither is such a body.
-    var isAMacroItsBodyReturns: Bool {
-        guard count == 1, first?.item.is(MacroExpansionExprSyntax.self) == true, let parent else {
-            return false
-        }
-        if parent.is(ClosureExprSyntax.self) || parent.is(AccessorBlockSyntax.self) {
-            return true
-        }
-        guard parent.is(CodeBlockSyntax.self), let owner = parent.parent else {
-            return false
-        }
-        if owner.is(FunctionDeclSyntax.self) {
-            return true
-        }
-        return owner.as(AccessorDeclSyntax.self)?.accessorSpecifier.tokenKind == .keyword(.get)
-    }
-
     /// Whether this list, of `closure` or a copy of its statements, is one expression whose switch can go in a closure
     /// called on the spot (`MutationSwitch.inAClosureCalledOnTheSpot`): one that reads none of `closure`'s anonymous
     /// arguments, `$0`, which in the new closure would be its own.

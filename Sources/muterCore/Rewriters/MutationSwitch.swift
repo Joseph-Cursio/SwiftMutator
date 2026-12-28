@@ -165,9 +165,21 @@ enum MutationSwitch {
         return [item.with(\.item, .expr(call))]
     }
 
-    /// `list`, whose one item is an expression, as a `return` of it, with its trivia.
+    /// `list`, whose one item is an expression, as a `return` of it, with its trivia. In a `#if`, only the clauses that
+    /// hold a macro alone return it, as the others compile as they are.
     private static func returning(_ list: CodeBlockItemListSyntax) -> CodeBlockItemListSyntax {
-        guard list.count == 1, let item = list.first, let value = item.item.as(ExprSyntax.self) else {
+        guard list.count == 1, let item = list.first else {
+            return list
+        }
+        if let ifConfig = item.item.as(IfConfigDeclSyntax.self) {
+            let clauses = ifConfig.clauses.map { clause in
+                guard let statements = clause.elements?.as(CodeBlockItemListSyntax.self), statements.holdsAMacroAlone
+                else { return clause }
+                return clause.with(\.elements, .statements(returning(statements)))
+            }
+            return [item.with(\.item, .decl(DeclSyntax(ifConfig.with(\.clauses, IfConfigClauseListSyntax(clauses)))))]
+        }
+        guard let value = item.item.as(ExprSyntax.self) else {
             return list
         }
         let statement = ReturnStmtSyntax(

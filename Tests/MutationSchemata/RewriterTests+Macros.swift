@@ -54,6 +54,26 @@ extension RewriterTests {
         }
     }
 
+    // A function that gives no value can't return its macro's, which may be of another type than `Void`.
+    func test_aFunctionWithNoValueWhoseOneItemIsAMacro_returnsNothing() throws {
+        let bodies = [
+            "func check(_ size: Int) { #expect(size > 0) }",
+            "func check(_ size: Int) -> Void { (#expect(size > 0)) }",
+            "func check(_ size: Int) {\n    #if DEBUG\n    #expect(size > 0)\n    #endif\n}",
+            "let check = { (size: Int) -> Void in #expect(size > 0) }",
+            // The closure may be `Void`, as its type isn't written.
+            "run {\n    #if DEBUG\n    #expect(throws: Failure.self) { try load(1 + 2) }\n    #endif\n}",
+        ]
+        for body in bodies {
+            let source = SourceCodeInfo(path: "/path/to/Check.swift", code: Parser.parse(source: body))
+            let mapping = try XCTUnwrap(generateSchemataMappings(for: source).first, body)
+
+            let rewritten = MuterRewriter(mapping).rewrite(source.code).description
+            XCTAssertFalse(rewritten.contains("return #expect"), rewritten)
+            XCTAssertFalse(rewritten.contains("return (#expect"), rewritten)
+        }
+    }
+
     // An initializer may return no value, and `return` in a `case` would leave the function, so neither gets one.
     func test_anInitializerOrACaseWhoseOneItemIsAMacro_returnsNothing() throws {
         let bodies = [

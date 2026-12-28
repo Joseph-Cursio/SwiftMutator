@@ -19,8 +19,10 @@ the code around the `#if`. A switch inside the clause would end both early. So w
 around one statement or value of the clause, as above.
 
 Your tests see the same code either way: the original branch holds the code as it was, and each mutant's holds it with
-the one change. An initial value that is a macro alone, such as `#Predicate { $0 > 1 }`, is returned from each branch of
-a closure called on the spot, as a macro can't be a branch's value by itself.
+the one change. An initial value that is a macro alone, such as `#Predicate { $0 > 1 }`, in parentheses or not, is
+returned from each branch of a closure called on the spot, as a macro can't be a branch's value by itself. A function or
+a getter whose value is a macro alone, or one alone in a clause of a `#if`, returns it from each branch too, unless it is
+marked `@…Builder` or gives an array. So does a closure, but for a `#if` in one whose type isn't written.
 
 Coverage says less about this code. Swift's coverage has a region for an instance property's initial value, and for the
 right-hand side of `&&`, `||` or `??` anywhere, but none for the rest of a global's or a `static` property's value, or
