@@ -223,7 +223,7 @@ coverage, those the tests never ran.
 - **Which files it starts from.** When `executable` is `swift`, the Swift files the tested package
   compiles, as `swift package describe` lists them: the package `--package-path` in `arguments`
   names, or else the one in the project's folder, with those of the local packages in the project
-  it depends on. Only the targets its tests can reach count: those its test targets depend on, and
+  it depends on, at any depth, through a linked package outside the project too. Only the targets its tests can reach count: those its test targets depend on, and
   its executable targets, which a test can run as a process, with what they depend on in turn, at
   any depth. So an example or an unused target is left out, with or without coverage;
   `--files-to-mutate` with `--skip-coverage` can still name its files. Without a test target,

@@ -31,4 +31,28 @@ extension SwiftPackageSources {
             return isAPackage(fromTheLink) ? fromTheLink : dependency
         }
     }
+
+    /// Describes the package in `folder`, relative to the project at `root`, or an absolute path outside it.
+    static func describe(
+        folder: FilePath,
+        in root: FilePath,
+        testedBy configuration: MuterConfiguration,
+        process: ProcessFactory
+    ) async -> Result<Description, Failure> {
+        guard !folder.hasPrefix("/") else {
+            return await describeWithoutABuildFolder(folder, runningIn: root, testedBy: configuration, process: process)
+        }
+        return await describe(
+            path(of: folder, in: root),
+            with: configuration.testCommandExecutable,
+            options: forwardedOptions(in: configuration.testCommandArguments),
+            process: process
+        )
+    }
+
+    /// The path of `folder`, as `describe(folder:)` takes it, that `swift package` is given.
+    static func path(of folder: FilePath, in root: FilePath) -> FilePath {
+        guard !folder.hasPrefix("/") else { return folder }
+        return folder.isEmpty ? root : root + "/" + folder
+    }
 }

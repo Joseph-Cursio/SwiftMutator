@@ -139,9 +139,9 @@ struct FingerprintProjectTree: MutationStep {
     /// The targets of the SwiftPM package in the copy, which narrow what a reuse's changes can change (`TargetGraph`),
     /// as `swift package describe` gives them, run in the copy as discovery runs it, or in a test plan's copy, whose
     /// manifests are the plan's; nil for another build system, or when describe fails, as every change then counts for
-    /// every result. Only the packages in the copy are described, so it can't be used when one outside, of
-    /// `localPackages` or another that describe names, leads back into the project, or compiles its files: a target can
-    /// then reach code there that it isn't seen to.
+    /// every result. Of the packages outside the copy, only some that a link in it leads to are described, and without
+    /// their files. So it can't be used when one outside, of `localPackages` or another that describe names, leads back
+    /// into the project, or compiles its files: a target can then reach code there that it isn't seen to.
     private func targetGraph(
         of state: AnyMutationTestState,
         localPackages: [LocalPackageDependencies.Dependency]

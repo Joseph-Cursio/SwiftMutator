@@ -32,8 +32,8 @@ extension SwiftPackageSources {
     ///
     /// A missed package would let a result that no longer holds be kept, so describe doesn't read the manifests that
     /// SwiftPM caches, and runs in `root`, as the tests do: swiftly picks a toolchain by the folder's `.swift-version`.
-    /// The package may be outside the project, or the project itself rather than its copy, so describe's `.build`
-    /// folder goes to a temporary one.
+    /// The package may be outside the project, or the project itself rather than its copy
+    /// (`describeWithoutABuildFolder`).
     static func localPackagesInUse(
         buildingIn root: URL,
         testedBy configuration: MuterConfiguration,
@@ -48,25 +48,46 @@ extension SwiftPackageSources {
             else {
                 return nil
             }
-            let temporaryFolder = FileManager.default.temporaryDirectory
-            let scratch = "muter-describe-\(UUID().uuidString)"
-            defer { removeItems(named: scratch, in: temporaryFolder) }
-            let described = await describe(
+            let described = await describeWithoutABuildFolder(
                 folder.path,
-                with: swift,
-                options: ["--scratch-path", temporaryFolder.appendingPathComponent(scratch).path]
-                    + ["--manifest-cache", "none"]
-                    + forwardedOptions(in: arguments)
-            ) {
-                let describing = process()
-                // As the tests' build has it, which the manifest can read.
-                describing.environment?[isMuterRunningKey] = isMuterRunningValue
-                describing.currentDirectoryURL = root
-                return describing
-            }
+                runningIn: root.path,
+                testedBy: configuration,
+                process: process
+            )
             // describe resolves the links in the package's own path, but not in those of the packages it uses.
             return (try? described.get()).map { Set($0.dependencies.compactMap(\.path).map(\.canonicalPath)) }
         }
+    }
+
+    /// `describe` of the package at `packagePath`, which may be outside the project, so its `.build` folder goes to a
+    /// temporary one. It doesn't read the manifests that SwiftPM caches, and runs in `root`, as the tests do.
+    static func describeWithoutABuildFolder(
+        _ packagePath: FilePath,
+        runningIn root: FilePath,
+        testedBy configuration: MuterConfiguration,
+        process: ProcessFactory
+    ) async -> Result<Description, Failure> {
+        let temporaryFolder = FileManager.default.temporaryDirectory
+        let scratch = temporaryFolder.appendingPathComponent("muter-describe-\(UUID().uuidString)")
+        defer {
+            // SwiftPM leaves an empty lock file there too, named after the whole path of its build folder. Looking for
+            // it by listing the temporary folder can take seconds, as that can hold many thousands of files.
+            let lock = scratch.path.canonicalPath.replacingOccurrences(of: "/", with: "_") + ".lock"
+            for item in [scratch, temporaryFolder.appendingPathComponent(lock)] {
+                try? FileManager.default.removeItem(at: item)
+            }
+        }
+        let describing = process()
+        // As the tests' build has it, which the manifest can read.
+        describing.environment?[isMuterRunningKey] = isMuterRunningValue
+        describing.currentDirectoryURL = URL(fileURLWithPath: root)
+        return await describe(
+            packagePath,
+            with: configuration.testCommandExecutable,
+            options: ["--scratch-path", scratch.path]
+                + ["--manifest-cache", "none"]
+                + forwardedOptions(in: configuration.testCommandArguments)
+        ) { describing }
     }
 
     /// Whether SwiftPM's state, in a build folder that the test command with `arguments`, run in `root`, can use, has a
@@ -91,14 +112,5 @@ extension SwiftPackageSources {
 
     private static func folder(_ path: String, in root: URL) -> URL {
         path.hasPrefix("/") ? URL(fileURLWithPath: path) : root.appendingPathComponent(path)
-    }
-
-    /// Removes describe's build folder, `name`, from the temporary `folder`, and the empty lock file SwiftPM leaves
-    /// beside it, whose name holds the folder's.
-    private static func removeItems(named name: String, in folder: URL) {
-        let items = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-        for item in items where item.contains(name) {
-            try? FileManager.default.removeItem(at: folder.appendingPathComponent(item))
-        }
     }
 }

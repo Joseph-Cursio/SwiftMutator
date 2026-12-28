@@ -57,10 +57,12 @@ enum SwiftPackageSources {
     /// which can add or take out targets in `#if` blocks.
     private static let forwardedOptionsWithValues = ["-Xmanifest", "-Xbuild-tools-swiftc"]
 
-    /// A package in the project, as `swift package describe` gives it.
+    /// A package in the project, or one outside that a link in it leads to, as `swift package describe` gives it.
     struct Package: Equatable {
-        /// The path `swift package` was given for it: `root`, or a folder in it.
+        /// The path `swift package` was given for it: `root`, a folder in it, or one outside the project.
         let path: FilePath
+        /// Whether it is outside the project, so that none of its files is listed.
+        var isOutside = false
         /// Its targets of types under test.
         let targets: [PackageTarget]
         /// Its test targets.
@@ -104,7 +106,9 @@ enum SwiftPackageSources {
     }
 
     /// The tested package and the local packages in the project that it depends on, at any depth, as `files` describes
-    /// them; without `followingDependencies`, the tested package alone.
+    /// them; without `followingDependencies`, the tested package alone. A package outside the project that a link in it
+    /// leads to can be among them, without its files, as SwiftPM looks for what it names from the link, which can be in
+    /// the project (`SwiftPackageSearch`).
     static func packages(
         inProjectAt root: FilePath,
         testedBy configuration: MuterConfiguration,
@@ -115,72 +119,33 @@ enum SwiftPackageSources {
         guard swift.lastPathComponent == "swift" else {
             return .failure(.notSwift(swift))
         }
-        // describe resolves the links in a package's own path, but not those in its local dependencies' paths, so
-        // every path is compared with its links resolved.
-        let canonicalRoot = root.canonicalPath
         // Relative to `root`, which is "".
         var testedPackage: FilePath = ""
         if let tested = packagePath(in: configuration.testCommandArguments) {
-            guard let inProject = projectPath(of: tested, in: root, canonicalRoot: canonicalRoot) else {
+            guard let inProject = projectPath(of: tested, in: root, canonicalRoot: root.canonicalPath) else {
                 return .failure(.packageOutsideProject(tested))
             }
             testedPackage = inProject
         }
-        let options = forwardedOptions(in: configuration.testCommandArguments)
 
-        var packages: [Package] = []
-        // Each package's dependencies, by its folder in the project: one that a link gives two paths is described once.
-        var dependencies: [FilePath: [FilePath]] = [:]
-        // The paths followed, and, with each to follow, the packages that led to it: through links, each time round a
-        // circle is a new path.
-        var followed: Set<FilePath> = []
-        var toFollow = [(path: testedPackage.isEmpty ? root : root + "/" + testedPackage, within: Set<String>())]
-        while let (reached, within) = toFollow.popLast() {
-            // The package at `root`, too, when the tested one is in a folder of the project and depends on it.
-            let identity = FollowedPackages.identity(of: reached)
-            guard let folder = projectPath(of: reached, in: root, canonicalRoot: canonicalRoot),
-                  !within.contains(identity), followed.insert(reached).inserted
-            else {
-                continue
-            }
-            if dependencies[folder] == nil {
-                let path = folder.isEmpty ? root : root + "/" + folder
-                switch await describe(path, with: swift, options: options, process: process) {
-                case let .success(description):
-                    dependencies[folder] = description.dependencies.compactMap(\.path)
-                    var described = package(
-                        at: path,
-                        inFolder: folder,
-                        describedAs: description,
-                        in: root,
-                        canonicalRoot: canonicalRoot
-                    )
-                    described.packagesOutside = builtPaths(of: dependencies[folder] ?? [], reachedFrom: reached)
-                        .filter { projectPath(of: $0, in: root, canonicalRoot: canonicalRoot) == nil }
-                    packages.append(described)
-
-                case let .failure(failure):
-                    return .failure(failure)
-                }
-            }
-            guard followingDependencies else { break }
-            toFollow += builtPaths(of: dependencies[folder] ?? [], reachedFrom: reached)
-                .map { ($0, within.union([identity])) }
-        }
-
-        return .success(packages)
+        var search = SwiftPackageSearch(root: root, testedBy: configuration)
+        return await search.packages(
+            from: testedPackage.isEmpty ? root : root + "/" + testedPackage,
+            followingDependencies: followingDependencies,
+            process: process
+        )
     }
 
-    /// The package at `path`, the folder `folder` of the project at `root`, from its `description`.
-    private static func package(
-        at path: FilePath,
+    /// The package in `folder`, as `describe(folder:)` takes it, from its `description`.
+    static func package(
         inFolder folder: FilePath,
         describedAs description: Description,
         in root: FilePath,
         canonicalRoot: FilePath
     ) -> Package {
+        let isOutside = folder.hasPrefix("/")
         let targets = description.targets.map { target in
-            let files = (target.sources ?? []).filter { $0.hasSuffix(".swift") }.compactMap { source in
+            let files = (isOutside ? [] : target.sources ?? []).filter { $0.hasSuffix(".swift") }.compactMap { source in
                 projectPath(ofSource: joined(folder, target.path ?? "", source), in: root, canonicalRoot: canonicalRoot)
             }
             return PackageTarget(
@@ -192,7 +157,8 @@ enum SwiftPackageSources {
             )
         }
         return Package(
-            path: path,
+            path: path(of: folder, in: root),
+            isOutside: isOutside,
             targets: targets.filter { !typesNotUnderTest.contains($0.type) },
             testTargets: targets.filter { $0.type == "test" },
             products: Dictionary((description.products ?? []).map { ($0.name, $0.targets) }, uniquingKeysWith: +)
@@ -303,7 +269,7 @@ enum SwiftPackageSources {
 
     /// `path`, absolute or relative to `root`, relative to the project at `root`: "" for `root` itself, nil outside it.
     /// A path that isn't there has its `..` folders taken out by name, as its links can't be resolved.
-    private static func projectPath(of path: String, in root: FilePath, canonicalRoot: FilePath) -> FilePath? {
+    static func projectPath(of path: String, in root: FilePath, canonicalRoot: FilePath) -> FilePath? {
         let absolute = path.hasPrefix("/") ? path : root + "/" + path
         let resolved = absolute.canonicalPath
         let canonical = resolved == absolute ? URL(fileURLWithPath: absolute).standardized.path : resolved

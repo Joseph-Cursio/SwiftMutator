@@ -24,7 +24,8 @@ enum SwiftPackageBuildConditions {
     ) async -> Result<ProjectBuildConditions, BuildConditionsUnavailable> {
         let packages: [SwiftPackageSources.Package]
         switch await SwiftPackageSources.packages(inProjectAt: root, testedBy: configuration, process: process) {
-        case let .success(described): packages = described
+        // None of an outside one's files is mutated, and dump-package would write a build folder in it.
+        case let .success(described): packages = described.filter { !$0.isOutside }
         case let .failure(failure): return .failure(BuildConditionsUnavailable(reason: failure.reason))
         }
 
