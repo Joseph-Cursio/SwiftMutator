@@ -117,7 +117,7 @@ extension Logger {
             let one = summary.waived.count == 1
             // As `ResumeRefusal.copyChanged` names them.
             let files = summary.testPlanCopy.map { copy in
-                "\(summary.waived.count) file\(one ? "" : "s") of the test plan's copy, \(copy),"
+                "\(summary.waived.count) \(ResumeRefusal.fileOfTheCopy(at: copy, one: one, among: summary.waived))"
             } ?? (one ? "1 project file" : "\(summary.waived.count) project files")
             print(
                 "⚠️ Results are reused although \(files) changed (\(ignoring)): "
@@ -143,7 +143,8 @@ extension Logger {
             + (others > 0 ? ", plus globs for the other \(others)" : "")
         // As `ResumeRefusal.copyChanged` names them.
         let subject = summary.testPlanCopy.map { copy in
-            "\(changes.count) file\(one ? "" : "s") of the test plan's copy, \(copy), other than tests,"
+            "\(changes.count) \(ResumeRefusal.fileOfTheCopy(at: copy, one: one, among: changes.map(\.path))) "
+                + "other than tests,"
         } ?? "\(changes.count) project file\(one ? "" : "s") other than tests"
         let changed = subject + " changed since that run's results were tested"
         guard summary.narrowedByTargets else {

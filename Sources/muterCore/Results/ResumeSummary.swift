@@ -42,7 +42,7 @@ struct ResumeSummary: Equatable {
     /// The changed project files `--resume-ignoring` let through, by their paths.
     let waived: [String]
     /// The test plan's copy, when the run tests a plan: `waived` are then the copy's files, by their paths relative to
-    /// it, as a resume of a plan compares the copy, not the project.
+    /// it, or files that its build takes from outside it, as a resume of a plan compares those, not the project.
     var testPlanCopy: String?
     /// A sentence for each change no result depends on.
     let notices: [String]

@@ -173,6 +173,13 @@ final class ResumeRefusedTests: XCTestCase {
             "\(two)".hasPrefix("2 files of the test plan's copy, /c, changed since the run's last session, as a fix "),
             "the plural"
         )
+        // Nobody edited the copy.
+        let outside = ResumeRefusal.copyChanged([.init(path: "../App/a.swift", kind: .changed)], copy: "/c")
+        XCTAssertEqual(
+            "\(outside)",
+            "1 file of the test plan's copy, /c, or built from outside it, changed since the run's last session: "
+                + "../App/a.swift (changed).\nIf it can't change any test's result: --resume-ignoring '../App/a.swift'"
+        )
     }
 
     func test_aTestPlanRun_andARunWithoutOne_sayWhichCommandContinuesTheFile() {

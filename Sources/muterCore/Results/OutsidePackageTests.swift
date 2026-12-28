@@ -54,7 +54,8 @@ final class OutsidePackageTests {
         links = Set(trees.flatMap { $0.files.filter { $0.value.hasPrefix(ProjectTree.linkPrefix) }.keys })
     }
 
-    /// Whether `path`, relative to the project, is outside it.
+    /// Whether `path`, relative to the project, is outside it, or, in a test plan's tree, is one of the project's own
+    /// files by the project's path from the copy.
     static func isOutside(_ path: String) -> Bool {
         path.hasPrefix("../")
     }

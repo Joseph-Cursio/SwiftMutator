@@ -302,7 +302,7 @@ take that folder too. The report at the end covers every mutant, kept or tested,
   left to test`, builds nothing, runs no baseline and prints the report.
 - **A run of a test plan** is resumed by `run-without-mutating` with the same plan and `--resume`,
   which the command its summary ends with gives. It compares the plan and the plan's copy, not your
-  project: see [The test plan](test-plan.md#resuming-a-run-of-the-plan).
+  project, but for the files of it that a local package outside builds: see [The test plan](test-plan.md#resuming-a-run-of-the-plan).
 
 ### When a resume is refused
 
@@ -357,7 +357,8 @@ they are a usage error, with status 64.
   `/`, so `--resume-ignoring 'Docs/*'` matches every file under `Docs`, and `'*.md'` every Markdown
   file. A leading `./` is ignored. The command that continues the run keeps these flags, as the same
   files may well change again. A run of a test plan compares the plan's copy, not the project, so
-  there the glob matches the copy's files (see
+  there the glob matches the copy's files, and those built from outside the copy by the paths the
+  message gives, such as `../Foo/Sources/Side/Side.swift` (see
   [Resuming a run of the plan](test-plan.md#resuming-a-run-of-the-plan)).
 - **Which files count.** The files git lists in your project, tracked ones and untracked ones that
   aren't ignored, plus every Swift file and `.swift-version`, and the root `Package.resolved`, ignored
@@ -375,7 +376,8 @@ they are a usage error, with status 64.
   do for SwiftPM and Xcode, not from the folder it points to. A link inside your project to a package
   outside it counts too, under the path of the folder it points to. When a link outside your project
   leads to a package inside it, the package's files count once, under their paths in the project, so
-  a `--resume-ignoring` glob needs only those. The link itself counts under its own path, `../Core`:
+  a `--resume-ignoring` glob needs only those; in a run of a test plan they count under the link's
+  path too, as `../Core/Sources/Core/Core.swift`. The link itself counts under its own path, `../Core`:
   pointing it at another package is a change.
   With `swift test`, a package that a `Package.swift` names counts only if it is in use, as
   `swift package describe` lists it: one named in an `if` that isn't taken, or only in a
@@ -540,6 +542,6 @@ changes that can reach its mutant's target (see **The package's targets** below)
   `_muter_logs` folder puts them.
 - **A run of a test plan** reuses an earlier run of a plan with `run-without-mutating --reuse`, even
   after the plan was made again of changed sources. It compares the plan's copy with the copy that
-  run tested, not your project (see
+  run tested, not your project, but for the files of it that a local package outside builds (see
   [Reusing a run of the plan](test-plan.md#reusing-a-run-of-the-plan)). `run --reuse` of a
   plan's run, and `run-without-mutating --reuse` of a run without a plan, are refused with status 5.

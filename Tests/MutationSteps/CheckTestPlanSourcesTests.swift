@@ -32,8 +32,8 @@ final class CheckTestPlanSourcesTests: MuterTestCase {
         state.runOptions = .make(testPlanURL: URL(fileURLWithPath: planPath))
         let subscription = runEvents.observe { [said] event in
             switch event.name {
-            case .testPlanSourcesUnchecked, .testPlanSourcesDiffer, .testPlanUntestedFilesChanged,
-                 .testPlanChangesWaived:
+            case .testPlanSourcesUnchecked, .testPlanSourcesDiffer, .testPlanFilesBuiltOutsideDiffer,
+                 .testPlanUntestedFilesChanged, .testPlanChangesWaived:
                 said.change { $0.append(event) }
 
             default:

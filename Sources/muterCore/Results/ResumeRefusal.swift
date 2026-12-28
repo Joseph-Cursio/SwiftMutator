@@ -82,6 +82,13 @@ enum ResumeRefusal: Equatable, CustomStringConvertible {
         }
     }
 
+    /// "file of the test plan's copy, …,", or "files …", for those at `paths`, some of which may be built from outside
+    /// `copy`, as a local package's are.
+    static func fileOfTheCopy(at copy: String, one: Bool, among paths: [String]) -> String {
+        "file\(one ? "" : "s") of the test plan's copy, \(copy),"
+            + (paths.contains(where: OutsidePackageTests.isOutside) ? " or built from outside it," : "")
+    }
+
     /// `describe(reusing:)` for a run that stopped before its first mutant, or whose file another run holds.
     private func runDescription(reusing: Bool) -> String {
         switch self {
@@ -172,10 +179,14 @@ enum ResumeRefusal: Equatable, CustomStringConvertible {
             return Self.describe(changes, of: ("project file", "project files"), changedSince: "the run stopped")
 
         case let .copyChanged(changes, copy):
+            let onlyInTheCopy = !changes.contains { OutsidePackageTests.isOutside($0.path) }
             return Self.describe(
                 changes,
-                of: ("file of the test plan's copy, \(copy),", "files of the test plan's copy, \(copy),"),
-                changedSince: "the run's last session, as a fix by hand would"
+                of: (
+                    Self.fileOfTheCopy(at: copy, one: true, among: changes.map(\.path)),
+                    Self.fileOfTheCopy(at: copy, one: false, among: changes.map(\.path))
+                ),
+                changedSince: "the run's last session" + (onlyInTheCopy ? ", as a fix by hand would" : "")
             )
 
         case .testPlanRun(recordedUsedOne: true):
@@ -281,10 +292,12 @@ enum ResumeRefusal: Equatable, CustomStringConvertible {
         let flags = named.map { "--resume-ignoring " + Logger.shellQuoted(glob(matching: $0.path)) }
             .joined(separator: " ")
             + (others > 0 ? ", plus globs for the other \(others)" : "")
-        return [
+        // A file outside has no mutants there, though a test plan's copy may have some in its own.
+        let mayHaveMutants = changes.contains { !OutsidePackageTests.isOutside($0.path) }
+        return ([
             "\(changes.count) \(one ? noun.one : noun.many) changed since \(since): \(files).",
             "If \(one ? "it" : "they") can't change any test's result: \(flags)",
-            "Mutants in a changed source file are tested again either way.",
-        ].joined(separator: "\n")
+        ] + (mayHaveMutants ? ["Mutants in a changed source file are tested again either way."] : []))
+            .joined(separator: "\n")
     }
 }
