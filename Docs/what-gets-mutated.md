@@ -140,7 +140,8 @@ So what it can't work out doesn't cost you code your build compiles. These stay 
   `SWIFT_` condition, as Xcode sets `SWIFT_PACKAGE` for a local package's code;
 - with SwiftPM, a package's traits, and a `.define` that a trait enables;
 - a condition that holds any of these, even where its other part settles the answer, as `os(iOS) && SOME_TRAIT` does
-  for macOS. Only a `canImport` on the right of such a part is passed over, as in `os(iOS) && canImport(SomePackage)`.
+  for macOS. Only a `canImport` on the right of such a part is passed over, as in `os(iOS) && canImport(SomePackage)`,
+  or anything if that part is a `compiler(…)` or `swift(…)` check, as in `compiler(<6) && SOME_TRAIT`.
 
 A later clause can still be decided after an undecided one: after `#if canImport(SomePackage)`, an `#elseif os(iOS)` is
 left out of a macOS build, and an `#elseif os(macOS)` rules out the `#else` after it.

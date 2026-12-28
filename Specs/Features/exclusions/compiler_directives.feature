@@ -599,8 +599,9 @@ Feature: A #if leaves out the code this build doesn't compile
         | os(iOS) && canImport(SomePackage)     | false  | 5    | false  | 3       |
         | os(macOS) \|\| canImport(SomePackage) | true   | 3    | true   | 5       |
 
-    # The compiler leaves one branch out. Only a canImport on the right is passed over when the left side settles it, so
-    # the other branch keeps mutants that can only survive, unless coverage leaves them out. Should a run decide these?
+    # The compiler leaves one branch out. When the left side settles it, only a canImport on the right is passed over, or
+    # anything if the left side is a compiler(…) or swift(…). So here the other branch keeps mutants that can only
+    # survive, unless coverage leaves them out. Should a run decide these?
     # https://github.com/Joseph-Cursio/SwiftMutator/issues/565
     @undecided
     Scenario Outline: <condition> keeps both branches, though one side settles it
