@@ -17,6 +17,7 @@ Each scenario's test case is named by its file, line and name, such as `relation
 ```
 Specs/
   README.md          this file
+  OUTCOMES.md        what users should be able to do, the features behind each outcome, and the gaps
   STEPS.md           the step vocabulary: every phrase a feature may use, and what it does
   Features/
     operators/       one feature per mutation operator:
@@ -55,6 +56,8 @@ Planned, from a mapping of the whole tool: `shared/` (how operators split the wo
 The parser and runner are [SwiftGherkin](https://github.com/Joseph-Cursio/SwiftGherkin)'s, not Cucumber's: a package with no dependencies of its own, which only the muterSpecs target uses, so the specs run in Swift Testing wherever the unit tests do. The features need little of Gherkin, so it reads English keywords only, and its step phrases are a subset of Cucumber Expressions (STEPS.md says which). It is stricter than Cucumber wherever a slip would let a scenario pass having checked nothing: a scenario with no steps fails, an outline needs at least one example row, and a line under a Scenario, Background or Examples that looks like a step or keyword written wrongly (`then` in lower case, `Scenario` without its colon) is a parse error, not description.
 
 ## What each feature covers
+
+[OUTCOMES.md](OUTCOMES.md) groups the features by what they let a user do, and says what is missing.
 
 So far:
 
