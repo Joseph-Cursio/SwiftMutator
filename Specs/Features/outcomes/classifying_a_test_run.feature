@@ -120,6 +120,7 @@ Feature: What a mutant's test run says of the mutant
 
     # A test command that fails for a reason of its own, as a script does whose last step fails, kills every mutant that
     # makes it do so. With no mutant on, it would fail the baseline, and end the run. Should this be told apart?
+    # https://github.com/Joseph-Cursio/SwiftMutator/issues/568
     @undecided
     Scenario: A run whose tests all pass, but that exits with another status than 0, is a kill by a crash
       Given a mutant's test run logs:
@@ -307,6 +308,7 @@ Feature: What a mutant's test run says of the mutant
       Then the outcome is "mutant killed (runtime error)"
 
     # The line can't be told from the test command's own, and the script may have dropped a failed build's status.
+    # https://github.com/Joseph-Cursio/SwiftMutator/issues/569
     @undecided
     Scenario: A passing test that prints a build error's marker on a line of its own makes a script's run a build error
       Given a script runs the tests

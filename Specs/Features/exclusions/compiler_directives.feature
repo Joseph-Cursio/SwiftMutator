@@ -601,6 +601,7 @@ Feature: A #if leaves out the code this build doesn't compile
 
     # The compiler leaves one branch out. Only a canImport on the right is passed over when the left side settles it, so
     # the other branch keeps mutants that can only survive, unless coverage leaves them out. Should a run decide these?
+    # https://github.com/Joseph-Cursio/SwiftMutator/issues/565
     @undecided
     Scenario Outline: <condition> keeps both branches, though one side settles it
       Given the Swift file:

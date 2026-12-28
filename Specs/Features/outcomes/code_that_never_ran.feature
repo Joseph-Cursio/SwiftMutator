@@ -87,6 +87,7 @@ Feature: Mutants whose code never ran
 
       # As for a timeout tested again, whether it should leave the score is open question 5 in
       # Docs/living-docs-review-2026-12.md.
+      # https://github.com/Joseph-Cursio/SwiftMutator/issues/570
       @undecided
       Examples:
         | again       | ran | counted       | counts                              | score |
@@ -201,6 +202,7 @@ Feature: Mutants whose code never ran
 
     # By the same reasoning it would be "not covered". Whether it should is open question 5 in
     # Docs/living-docs-review-2026-12.md.
+    # https://github.com/Joseph-Cursio/SwiftMutator/issues/571
     @undecided
     Scenario: A survivor whose run showed nothing stays a survivor, though another run shows it
       Given the tests end like this for the mutant on each line:
