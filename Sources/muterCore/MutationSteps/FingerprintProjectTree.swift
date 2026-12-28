@@ -106,15 +106,13 @@ struct FingerprintProjectTree: MutationStep {
                 testedBy: state.muterConfiguration,
                 process: process
             ),
-            list: { [listFiles = listProjectFiles, project = state.projectDirectoryURL] directory in
-                guard let copyListing, directory == project else { return await listFiles(directory) }
-                return copyListing.paths
-            },
+            list: listProjectFiles,
             testedBy: state.muterConfiguration,
             pruning: state.testPlan == nil
                 ? []
                 : Self.foldersWritten(in: state.mutatedProjectDirectoryURL, by: state.muterConfiguration),
-            comparingAKeptCopy: state.testPlan != nil
+            comparingAKeptCopy: state.testPlan != nil,
+            holding: copyListing?.paths
         )
     }
 
@@ -199,6 +197,8 @@ struct FingerprintProjectTree: MutationStep {
             return read
         }
         let linksOnDisk = LinksOnDisk()
+        // Packages outside build these from the project, even one that the project's own package has as a test.
+        let project = ProjectTree.path(of: state.projectDirectoryURL, from: state.mutatedProjectDirectoryURL) + "/"
         var changes: [Int: ReuseChanges] = [:]
         var resolved: [ProjectTree.FileChange] = []
         for header in resume.recorded.headers {
@@ -223,7 +223,7 @@ struct FingerprintProjectTree: MutationStep {
                 from: sessionTree,
                 to: compared,
                 waiving: state.runOptions.resumeIgnoring,
-                isOutsideTest: outsideTests.contains,
+                isOutsideTest: { !$0.hasPrefix(project) && outsideTests.contains($0) },
                 readSource: readSource
             )
         }

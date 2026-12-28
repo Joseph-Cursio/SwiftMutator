@@ -146,6 +146,7 @@ final class ProjectSourcesUsedOutsideTests: MuterTestCase {
         try link("Kit/Again", to: "Kit")
 
         XCTAssertFalse(areThere())
+        XCTAssertEqual(places(builtBy: "Kit"), [])
     }
 
     // The link outside leads to one in the project that leads out again, each by a relative path.
@@ -158,6 +159,118 @@ final class ProjectSourcesUsedOutsideTests: MuterTestCase {
         }
 
         XCTAssertTrue(areThere())
+    }
+
+    // Of what a target's link leads to, all counts, of any type; one in what no target builds from doesn't.
+    func test_places_areWhatTheTargetsLinksLeadToInTheProject() throws {
+        for (path, destination, places) in [
+            ("Kit/Sources/Kit/Side.swift", "project/Sources/Side/Side.swift", ["Sources/Side/Side.swift"]),
+            ("Kit/Sources/Kit/README.md", "project/README.md", ["README.md"]),
+            ("Kit/Sources/Kit/Gone.swift", "project/Sources/Side/Gone.swift", ["Sources/Side/Gone.swift"]),
+            // A folder, with where the links in it lead in the project.
+            ("Kit/Sources/Kit/Side", "project/Sources/Side", ["README.md", "Sources/Side"]),
+            // The project itself, or a folder that holds it.
+            ("Kit/Sources/Kit/App", "project", [""]),
+            ("Kit/Sources/Kit/All", "", [""]),
+            // It leads out of the project again, but can be pointed elsewhere there.
+            ("Kit/Sources/Kit/Linked.swift", "project/Sources/Side/Linked.swift", ["Sources/Side/Linked.swift"]),
+            ("Kit/Sources/Kit/Copied", "project_mutated/Sources", []),
+            ("Kit/Sources/Kit/Beside", "project_beside", []),
+            ("Kit/Sources/Kit/Old/Side.swift", "project/Sources/Side/Side.swift", []),
+            ("Kit/Tests/KitTests/Side.swift", "project/Sources/Side/Side.swift", []),
+            ("Kit/Examples", "project/Sources", []),
+        ] {
+            try link(path, to: destination)
+            try link("project/Sources/Side/README.md", to: "project/README.md")
+
+            XCTAssertEqual(self.places(builtBy: "Kit"), places, "\(path) to \(destination)")
+            try FileManager.default.removeItem(atPath: root + "/" + path)
+            try FileManager.default.removeItem(atPath: root + "/project/Sources/Side/README.md")
+        }
+        XCTAssertEqual(places(builtBy: "Kit"), [], "without a link")
+    }
+
+    func test_places_areThoseOfThePackagesNamedToo_andAPackageInTheProject() throws {
+        let manifest = #"[.target(name: "Kit"), .package(path: "../Naming"), .package(path: "../Linking")]"#
+        try write(manifest, to: "Kit/Package.swift")
+        try write(#"[.target(name: "Base"), .package(path: "../Low")]"#, to: "project/Packages/Base/Package.swift")
+        try write(#"[.target(name: "Low")]"#, to: "project/Packages/Low/Package.swift")
+
+        XCTAssertEqual(places(builtBy: "Kit"), ["Packages/Base", "Packages/Low", "Sources/Side/Side.swift"])
+    }
+
+    // One reached by a link is listed by the link already, but what its links lead to isn't.
+    func test_places_leaveOutAPackageInTheProjectReachedByALink() throws {
+        try link("Base", to: "project/Packages/Base")
+        try link("project/Packages/Base/Sources/Base/Side.swift", to: "project/Sources/Side/Side.swift")
+
+        XCTAssertEqual(places(builtBy: "Base"), ["Sources/Side/Side.swift"])
+    }
+
+    func test_places_areATargetsFolder_andAManifest_inTheProject() throws {
+        try write(#"[.target(name: "Kit", path: "App/Sources/Side")]"#, to: "project/Kit.swift")
+        try FileManager.default.removeItem(atPath: root + "/Kit/Package.swift")
+        try link("Kit/Package.swift", to: "project/Kit.swift")
+        try link("Kit/App", to: "project")
+
+        XCTAssertEqual(places(builtBy: "Kit"), ["Kit.swift", "Sources/Side"])
+    }
+
+    // A linked folder that holds the link can be anywhere in the packages followed, but no other folder is looked in.
+    func test_places_areWhatLinksInALinkedFolderLeadTo() throws {
+        try write(#"[.target(name: "Kit"), .package(path: "../Two")]"#, to: "Kit/Package.swift")
+        try write(#"[.target(name: "Two")]"#, to: "Two/Package.swift")
+        for (folder, places) in [
+            ("Kit/Shared", ["Sources/Side/Side.swift"]),
+            ("Two/Shared", ["Sources/Side/Side.swift"]),
+            ("Elsewhere/Shared", []),
+        ] {
+            try write("", to: folder + "/Shared.swift")
+            try link(folder + "/Side.swift", to: "project/Sources/Side/Side.swift")
+            // They go round in a circle.
+            try link(folder + "/Back", to: folder)
+            try link("Kit/Sources/Kit/Shared", to: folder)
+
+            XCTAssertEqual(self.places(builtBy: "Kit"), places, folder)
+            try FileManager.default.removeItem(atPath: root + "/Kit/Sources/Kit/Shared")
+        }
+    }
+
+    // As `swift build --scratch-path out` makes one in the package: no target builds what it leads to.
+    func test_places_leaveOutLinksOutsideTheTargetsOfANamedPackage() throws {
+        try write("", to: "project/Packages/Base/out/Products/Debug/Base.o")
+        try link("project/Packages/Base/out/debug", to: "project/Packages/Base/out/Products/Debug")
+
+        XCTAssertEqual(places(builtBy: "Naming"), ["Packages/Base"])
+    }
+
+    func test_places_nameAFolderALinkReachesByItsParent_byItsOwnPath() throws {
+        try link("Kit/Sources/Kit/Side", to: "project/Sources/Side")
+        try FileManager.default.createSymbolicLink(
+            atPath: root + "/project/Sources/Side/Up",
+            withDestinationPath: "../../Packages/Base/.."
+        )
+
+        XCTAssertEqual(places(builtBy: "Kit"), ["Packages", "Sources/Side"])
+    }
+
+    // The folder that holds the project is a package too, here named by one beside the project.
+    func test_places_areTheTargetFoldersOfAPackageAroundTheProject() throws {
+        try write(#"[.target(name: "Kit"), .package(path: "..")]"#, to: "Kit/Package.swift")
+        for (target, places) in [
+            (#".target(name: "Side", path: "project/Sources/Side")"#, ["Sources/Side"]),
+            (#".target(name: "All", path: ".", sources: ["project/Sources/Side"])"#, [""]),
+            (#".target(name: "All", path: ".", exclude: ["project", "Linking"])"#, []),
+            (#".target(name: "Lib")"#, []),
+        ] {
+            try write("[\(target)]", to: "Package.swift")
+
+            XCTAssertEqual(self.places(builtBy: "Kit"), places, target)
+        }
+    }
+
+    private func places(builtBy package: String) -> [String] {
+        sut.placesInTheProject(builtByPackagesAt: [root + "/" + package])
     }
 
     private var sut: ProjectSourcesUsedOutside {

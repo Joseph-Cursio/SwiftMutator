@@ -192,8 +192,12 @@ enum RunEvent {
     /// against it.
     case testPlanSourcesUnchecked
     /// Project files the plan doesn't mutate that changed since it was made, whether or not `--plan-ignoring` matches
-    /// them: the copy holds them as they were, but none that is outside the project.
+    /// them: the copy holds them as they were, but none that is outside the project. Those that a package there may
+    /// build are `testPlanFilesBuiltOutsideDiffer`'s.
     case testPlanSourcesDiffer([ProjectTree.FileChange])
+    /// Project files changed since the plan was made that a local package outside the project may build, from the
+    /// project: the plan's mutants are then tested with them as they are now, though its copy holds them as they were.
+    case testPlanFilesBuiltOutsideDiffer([ProjectTree.FileChange])
     /// Files with the plan's other mutants, which `--mutant` leaves out of the run, that changed since it was made: a
     /// run that tests those mutants refuses the plan unless `--plan-ignoring` lets the changes through.
     case testPlanUntestedFilesChanged([ProjectTree.FileChange])

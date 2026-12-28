@@ -113,6 +113,25 @@ extension LoggerTests {
         ])
     }
 
+    // An outside package builds them from the project, so the copy doesn't hold them back.
+    func test_testPlanFilesBuiltOutsideDiffer_saysThatThePackageBuildsThemAsTheyAre() {
+        sut.testPlanFilesBuiltOutsideDiffer([.init(path: "Sources/Side.swift", kind: .changed)])
+        sut.testPlanFilesBuiltOutsideDiffer(
+            [.init(path: "Sources/Side.swift", kind: .removed), .init(path: "Sources/Top.swift", kind: .added)]
+        )
+
+        XCTAssertEqual(printer.linesPassed, [
+            "⚠️ 1 project file that a local package outside the project may build changed since `swift-mutator "
+                + "mutate-without-running` made the plan: Sources/Side.swift (changed). If the package builds it, it "
+                + "takes it from the project, as it is now, though the plan's copy holds it as it was. "
+                + "Make the plan again to test with it as it is now throughout.",
+            "⚠️ 2 project files that a local package outside the project may build changed since `swift-mutator "
+                + "mutate-without-running` made the plan: Sources/Side.swift (removed), Sources/Top.swift (added). If "
+                + "the package builds them, it takes them from the project, as they are now, though the plan's copy "
+                + "holds them as they were. Make the plan again to test with them as they are now throughout.",
+        ])
+    }
+
     // With `--mutant`, files with the plan's other mutants, which a run that tests them would refuse.
     func test_testPlanUntestedFilesChanged_namesTheFiles_andSaysARunOfThemIsRefused() {
         sut.testPlanUntestedFilesChanged([.init(path: "Sources/Max.swift", kind: .changed)])

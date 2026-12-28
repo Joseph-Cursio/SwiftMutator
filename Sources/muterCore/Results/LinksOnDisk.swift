@@ -47,7 +47,10 @@ final class LinksOnDisk {
         var link = path
         while let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: link) {
             let absolute = destination.hasPrefix("/") ? destination : link.deletingLastPathComponent + "/" + destination
-            let step = absolute.deletingLastPathComponent.canonicalPath + "/" + absolute.lastPathComponent
+            // A `..` at the end is no link, and is a folder's name to nothing that compares paths.
+            let step = ["..", "."].contains(absolute.lastPathComponent)
+                ? absolute.canonicalPath
+                : absolute.deletingLastPathComponent.canonicalPath + "/" + absolute.lastPathComponent
             // Links can go round in a circle.
             guard !steps.contains(step) else { break }
             steps.append(step)

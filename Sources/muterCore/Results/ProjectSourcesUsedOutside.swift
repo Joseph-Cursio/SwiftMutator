@@ -1,14 +1,14 @@
 import Foundation
 
-/// Tells whether a local package outside the project compiles the project's own source files, through a symbolic link
-/// or in a folder of its own that is in the project: what a target of the project reaches by such a package isn't all
-/// in what the project's own packages say they depend on. A link in a folder that another link leads to isn't followed,
-/// unless that folder is one of its targets' too.
+/// Tells whether a local package outside the project compiles the project's own source files, and which, through a
+/// symbolic link or in a folder of its own that is in the project: what a target of the project reaches by such a
+/// package isn't all in what the project's own packages say they depend on, and a test plan's copy doesn't hold it as
+/// it is built.
 struct ProjectSourcesUsedOutside {
-    private let project: URL
+    let project: URL
     /// SwiftMutator's copy of the project, where the packages are described.
     private let copy: URL
-    private let linksOnDisk = LinksOnDisk()
+    let linksOnDisk = LinksOnDisk()
 
     init(project: URL, copy: URL) {
         self.project = project
@@ -17,7 +17,8 @@ struct ProjectSourcesUsedOutside {
 
     /// Whether one of the packages at `folders` does, or one that these name, at any depth. One in a folder that holds
     /// the project counts as any other, though `LocalPackageDependencies.outside` leaves it out. Every package named
-    /// counts, used or not: one too many only tests results again.
+    /// counts, used or not: one too many only tests results again. A link in a folder that another link leads to isn't
+    /// followed, unless that folder is one of its targets' too.
     func areThere(inPackagesAt folders: [FilePath]) -> Bool {
         var toFollow = folders
         var followed: Set<FollowedPackage> = []
@@ -41,7 +42,7 @@ struct ProjectSourcesUsedOutside {
     /// A package, with the folders of those it names, all with their links resolved. What a package names is relative
     /// to the path that led to it, so one that a link gives two paths can name others by each. As there are only so
     /// many folders, links that go round in a circle come to an end.
-    private struct FollowedPackage: Hashable {
+    struct FollowedPackage: Hashable {
         let folder: FilePath
         let named: Set<FilePath>
     }
@@ -65,7 +66,7 @@ struct ProjectSourcesUsedOutside {
 
     /// The folders of the targets that the project can build, with their links resolved: the whole package's when its
     /// manifests don't say.
-    private func targetFolders(ofPackageIn folder: FilePath) -> [PackageDeclarations.TargetFolder] {
+    func targetFolders(ofPackageIn folder: FilePath) -> [PackageDeclarations.TargetFolder] {
         guard let declared = PackageDeclarations(ofPackageIn: folder)?.otherTargetFolders else {
             return [.init(path: folder, excluded: [])]
         }
@@ -87,7 +88,7 @@ struct ProjectSourcesUsedOutside {
         [project.path.canonicalPath, copy.path.canonicalPath]
     }
 
-    private static func isAt(_ path: FilePath, orIn folder: FilePath) -> Bool {
+    static func isAt(_ path: FilePath, orIn folder: FilePath) -> Bool {
         path == folder || path.hasPrefix(folder + "/")
     }
 }

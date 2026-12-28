@@ -84,6 +84,7 @@ extension RunEvent {
         case muterMutationTestPlanLoaded
         case testPlanSourcesUnchecked
         case testPlanSourcesDiffer
+        case testPlanFilesBuiltOutsideDiffer
         case testPlanUntestedFilesChanged
         case testPlanChangesWaived
         case testPlanCopyEdited
@@ -172,6 +173,7 @@ extension RunEvent {
         case .muterMutationTestPlanLoaded: .muterMutationTestPlanLoaded
         case .testPlanSourcesUnchecked: .testPlanSourcesUnchecked
         case .testPlanSourcesDiffer: .testPlanSourcesDiffer
+        case .testPlanFilesBuiltOutsideDiffer: .testPlanFilesBuiltOutsideDiffer
         case .testPlanUntestedFilesChanged: .testPlanUntestedFilesChanged
         case .testPlanChangesWaived: .testPlanChangesWaived
         case .testPlanCopyEdited: .testPlanCopyEdited
@@ -256,7 +258,7 @@ extension RunEvent {
         case let .testPlanFileCreated(created): created
 
         case let .testPlanSourcesDiffer(changes), let .testPlanUntestedFilesChanged(changes),
-             let .testPlanCopyResolutionChanged(changes, _): changes
+             let .testPlanFilesBuiltOutsideDiffer(changes), let .testPlanCopyResolutionChanged(changes, _): changes
 
         case let .testPlanChangesWaived(paths): paths
         case let .testPlanCopyEdited(paths): paths

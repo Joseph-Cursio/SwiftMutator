@@ -9,11 +9,12 @@ import Foundation
 /// `Package.swift` or `README.md`, is in most projects, so it doesn't tell. In the project, a file the plan mutates
 /// that was renamed or removed is a change like any other. A run of a plan whose mutated files changed since is
 /// refused, unless `--plan-ignoring` lets the change through: the copy holds them as they were, so its mutants' places
-/// would describe code that is no longer there. A file with mutants that is a symbolic link counts as changed when
-/// what its link's file holds changed. Only the files of the mutants to be tested count. A change to any other file
-/// is only said, as the copy is tested as it is; one to a file with the plan's other mutants, which `--mutant` leaves
-/// out, is said apart from one to a file the plan doesn't mutate. A plan that doesn't record the project's files, as
-/// one in format 0 doesn't, isn't checked.
+/// would describe code that is no longer there. A file with mutants that is a symbolic link counts as changed when what
+/// its link's file holds changed. Only the files of the mutants to be tested count. A change to any other file is only
+/// said, as the copy is tested as it is; one to a file with the plan's other mutants, which `--mutant` leaves out, is
+/// said apart from one to a file the plan doesn't mutate. So is one to a file that a local package outside the project
+/// builds, as through a link: it is built from the project, as it is now. A plan that doesn't record the project's
+/// files, as one in format 0 doesn't, isn't checked.
 struct CheckTestPlanSources: MutationStep {
     @Dependency(\.events)
     private var events: RunEvents
@@ -33,11 +34,10 @@ struct CheckTestPlanSources: MutationStep {
         // A file outside the copy keeps its absolute path, and isn't the project's.
         let tested = Set(state.mutationMapping.map { RepoRelativePath.of($0.filePath, under: copy) })
             .filter { !$0.hasPrefix("/") }
-        let planned = plan.mutatedPaths
         // Before the project is fingerprinted, which in some other folder could list a great many files.
         try Self.refuseUnlessInTheProject(plan, recording: sources, state: state)
 
-        let tree = await ProjectTree.fingerprint(
+        let fingerprinting = await ProjectTree.fingerprinting(
             listingIn: project,
             hashingIn: project,
             // The plan itself, wherever in the project it is, as well as what the run and the plan's own run left out.
@@ -57,25 +57,66 @@ struct CheckTestPlanSources: MutationStep {
         // A git that stopping the run killed reads as no repository, and the walk in its place lists what git ignores.
         try Task.checkCancellation()
 
-        let changes = Self.changes(of: tree, since: sources, linkedFiles: plan.linkedFiles ?? [:], in: project)
+        let linkedFiles = plan.linkedFiles ?? [:]
+        let changes = Self.changes(of: fingerprinting.tree, since: sources, linkedFiles: linkedFiles, in: project)
         let split = changes.partition(by: state.runOptions.planIgnoring)
         let refusing = split.unwaived.filter { tested.contains($0.path) }
         guard refusing.isEmpty else {
             throw TestPlanRefused(path: plan.path, reason: .sourcesChanged(refusing))
         }
-        let others = changes.filter { !tested.contains($0.path) && !planned.contains($0.path) }
-        if !others.isEmpty {
-            events.send(.testPlanSourcesDiffer(others))
-        }
-        let untested = changes.filter { !tested.contains($0.path) && planned.contains($0.path) }
-        if !untested.isEmpty {
-            events.send(.testPlanUntestedFilesChanged(untested))
-        }
+        say(changes, outsideTested: tested, localPackages: fingerprinting.localPackages, state: state)
         let waived = split.waived.map(\.path).filter(tested.contains)
         if !waived.isEmpty {
             events.send(.testPlanChangesWaived(waived))
         }
         return []
+    }
+
+    /// Says which of `changes` are to files other than those `tested`, the plan's files with mutants to be tested, and
+    /// which are to files that a local package outside the project builds, tested or not.
+    private func say(
+        _ changes: [ProjectTree.FileChange],
+        outsideTested tested: Set<String>,
+        localPackages: [LocalPackageDependencies.Dependency],
+        state: AnyMutationTestState
+    ) {
+        let planned = state.testPlan?.mutatedPaths ?? []
+        let builtOutside = Self.builtOutside(changes, localPackages: localPackages, state: state)
+        let untested = changes.filter { !tested.contains($0.path) }
+        let others = untested.filter { !planned.contains($0.path) && !builtOutside.contains($0) }
+        if !others.isEmpty {
+            events.send(.testPlanSourcesDiffer(others))
+        }
+        if !builtOutside.isEmpty {
+            events.send(.testPlanFilesBuiltOutsideDiffer(builtOutside))
+        }
+        let withOtherMutants = untested.filter { planned.contains($0.path) }
+        if !withOtherMutants.isEmpty {
+            events.send(.testPlanUntestedFilesChanged(withOtherMutants))
+        }
+    }
+
+    /// Those of `changes` to files in the project where `localPackages`, which are outside it, build from, though the
+    /// plan's copy holds them as they were. A package in the project has some that they don't build, as its tests.
+    private static func builtOutside(
+        _ changes: [ProjectTree.FileChange],
+        localPackages: [LocalPackageDependencies.Dependency],
+        state: AnyMutationTestState
+    ) -> [ProjectTree.FileChange] {
+        let inTheProject = changes.filter { change in
+            // The copy's `Package.resolved` is the one used.
+            !OutsidePackageTests.isOutside(change.path) && change.path.lastPathComponent != "Package.resolved"
+        }
+        guard !inTheProject.isEmpty, !localPackages.isEmpty else { return [] }
+        let project = state.projectDirectoryURL
+        let packages = localPackages.map(\.url.path)
+        let places = ProjectSourcesUsedOutside(project: project, copy: state.mutatedProjectDirectoryURL)
+            .placesInTheProject(builtByPackagesAt: packages)
+            // A link outside the project can lead to a whole package in it.
+            + ProjectTree.relativePaths(packages, under: project)
+        return inTheProject.filter { change in
+            places.contains { $0.isEmpty || ProjectSourcesUsedOutside.isAt(change.path, orIn: $0) }
+        }
     }
 
     /// Refuses `plan` when none of the files it mutates, nor any of those beside them that `sources` records, is in

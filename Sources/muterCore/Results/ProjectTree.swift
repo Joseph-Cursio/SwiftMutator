@@ -23,7 +23,8 @@ struct ProjectTree: Codable, Equatable {
     let listedBy: Listing
     /// A symbolic link's entry is `linkPrefix` + the SHA-256 of the path it points to; it is never followed. A link
     /// outside the project to a package in it has one too, by its path from the project (`fingerprint`). The files
-    /// of a local package outside the project are under its path from the project, which starts with `../`.
+    /// of a local package outside the project are under its path from the project, which starts with `../`, and so, in
+    /// a test plan's tree, are the project's files that such a package builds, under the project's path from the copy.
     let files: [String: String]
     /// Paths inside the project that are left out: the `-o` report, each other report the run saves, and their
     /// `.partial` siblings, which the run itself writes, and the configuration file, whose settings the header records
@@ -66,6 +67,9 @@ struct ProjectTree: Codable, Equatable {
     /// left out by its path there is left out. The link has an entry of its own, by where it leads in the project, as
     /// it can be pointed at another package there. With `comparingAKeptCopy`, `hashingRoot` is a test plan's copy,
     /// which isn't the project: the build uses the package from the project, so its files are listed by the link too.
+    /// So are the project's other files that packages outside it build, as through a link among a target's files
+    /// (`ProjectSourcesUsedOutside.placesInTheProject(builtByPackagesAt:)`), by the project's path from the copy, as
+    /// `../App/Sources/Side.swift`.
     ///
     /// The Xcode projects and workspaces that git ignores are read there too, but when a script runs the tests, in the
     /// project: the script may generate them in the copy, which a test plan's runs keep, and one that wasn't there for
@@ -107,7 +111,8 @@ struct ProjectTree: Codable, Equatable {
         let localPackages: [LocalPackageDependencies.Dependency]
     }
 
-    /// `fingerprint`, with the paths it listed and the local packages it found.
+    /// `fingerprint`, with the paths it listed and the local packages it found. A test plan's copy holds the files
+    /// `held`, if given, and not those the project lists now.
     static func fingerprinting(
         listingIn listingRoot: URL,
         hashingIn hashingRoot: URL,
@@ -117,9 +122,10 @@ struct ProjectTree: Codable, Equatable {
         testedBy configuration: MuterConfiguration = MuterConfiguration(),
         pruning prunedFolders: Set<String> = [],
         builtIn builtRoot: URL? = nil,
-        comparingAKeptCopy: Bool = false
+        comparingAKeptCopy: Bool = false,
+        holding held: [String]? = nil
     ) async -> Fingerprinting {
-        let listed = await list(listingRoot)
+        let listed = if let held { held } else { await list(listingRoot) }
         let paths = self.paths(listed: listed, under: hashingRoot, pruning: prunedFolders).subtracting(excluded)
         var hashes: [String: String] = [:]
         for path in paths {
@@ -151,10 +157,23 @@ struct ProjectTree: Codable, Equatable {
                 hashes[dependency.relativePath + "/" + path] = hash
             }
         }
+        var allLeftOut = leftOut
+        if comparingAKeptCopy, let builtOutside = await filesBuiltOutside(
+            in: listingRoot,
+            copy: root,
+            by: localPackages,
+            list: list,
+            keeping: { !leftOut.contains($0) && !isPruned($0) && !isInside($0, prunedFolders) }
+        ) {
+            hashes.merge(builtOutside) { $1 }
+            // An earlier session that didn't leave a file out recorded it by this path too.
+            let project = path(of: listingRoot, from: root)
+            allLeftOut.formUnion(leftOut.filter { !$0.hasPrefix("../") }.map { project + "/" + $0 })
+        }
         let tree = Self(
             listedBy: listed == nil ? .walk : .git,
             files: hashes,
-            excluded: Set(excluded).sorted(),
+            excluded: allLeftOut.sorted(),
             treeSHA256: treeHash(of: hashes)
         )
         return Fingerprinting(tree: tree, paths: paths, localPackages: localPackages)
@@ -322,23 +341,6 @@ struct ProjectTree: Codable, Equatable {
             treeSHA256: Self.treeHash(of: merged)
         )
         return tree.treeSHA256 == delta.treeSHA256 ? tree : nil
-    }
-
-    /// A file's SHA-256, or a symbolic link's "link:" + the SHA-256 of where it points; nil for anything else, and
-    /// for something that isn't there.
-    private static func digest(of url: URL) -> String? {
-        switch (try? FileManager.default.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType {
-        case .typeRegular:
-            return FileDigest.sha256(of: url)
-
-        case .typeSymbolicLink:
-            return (try? FileManager.default.destinationOfSymbolicLink(atPath: url.path))
-                .map { FileDigest.sha256(of: Data($0.utf8)) }
-                .map { linkPrefix + $0 }
-
-        default:
-            return nil
-        }
     }
 
     /// Whether anything is at `url`, a symbolic link that points nowhere included.

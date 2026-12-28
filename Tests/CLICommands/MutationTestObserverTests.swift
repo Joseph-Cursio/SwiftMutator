@@ -57,6 +57,15 @@ final class MutationTestObserverTests: MuterTestCase {
         XCTAssertFalse(flushStandardOut.flushHandlerWasCalled)
     }
 
+    func test_aTestPlansEvents_reachTheLogger() throws {
+        try sut.start()
+
+        runEvents.send(.testPlanFilesBuiltOutsideDiffer([.init(path: "Sources/Side.swift", kind: .changed)]))
+
+        let line = printer.linesPassed.last ?? ""
+        XCTAssertTrue(line.hasPrefix("⚠️ 1 project file that a local package outside"), line)
+    }
+
     // Without --verbose, the Logger says how many Swift files and mutants it found, and lists none.
     func test_discovery_withoutVerbose_listsNothing() throws {
         try sut.start()

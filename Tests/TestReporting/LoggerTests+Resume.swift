@@ -53,6 +53,22 @@ extension LoggerTests {
             + "other than tests, changed since that run's results were tested, so they are tested again: "
             + "Sources/Foo/Bar.swift (changed). If it can't change any test's result: "
             + "--reuse-ignoring 'Sources/Foo/Bar.swift'")
+
+        sut.resumePlanned(
+            .make(
+                reused: 2,
+                toTest: 2,
+                retestedBecause: [.otherFileChanged: 2],
+                testPlanCopy: "/work/Foo_plan.noindex",
+                isReuse: true,
+                otherFilesChanged: [.init(path: "../Foo/Sources/Sum.swift", kind: .changed)]
+            )
+        )
+
+        XCTAssertEqual(printer.linesPassed.last, "⚠️ 1 file of the test plan's copy, /work/Foo_plan.noindex, or "
+            + "built from outside it, other than tests, changed since that run's results were tested, so they are "
+            + "tested again: ../Foo/Sources/Sum.swift (changed). If it can't change any test's result: "
+            + "--reuse-ignoring '../Foo/Sources/Sum.swift'")
     }
 
     // The progress bar counts the mutants left to test, not every one discovery found. Each reason a mutant is tested
@@ -133,12 +149,15 @@ extension LoggerTests {
     func test_resumePlanned_ofATestPlansRun_namesTheWaivedFilesAsTheCopys() {
         sut.resumePlanned(.make(waived: ["Sources/Sum.swift"], testPlanCopy: "/work/Foo_mutated"))
         sut.resumePlanned(.make(waived: ["Sources/Max.swift", "Sources/Sum.swift"], testPlanCopy: "/work/Foo_mutated"))
+        sut.resumePlanned(.make(waived: ["../Foo/Sources/Sum.swift"], testPlanCopy: "/work/Foo_mutated"))
 
         XCTAssertEqual(Array(printer.linesPassed.filter { $0.hasPrefix("⚠️") }), [
             "⚠️ Results are reused although 1 file of the test plan's copy, /work/Foo_mutated, changed "
                 + "(--resume-ignoring): Sources/Sum.swift",
             "⚠️ Results are reused although 2 files of the test plan's copy, /work/Foo_mutated, changed "
                 + "(--resume-ignoring): Sources/Max.swift, Sources/Sum.swift",
+            "⚠️ Results are reused although 1 file of the test plan's copy, /work/Foo_mutated, or built from outside "
+                + "it, changed (--resume-ignoring): ../Foo/Sources/Sum.swift",
         ])
     }
 

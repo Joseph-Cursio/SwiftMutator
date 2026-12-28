@@ -107,6 +107,21 @@ extension Logger {
         )
     }
 
+    /// "1 project file that a local package outside the project may build changed since …: Sources/Side.swift
+    /// (changed). …", up to `ResumeRefusal.changedFilesNamed` of them by name.
+    func testPlanFilesBuiltOutsideDiffer(_ changes: [ProjectTree.FileChange]) {
+        let one = changes.count == 1
+        let them = one ? "it" : "them"
+        let now = one ? "it is now" : "they are now"
+        print(
+            "⚠️ \(changes.count) project file\(one ? "" : "s") that a local package outside the project may build "
+                + "changed since `swift-mutator mutate-without-running` made the plan: \(Self.named(changes)). If the "
+                + "package builds \(them), it takes \(them) from the project, as \(now), though the plan's copy holds "
+                + "\(them) as \(one ? "it was" : "they were"). Make the plan again to test with \(them) as \(now) "
+                + "throughout."
+        )
+    }
+
     /// "1 file with the plan's other mutants, which this run doesn't test, changed since …: Sources/Max.swift
     /// (changed). …", up to `ResumeRefusal.changedFilesNamed` of them by name.
     func testPlanUntestedFilesChanged(_ changes: [ProjectTree.FileChange]) {
