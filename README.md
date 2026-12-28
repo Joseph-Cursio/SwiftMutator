@@ -113,13 +113,13 @@ request changed.
 
 ## Documentation
 
+- [All of it, by what you want to do](Docs/README.md)
 - [Getting started](Docs/getting-started.md), then [Running](Docs/running.md) and
   [Less than a whole run](Docs/partial-runs.md)
 - [Configuration](Docs/configuration.md), and [Commands and flags](Docs/commands.md)
 - [What gets mutated](Docs/what-gets-mutated.md), and the [operators](Docs/mutation_operators.md)
 - [Reports](Docs/reports.md), and [Results and logs](Docs/results-and-logs.md)
 - [Specs](Specs/README.md): what SwiftMutator does, as examples that run as tests
-- [Every page and its main sections](Docs/README.md)
 
 ## Other tools
 
