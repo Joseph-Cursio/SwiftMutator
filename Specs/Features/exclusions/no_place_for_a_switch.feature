@@ -136,8 +136,7 @@ Feature: Some code has no place for a mutant's switch
         | an optional function | (() -> Void)?           | count > 1 ? run : nil  | count >= 1 ? run : nil  |
         | an autoclosure       | @autoclosure () -> Bool | count > 1              | count >= 1              |
 
-    # The type isn't seen to be one, so the mutant goes in, and is a build error. See #480.
-    @wip
+    # Only an alias the file declares is followed. The syntax doesn't say what one from another file stands for.
     Scenario Outline: The default of a non-escaping function type <how> has no place for a switch
       Given the Swift file:
         """swift
@@ -151,9 +150,21 @@ Feature: Some code has no place for a mutant's switch
         | 2    |
 
       Examples:
-        | how                | first                      | type         |
-        | in parentheses     | import Foundation          | (() -> Void) |
-        | behind a typealias | typealias Act = () -> Void | Act          |
+        | how                           | first                                   | type         |
+        | in parentheses                | import Foundation                       | (() -> Void) |
+        | behind a typealias            | typealias Act = () -> Void              | Act          |
+        | behind a type's own typealias | struct S { typealias Act = () -> Void } | S.Act        |
+
+    Scenario: The default of a type the file doesn't declare has a place
+      Given the Swift file:
+        """swift
+        import Foundation
+        func f(act: Act = count > 1 ? run : stop) {}
+        """
+      When RelationalBoundary looks for mutants
+      Then the mutated code is:
+        | count >= 1 ? run : stop |
+      And no mutants are dropped
 
   Rule: In a #if clause, the switch goes around the #if when the code after it depends on the clause
 
