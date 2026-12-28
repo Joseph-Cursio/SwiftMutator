@@ -121,6 +121,7 @@ Feature: Timeouts are run again
 
       # The mutant built the first time, or its tests couldn't have timed out, and it leaves the score all the same.
       # Whether it should is open question 5 in Docs/living-docs-review-2026-12.md.
+      # https://github.com/Joseph-Cursio/SwiftMutator/issues/570
       @undecided
       Examples:
         | again       | counts                              | score |

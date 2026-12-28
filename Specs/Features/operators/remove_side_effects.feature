@@ -156,6 +156,7 @@ Feature: RemoveSideEffects removes a line that is there only for its effect
 
     # Only a call that is the whole line, under try, await or unsafe or not, is seen. Whether these should be is open:
     # question 4 in Docs/living-docs-review-2026-12.md.
+    # https://github.com/Joseph-Cursio/SwiftMutator/issues/567
     @undecided
     Scenario Outline: <code> is left alone, though nobody uses its result
       Given the Swift file:
@@ -505,6 +506,7 @@ Feature: RemoveSideEffects removes a line that is there only for its effect
         | register(lock.name)      |
 
     # Whether it should be is open: question 4 in Docs/living-docs-review-2026-12.md.
+    # https://github.com/Joseph-Cursio/SwiftMutator/issues/567
     @undecided
     Scenario Outline: <call> is left alone, though it neither takes nor releases the lock
       Given the Swift file:
@@ -573,6 +575,7 @@ Feature: RemoveSideEffects removes a line that is there only for its effect
 
     # Without it, a loop over the continuation's stream never ends. Whether it should be kept is open: question 4 in
     # Docs/living-docs-review-2026-12.md.
+    # https://github.com/Joseph-Cursio/SwiftMutator/issues/567
     @undecided
     Scenario: continuation.finish() is removed, as only a continuation's resume is known
       Given the Swift file:
@@ -670,6 +673,7 @@ Feature: RemoveSideEffects removes a line that is there only for its effect
         | note() |
 
     # Whether the operator should see that is open: question 4 in Docs/living-docs-review-2026-12.md.
+    # https://github.com/Joseph-Cursio/SwiftMutator/issues/567
     @undecided
     Scenario: The line before a #if whose clauses all return is kept, though it could go
       Given the Swift file:
@@ -935,6 +939,7 @@ Feature: RemoveSideEffects removes a line that is there only for its effect
         | Task { await save() }                 |
 
     # Whether that is meant is open: question 4 in Docs/living-docs-review-2026-12.md.
+    # https://github.com/Joseph-Cursio/SwiftMutator/issues/567
     @undecided
     Scenario: A type's own method is left alone in a closure, though the closure may be no builder's
       Given the Swift file:

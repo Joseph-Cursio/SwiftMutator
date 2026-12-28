@@ -450,6 +450,7 @@ Feature: Some code has no place for a mutant's switch
         | the closure a view of the project's own calls its action | let view = Empty(action: { Text(count > 1) })                 |
 
     # It would compile, but overlay { … } is written the same way, and wouldn't. Should filter be known by its name?
+    # https://github.com/Joseph-Cursio/SwiftMutator/issues/566
     @undecided
     Scenario: In a body of a some type, a mutant in another function's closure is dropped
       Given the Swift file:
