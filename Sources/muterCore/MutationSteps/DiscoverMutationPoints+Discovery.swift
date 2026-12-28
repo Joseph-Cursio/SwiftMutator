@@ -44,20 +44,23 @@ extension DiscoverMutationPoints {
             func discoverNext() {
                 guard let (path, isUncovered) = swiftFiles.next() else { return }
                 group.addTask {
-                    // What reading the file autoreleased is freed once the file is done, not whenever the thread's
-                    // pool drains.
-                    autoreleasepool {
-                        let prepare = isUncovered ? readPreparedSourceCode : prepareSourceCode
-                        guard let sourceCode = prepare(path) else {
-                            return DiscoveredFile(mappings: [], dropped: [])
-                        }
+                    // A chain of operators, as generated code can have, folds into a tree as deep as it is long.
+                    await Thread.withALargeStack {
+                        // What reading the file autoreleased is freed once the file is done, not whenever the thread's
+                        // pool drains.
+                        autoreleasepool {
+                            let prepare = isUncovered ? readPreparedSourceCode : prepareSourceCode
+                            guard let sourceCode = prepare(path) else {
+                                return DiscoveredFile(mappings: [], dropped: [])
+                            }
 
-                        return discoverNewSchemataMappings(
-                            in: scope,
-                            inFile: sourceCode,
-                            coverage: isUncovered ? .empty : coverage.coverage(ofFile: path),
-                            isUncovered: isUncovered
-                        )
+                            return discoverNewSchemataMappings(
+                                in: scope,
+                                inFile: sourceCode,
+                                coverage: isUncovered ? .empty : coverage.coverage(ofFile: path),
+                                isUncovered: isUncovered
+                            )
+                        }
                     }
                 }
             }

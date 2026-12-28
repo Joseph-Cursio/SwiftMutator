@@ -60,6 +60,30 @@ final class DiscoverMutationPointsTests: MuterTestCase {
         XCTAssertEqual(removeSideEffectsSchemata?.count, 2)
     }
 
+    // Generated code can have a chain of operators, which folds into a tree as deep as the chain is long. One such file
+    // once ended the whole run with a bus error, in each of these ways (#464).
+    func test_aVeryLongChainOfOperators_isSearchedForMutants() async throws {
+        let folder = try makeTemporaryDirectory()
+        let chains = [
+            "coalescing": "x ?? " + repeatElement("name", count: 1_500).joined(separator: " + "),
+            "ternaries": String(repeating: "isOn ? name : ", count: 1_500) + "name",
+        ]
+        for (name, chain) in chains {
+            let code = "func f(x: String?, name: String, isOn: Bool) -> String { return \(chain) }"
+            try Data(code.utf8).write(to: URL(fileURLWithPath: "\(folder)/\(name).swift"))
+        }
+        state.sourceFileCandidates = chains.keys.map { "\(folder)/\($0).swift" }
+        state.mutationOperatorList = [.replaceNilCoalescing, .replaceReturnValue]
+
+        let result = try await sut.run(with: state)
+
+        guard case let .mutationMappingsDiscovered(mappings) = try XCTUnwrap(result.first) else {
+            XCTFail("Expected mappings, got \(result)")
+            return
+        }
+        XCTAssertEqual(mappings.map(\.fileName).sorted(), ["coalescing.swift", "ternaries.swift"])
+    }
+
     func test_saysWhichMutantsItDropped() async throws {
         let file = try droppingFile()
         state.sourceFileCandidates = [file]

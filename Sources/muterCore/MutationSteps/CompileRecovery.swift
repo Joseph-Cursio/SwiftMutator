@@ -220,7 +220,7 @@ struct CompileRecovery {
         guard errors.contains(where: MutantLocator.saysABuilderCantTakeASwitch) else { return [:] }
         let code = await ApplySchemata.rewritten(prepared, with: mapping)
         let filePath = mapping.filePath
-        return await ApplySchemata.onAStackOfItsOwn {
+        return await Thread.withALargeStack {
             let locator = MutantLocator(rewritten: code, filePath: filePath)
             var switches: [CompilerError: String] = [:]
             for error in errors {
@@ -241,7 +241,7 @@ struct CompileRecovery {
         guard !errors.isEmpty else { return [:] }
         let code = await ApplySchemata.rewritten(prepared, with: mapping)
         let filePath = mapping.filePath
-        return await ApplySchemata.onAStackOfItsOwn {
+        return await Thread.withALargeStack {
             MutantLocator(rewritten: code, filePath: filePath).listsToSwitchInAChain(for: errors)
         }
     }
@@ -260,7 +260,7 @@ struct CompileRecovery {
         let removals = Set(mapping.mutationSchemata.filter { $0.mutationOperatorId == .removeSideEffects }.map(\.id))
         let filePath = mapping.filePath
         // The locator's walk recurses, once per mutant in a list.
-        return await ApplySchemata.onAStackOfItsOwn {
+        return await Thread.withALargeStack {
             let locator = MutantLocator(rewritten: code, filePath: filePath)
             var mutants: [String: (blame: LeftOutMutant.Blame, errors: [CompilerError])] = [:]
             let inOrder = errors.sorted { ($0.line, $0.column, $0.message) < ($1.line, $1.column, $1.message) }
