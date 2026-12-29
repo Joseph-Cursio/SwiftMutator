@@ -119,8 +119,9 @@ final class OperatorTests: MuterTestCase {
         XCTAssertEqual(
             Dictionary(uniqueKeysWithValues: rorRows.map { ($0[0], $0[2]) }),
             Dictionary(uniqueKeysWithValues: ROROperator.comparisons.map { comparison in
+                // In the order a run gives them: `true` where the comparison starts, and `false` where it ends.
                 let constants = ROROperator.constants(for: comparison).map { $0 == .true ? "true" : "false" }
-                return (comparison, constants.joined(separator: ", "))
+                return (comparison, ["true", "false"].filter(constants.contains).joined(separator: ", "))
             })
         )
         XCTAssertTrue(
