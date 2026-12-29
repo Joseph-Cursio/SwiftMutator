@@ -12,6 +12,9 @@ struct DroppedMutant: Equatable, Sendable {
         /// In a block nested in a `some` body with mutants of its own, or in a builder closure in a value with mutants
         /// of its own, where a nested switch could change the type of one branch of the `if` expression around it.
         case nestedInAnOpaqueBody
+        /// In a `some` body whose value can have a type the body declares. Each branch of a switch would declare a type
+        /// of its own, and they have to give one.
+        case givesALocalType
         /// In an `#if` branch the build leaves out, so no test can reach it, and it could only survive.
         case inInactiveIfConfig
     }
@@ -32,6 +35,7 @@ struct DroppedMutant: Equatable, Sendable {
         case .noPlaceForASwitch: "in code at a file's or a type's top level that can hold no switch"
         case .inAMisreadClosure: "in a closure whose capture list holds an `#if`, which SwiftMutator can't read"
         case .nestedInAnOpaqueBody: "nested in a `some` body or a value that has mutants of its own"
+        case .givesALocalType: "in a `some` body whose value can have a type declared in it"
         case .inInactiveIfConfig: "in an `#if` branch this build doesn't compile"
         }
         return "\(path):\(position.line):\(position.column) \(mutationOperatorId.rawValue)\(change): \(why)"

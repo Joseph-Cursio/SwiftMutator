@@ -511,6 +511,74 @@ Feature: Some code has no place for a mutant's switch
         | line | operator    |
         | 3    | SwapTernary |
 
+    # Each branch of the switch would declare the type again, and so give another one. A nested mutant has a switch of
+    # its own, which holds no declaration.
+    Scenario Outline: In a body of a some type that gives <code> declared in it, only the nested mutant is kept
+      Given the Swift file:
+        """swift
+        func toggle() -> some View {
+            <declaration>
+            return Stack { Image(count > 1) }
+                .title(<value>, isBig: count > 1)
+        }
+        """
+      When RelationalBoundary looks for mutants
+      Then the changes are:
+        | line |
+        | 3    |
+      And the dropped mutants are:
+        | line | reason                                                      |
+        | 4    | in a `some` body whose value can have a type declared in it |
+
+      Examples:
+        | code                          | declaration                                 | value      |
+        | a function of a some type     | func title() -> some View { Text("title") } | title()    |
+        | a property of a some type     | var title: some View { Text("title") }      | title      |
+        | a constant of a some type     | let title: some View = Text("title")        | title      |
+        | a view                        | struct Title: View {}                       | Title()    |
+        | a type that another type uses | struct Row {}; let rows = [Row()]           | rows       |
+        | a key without values          | enum Width: Key {}                          | Width.self |
+
+    # The two values must have one type, and the switch would change the type of one.
+    Scenario: In a body with two returns that gives a type declared in it, the nested mutant is dropped as well
+      Given the Swift file:
+        """swift
+        func toggle() -> some View {
+            struct Title: View {}
+            if isEmpty { return Stack { Title() } }
+            return Stack { Title(isBig: count > 1) }.disabled(count > 1)
+        }
+        """
+      When RelationalBoundary looks for mutants
+      Then there are no mutants
+      And the dropped mutants are:
+        | line | reason                                                         |
+        | 4    | nested in a `some` body or a value that has mutants of its own |
+        | 4    | in a `some` body whose value can have a type declared in it    |
+
+    Scenario Outline: In a body of a some type whose value can't have the type of <code> declared in it, its mutant is kept
+      Given the Swift file:
+        """swift
+        func toggle() -> some View {
+            <declaration>
+            return Toggle(<value>, isBig: count > 1)
+        }
+        """
+      When RelationalBoundary looks for mutants
+      Then the changes are:
+        | line |
+        | 3    |
+      And no mutants are dropped
+
+      Examples:
+        | code                          | declaration                                  | value                |
+        | a place for constants         | enum Layout { static let width = 1 }         | Layout.width         |
+        | a type used for a typed value | struct Row {}; let size: Int = [Row()].count | size                 |
+        | a view in an AnyView          | struct Title: View {}                        | AnyView(Title())     |
+        | a function of a named type    | func title() -> Text { Text("title") }       | title()              |
+        | an enum in a condition        | enum Size { case big }; let size = Size.big  | size == .big ? 1 : 2 |
+        | a list that is counted        | struct Row {}; let rows = [Row()]            | rows.count           |
+
     # Stack may be a generic type, whose type depends on what the closure gives.
     Scenario Outline: In a value with <type>, a mutant in a type's closure is dropped
       Given the Swift file:

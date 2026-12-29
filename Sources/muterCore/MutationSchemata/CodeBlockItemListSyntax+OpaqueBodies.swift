@@ -99,7 +99,7 @@ extension CodeBlockItemListSyntax {
     }
 
     /// All the statements of the closure, the function or the like these are in, through an `if`, a loop or a `#if`.
-    private var wholeBody: CodeBlockItemListSyntax {
+    var wholeBody: CodeBlockItemListSyntax {
         var list = self
         while !list.isAWholeBody,
               let outer = list.parent?.ancestorOrSelf(mapping: { $0.as(CodeBlockItemListSyntax.self) }) {
@@ -147,7 +147,7 @@ extension CodeBlockItemListSyntax {
     }
 }
 
-private extension SyntaxProtocol {
+extension SyntaxProtocol {
     /// Whether the type of code in this can't be a part of the type of the code around it: a function's, a type's or a
     /// getter's own code, what is in an `AnyView` or a condition, and a closure that is run for what it does.
     var keepsItsTypeToItself: Bool {

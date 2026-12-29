@@ -52,7 +52,8 @@ the size of the code's own, and the function's own frame holds the checks and th
 went from 91,344 bytes to 448, and the baseline with the file's 97 mutants passed. The closures stand only
 where the code alone shows they run as the function did: the body of a function, a `get` or a subscript's
 getter, or a block in one that ends in `return`, with no `await`, task, `consume` or `consuming` parameter,
-no opaque (`some`) or `sending` result, no `break` or `continue` that leaves it, and no result builder.
+no opaque (`some`) or `sending` result, no local variable with a getter of a `some` type, no `break` or
+`continue` that leaves it, and no result builder.
 Initializers, observers, closures, top-level code, `async` functions and an actor's own methods keep the
 `if`/`else if` chain, whose copies all share the frame: a closure there could run with another isolation
 than the function's, which a call that takes `#isolation` would see.

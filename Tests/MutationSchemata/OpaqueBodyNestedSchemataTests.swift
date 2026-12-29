@@ -247,7 +247,7 @@ final class OpaqueBodyNestedSchemataTests: MuterTestCase {
         let source = SourceCodeInfo(path: "/path/to/Row.swift", code: Parser.parse(source: text))
         var mappings = generateSchemataMappings(for: source)
         for index in mappings.indices {
-            mappings[index].dropNestedSchemataInOpaqueBodies(of: source.code)
+            mappings[index].dropSchemataThatBreakAnOpaqueType(of: source.code)
         }
 
         let kept = mappings.flatMap(\.mutationSchemata)

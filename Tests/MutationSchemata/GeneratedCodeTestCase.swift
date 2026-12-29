@@ -160,7 +160,7 @@ class GeneratedCodeTestCase: MuterTestCase {
                 generateSchemataMappings(for: source, changes: changes).first,
                 "\(name) holds no mutant"
             )
-            mapping.dropNestedSchemataInOpaqueBodies(of: source.code)
+            mapping.dropSchemataThatBreakAnOpaqueType(of: source.code)
             if inChains {
                 for schema in mapping.mutationSchemata {
                     _ = mapping.switchInAChain(theListOf: schema.id)
