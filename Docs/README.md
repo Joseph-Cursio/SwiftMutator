@@ -97,5 +97,5 @@ shows up.
 - [Why a fork of Muter](why-a-fork.md), on what SwiftMutator changed and what Muter has that it
   doesn't, and [swift-mutation-testing](swift-mutation-testing.md)
 - [CONTRIBUTING](../CONTRIBUTING.md) and [Architecture](Architecture.md)
-- [Desired outcomes](../Specs/OUTCOMES.md): how well SwiftMutator does each thing above, and what is
-  missing
+- [Desired outcomes](../Specs/OUTCOMES.md): how well SwiftMutator does each thing above, and three
+  more, and what is missing
