@@ -4,7 +4,7 @@ What people should be able to do with SwiftMutator, the features that serve each
 
 Use this page to choose the next feature to write. [What to write next](#what-to-write-next) gives an order.
 
-SwiftMutator is for people who want to know whether their tests would notice a mistake. Each feature is listed once, under the outcome it mainly serves, though several serve more than one. A *gap* is something the docs promise that no scenario shows. Most gaps have unit tests, so they are missing from the living documentation, not untested.
+SwiftMutator is for people who want to know whether their tests would notice a mistake. Each feature is listed once, under the outcome it mainly serves, though several serve more than one. A *gap* is something the docs promise that no scenario shows. Most gaps have unit tests, so they are missing from the living documentation, not untested. [#583](https://github.com/Joseph-Cursio/SwiftMutator/issues/583) tracks them, but for the few marked as planned, which [#376](https://github.com/Joseph-Cursio/SwiftMutator/issues/376) does.
 
 Passing scenarios show that SwiftMutator does what its specs say, not that an outcome is met. So each outcome also has a *met when*, with the evidence so far.
 
@@ -15,7 +15,7 @@ Passing scenarios show that SwiftMutator does what its specs say, not that an ou
 - **Features:** the 12 in [operators/](Features/operators).
 - **Gaps:**
   - each survivor's source line [before and after the change](../Docs/reports.md);
-  - [which files are mutated](../Docs/configuration.md#choosing-the-files) at all.
+  - [which files are mutated](../Docs/configuration.md#choosing-the-files) at all, planned.
 - **Met when:** most survivors on a real project lead to a useful test. Not measured.
 
 ## 2. I spend time only on survivors worth a decision, and decide each once
@@ -44,7 +44,7 @@ Passing scenarios show that SwiftMutator does what its specs say, not that an ou
   - [failing on new survivors](../Docs/ci-checks.md#failing-on-new-survivors), the main check on a pull request;
   - which survivors count as the same one after an edit.
 - **Met when:** a pull request that deletes an assertion some mutant's kill depends on fails.
-  - **Not met by [the recommended job](../Docs/running-in-ci.md#what-the-workflow-does).** It uses `--since`, so a pull request that changes only tests mutates nothing and passes. The whole run on `main` can show the survivor, after the merge.
+  - **Not met by [the recommended job](../Docs/running-in-ci.md#what-the-workflow-does).** It uses `--since`, so a pull request that changes only tests mutates nothing and passes. The whole run on `main` can show the survivor, after the merge. [#580](https://github.com/Joseph-Cursio/SwiftMutator/issues/580) is to change that.
   - A whole run on the pull request, with `--baseline`, can catch it first, but takes much longer.
 
 ## 5. I get a useful answer in the time I have
@@ -88,7 +88,7 @@ Passing scenarios show that SwiftMutator does what its specs say, not that an ou
   - [a sample's](../Docs/partial-runs.md#testing-a-sample-of-the-mutants) seed, which keeps mostly the same mutants after a small change, and the range it gives for a whole run's score.
 - **Met when:** after I add tests for some survivors, the next whole run counts at least that many as fixed, and that is more than two runs of the same code differ by. Not measured.
   - Runs do differ. Adding a test that kills nothing gave [1,879 kills instead of 1,876](../Docs/reuse-2026-10.md), which looks like a small improvement.
-  - **Only two runs at a time.** Each comparison is with one baseline file, and nothing lists or charts the scores of several runs.
+  - **Only two runs at a time.** Each comparison is with one baseline file, and nothing lists or charts the scores of several runs ([#581](https://github.com/Joseph-Cursio/SwiftMutator/issues/581)).
 
 ## 9. I can see what my property tests add
 
@@ -101,11 +101,11 @@ SwiftMutator tells apart two kinds of test: property tests, which you name with 
   - [testing survivors again](../Docs/results-and-logs.md#testing-survivors-again-with-the-property-tests) with the property tests, to tell one that rarely tries the right input from one that checks too little.
 - **Met when:** on a real project, a whole run without the property tests no longer kills the mutants that only they were said to kill, and still kills the rest. Not measured.
   - On one small sorting package, [3 kills that had stopped at an example](../Docs/results-and-logs.md#example-tests-and-property-tests) each failed a property test too when tested again. That checks the kills only examples were said to make, not those only property tests were.
-  - **Not met in full with xcodebuild.** Where a run stops at its first failed test, the count of kills only property tests made can be too high. With SwiftPM, setting `propertyTestFilter` tests those kills again with the examples. With xcodebuild, nothing does.
+  - **Not met in full with xcodebuild.** Where a run stops at its first failed test, the count of kills only property tests made can be too high. With SwiftPM, setting `propertyTestFilter` tests those kills again with the examples. With xcodebuild, nothing does ([#582](https://github.com/Joseph-Cursio/SwiftMutator/issues/582)).
 
 ## What to write next
 
-[#376](https://github.com/Joseph-Cursio/SwiftMutator/issues/376) tracks the planned features. Its plan follows how the tool works, and has none of these:
+[#376](https://github.com/Joseph-Cursio/SwiftMutator/issues/376) tracks the planned features. Its plan follows how the tool works, and has none of these, which are in [#583](https://github.com/Joseph-Cursio/SwiftMutator/issues/583):
 
 1. New survivors against a baseline file, and those now killed (outcomes 4 and 8)
 2. What `--since` and `--changed-lines` select (outcomes 4 and 5)
