@@ -84,7 +84,7 @@ enum MutationOperator {
             switch self {
             case .ror:
                 return "Replaces a comparison with true or false, and turns less than and greater than into not equal, "
-                    + "and at most and at least into equal."
+                    + "and at most and at least into equal. Where neither fits, equal and not equal swap."
 
             case .relationalBoundary:
                 return "Moves a comparison's boundary: less than and at most swap, as do greater than and at least."

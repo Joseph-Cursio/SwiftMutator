@@ -221,7 +221,7 @@ SwiftMutator started from Muter's `master` at that fork and adds:
 - **Boundary mutants:** `RelationalBoundary` turns `<` into `<=`, `<=` into `<`, `>` into `>=` and
   `>=` into `>` ([#102](https://github.com/Joseph-Cursio/SwiftMutator/issues/102)). A boundary
   mutant survives unless some test checks the edge value. It runs by default, beside
-  `RelationalOperatorReplacement`, which gives an ordering operator two more mutants (see
+  `RelationalOperatorReplacement`, which gives most ordering operators two more mutants (see
   Comparisons, below), so a run has one more mutant for each one it mutates. A `--mutant` that
   gives such a place without an operator names both, so it is refused with each one listed, ready
   to paste ([Testing one mutant](running.md#testing-one-mutant)). So does a place where a
@@ -311,8 +311,8 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   replaced with `true`, and in a second mutant with `false`, where `==` used to become `!=`. So each
   comparison gets two mutants where it got one, and with `RelationalBoundary`'s an ordering one gets
   three. A comparison that is a statement of its own, as Nimble's `expect(x) == 1`, one in a
-  sequence with an operator of the project's own precedence, and one that holds a closure's only
-  `$0`, as in `filter { $0 > 1 }`, get only the swap, `==` to `!=` too. While it is on,
+  sequence with an operator of the project's own precedence, and one that holds a closure's only use
+  of its highest `$` argument, as in `filter { $0 > 1 }`, get only the swap, `==` to `!=` too. While it is on,
   `NegateConditional` and `ReplaceBooleanValue` leave a comparison it gives a constant to it. A
   comparison that decides a `while` or `repeat`-`while` loop gets no constant that would keep the
   loop going until the time limit. The operator keeps its name, but nearly every one of its mutants

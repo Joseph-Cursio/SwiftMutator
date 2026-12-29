@@ -78,8 +78,7 @@ Feature: RelationalBoundary moves an ordering comparison's boundary by one value
       When RelationalBoundary looks for mutants
       Then there are no mutants
 
-    # Pinned by no XCTest. The header of RelationalBoundaryOperatorTests.swift says "never in ... a `where` clause",
-    # which holds for a generic constraint but not for a loop's filter.
+    # Pinned by no XCTest.
     Scenario: A for-in loop's where filter is mutated
       Given the Swift file:
         """swift
@@ -107,8 +106,7 @@ Feature: RelationalBoundary moves an ordering comparison's boundary by one value
 
     RelationalOperatorReplacement leaves out its constant for a comparison that is a statement of its own, one that
     keeps a loop going, and one that holds a closure's only use of its highest `$` argument. RelationalBoundary has no
-    such exceptions, so those comparisons get two mutants in a run, not the three Docs/mutation_operators.md promises
-    for each ordering operator.
+    such exceptions, so those comparisons get two mutants in a run, not three.
 
     # Pinned by no XCTest.
     Scenario Outline: <case>
