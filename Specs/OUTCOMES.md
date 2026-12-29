@@ -12,7 +12,7 @@ Passing scenarios show that SwiftMutator does what its specs say, not that an ou
 
 ## 1. I can see what my tests would let through
 
-- **Features:** the 12 in [operators/](Features/operators).
+- **Features:** all of [operators/](Features/operators).
 - **Gaps:**
   - each survivor's source line [before and after the change](../Docs/reports.md);
   - [which files are mutated](../Docs/configuration.md#choosing-the-files) at all, planned.
@@ -20,7 +20,7 @@ Passing scenarios show that SwiftMutator does what its specs say, not that an ou
 
 ## 2. I spend time only on survivors worth a decision, and decide each once
 
-- **Features:** the 4 in [exclusions/](Features/exclusions).
+- **Features:** all of [exclusions/](Features/exclusions).
 - **Gaps:**
   - [triage labels](../Docs/reports.md#triaging-survivors), and how a label follows code that moves;
   - [testing one mutant again](../Docs/running.md#testing-one-mutant) after writing a test for it;
@@ -29,7 +29,7 @@ Passing scenarios show that SwiftMutator does what its specs say, not that an ou
 
 ## 3. I can believe the verdicts and the score
 
-- **Features:** the 5 in [outcomes/](Features/outcomes).
+- **Features:** all of [outcomes/](Features/outcomes).
 - **Gaps:**
   - [testing a suspect test's kills again alone](../Docs/results-and-logs.md#kills-tested-again-alone), when the tests then pass;
   - [control runs](../Docs/results-and-logs.md#control-runs), and the score without suspect tests, both planned;
@@ -39,7 +39,7 @@ Passing scenarios show that SwiftMutator does what its specs say, not that an ou
 
 ## 4. A pull request can't weaken my tests without my knowing
 
-- **Features:** the 3 in [checks/](Features/checks).
+- **Features:** all of [checks/](Features/checks).
 - **Gaps:**
   - [failing on new survivors](../Docs/ci-checks.md#failing-on-new-survivors), the main check on a pull request;
   - which survivors count as the same one after an edit.
