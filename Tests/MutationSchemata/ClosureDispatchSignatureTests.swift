@@ -51,10 +51,17 @@ final class ClosureDispatchSignatureTests: XCTestCase {
             "func f(_ xs: [Int]) -> Int { marked(); for x in xs { if x > 0 { break } }; return 0 }",
             "func f(_ xs: [Int]) -> Int { marked(); outer: for x in xs { for y in xs { continue outer } }; return 0 }",
             "func f() -> Int { marked(); let x: Int; if c { x = 1 } else { x = 2 }; return x }",
+            "func f() -> AnyView { marked(); let v: some View = V(); return AnyView(v) }",
+            "func f() -> AnyView { marked(); func v() -> some View { V() }; return AnyView(v()) }",
         ]
         for code in cases {
             XCTAssertNotNil(try signature(code), code)
         }
+    }
+
+    // The compiler can't work out the getter's type in a closure.
+    func test_aLocalOpaqueGetter_keepsTheChain() throws {
+        XCTAssertNil(try signature("func f() -> AnyView { marked(); var v: some View { V() }; return AnyView(v) }"))
     }
 
     func test_whatAClosureWouldChange_keepsTheChain() throws {

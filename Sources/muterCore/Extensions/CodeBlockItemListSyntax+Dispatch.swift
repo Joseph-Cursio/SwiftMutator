@@ -15,6 +15,7 @@ extension CodeBlockItemListSyntax {
     ///   that typed throws and `rethrows` keep their errors, and no `try` warns.
     /// - No `consuming`, `sending` or `isolated` parameter or `consuming` function, and no `consume`, `discard` or
     ///   `yield`: a closure captures what it uses, and can't consume it.
+    /// - No variable of a `some` type with a getter, whose type the compiler can't work out in a closure.
     /// - No `await`, `async` or task: a value sent from a closure to another isolation domain is a data race to the
     ///   Swift 6 compiler where the same code in the function isn't.
     /// - No `break`, `continue` or `fallthrough` aimed outside the list, which a closure can't leave by.
@@ -30,6 +31,7 @@ extension CodeBlockItemListSyntax {
             let signature = owner.signature,
             endsInAReturn || owner.returnsVoid && owner.body?.id == id,
             !containsSyntaxAClosureChanges,
+            !declaresAnOpaqueGetter,
             !containsControlFlowLeavingIt,
             owner.body?.id == id || !assignsALaterInitializedVariable(of: owner)
         else { return nil }

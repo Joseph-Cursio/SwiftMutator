@@ -142,26 +142,38 @@ struct SchemataMutationMapping: Sendable, Codable, Equatable, CustomStringConver
         return schemata.count
     }
 
-    /// Drops the mutants nested in a mutated body of an opaque type that isn't a result builder, where their switch
-    /// could change the type of what the body gives.
+    /// Drops the mutants whose switch could give the branches of a mutated body of an opaque type, which isn't a result
+    /// builder, different types: the body's own, and those nested in it.
     ///
-    /// The branches of that body's own switch must share one type. A nested switch inside a builder closure (a SwiftUI
-    /// `label:`, say) turns the default branch's view into `_ConditionalContent<…>` while the mutant branches keep the
-    /// original type, and the shared build of every mutant fails. The nested mutants go rather than being misreported;
-    /// the body's own mutants stay. `source` must be the tree the mappings were discovered in. It returns those it
-    /// drops.
+    /// The branches of that body's own switch must share one type. When its value can have a type the body declares,
+    /// each branch declares one of its own, and the body's own mutants go. Those nested in it then stay, unless the
+    /// value they help to give may have to share its type with another.
+    ///
+    /// A nested switch inside a builder closure (a SwiftUI `label:`, say) turns the default branch's view into
+    /// `_ConditionalContent<…>` while the mutant branches keep the original type, and the shared build of every mutant
+    /// fails. So where the body's own mutants stay, the nested ones go rather than being misreported.
+    ///
+    /// `source` must be the tree the mappings were discovered in. It returns those it drops, with why.
     @discardableResult
-    mutating func dropNestedSchemataInOpaqueBodies(of source: SourceFileSyntax) -> MutationSchemata {
-        var dropped: MutationSchemata = []
+    mutating func dropSchemataThatBreakAnOpaqueType(
+        of source: SourceFileSyntax
+    ) -> [(schema: MutationSchema, reason: DroppedMutant.Reason)] {
+        var dropped: [(schema: MutationSchema, reason: DroppedMutant.Reason)] = []
         let lists = CodeBlockListCollector.lists(in: source)
+        for list in lists where mappings[CodeBlockKey(list)] != nil {
+            guard list.isInAnOpaqueNonBuilderBody, list.givesATypeDeclaredInIt else { continue }
+            dropped += drop(CodeBlockKey(list)).map { ($0, .givesALocalType) }
+            for nested in lists where mappings[CodeBlockKey(nested)] != nil {
+                if nested.canChangeTheType(of: list), nested.mayShareItsType(in: list.wholeBody) {
+                    dropped += drop(CodeBlockKey(nested)).map { ($0, .nestedInAnOpaqueBody) }
+                }
+            }
+        }
         let opaqueBodies = lists.filter { mappings[CodeBlockKey($0)] != nil && $0.isInAnOpaqueNonBuilderBody }
 
         for body in opaqueBodies {
             for nested in lists where nested.canChangeTheType(of: body) {
-                let key = CodeBlockKey(nested)
-                dropped += mappings[key] ?? []
-                mappings[key] = nil
-                codeBlockText[key] = nil
+                dropped += drop(CodeBlockKey(nested)).map { ($0, .nestedInAnOpaqueBody) }
             }
         }
         // A value's switch is an `if` expression too, and a builder closure can give the type it makes a type of its
@@ -173,12 +185,15 @@ struct SchemataMutationMapping: Sendable, Codable, Equatable, CustomStringConver
             else {
                 continue
             }
-            let key = CodeBlockKey(list)
-            dropped += mappings[key] ?? []
-            mappings[key] = nil
-            codeBlockText[key] = nil
+            dropped += drop(CodeBlockKey(list)).map { ($0, .nestedInAnOpaqueBody) }
         }
         return dropped
+    }
+
+    /// Drops the mutants of the block `key`, and returns them.
+    private mutating func drop(_ key: CodeBlockKey) -> MutationSchemata {
+        codeBlockText[key] = nil
+        return mappings.removeValue(forKey: key) ?? []
     }
 
     /// Keeps only the mutants `isKept` keeps, and the blocks left with any.

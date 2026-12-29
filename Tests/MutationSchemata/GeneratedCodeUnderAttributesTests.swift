@@ -96,9 +96,9 @@ final class GeneratedCodeUnderAttributesTests: GeneratedCodeTestCase {
         """))
         var mapping = try XCTUnwrap(generateSchemataMappings(for: source).first)
 
-        let dropped = mapping.dropNestedSchemataInOpaqueBodies(of: source.code)
+        let dropped = mapping.dropSchemataThatBreakAnOpaqueType(of: source.code)
 
-        XCTAssertEqual(Set(dropped.map(\.position.line)), [1, 2])
+        XCTAssertEqual(Set(dropped.map(\.schema.position.line)), [1, 2])
         XCTAssertEqual(Set(mapping.mutationSchemata.map(\.position.line)), [1, 2, 3, 4, 5])
         XCTAssertEqual(
             mapping.mutationSchemata.filter { $0.position.line == 1 }.map(\.snapshot.before), [">", ">", "1 > 2"]

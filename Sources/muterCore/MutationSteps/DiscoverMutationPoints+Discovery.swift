@@ -97,8 +97,8 @@ extension DiscoverMutationPoints {
             var merged = mappings.mergeByFilePath()
             var dropped = found.dropped
             for index in merged.indices {
-                dropped += merged[index].dropNestedSchemataInOpaqueBodies(of: source)
-                    .map { DroppedMutant($0, path: path, reason: .nestedInAnOpaqueBody) }
+                dropped += merged[index].dropSchemataThatBreakAnOpaqueType(of: source)
+                    .map { DroppedMutant($0, path: path, reason: $1) }
             }
             return DiscoveredFile(mappings: merged.filter { !$0.isEmpty }, dropped: dropped)
         }

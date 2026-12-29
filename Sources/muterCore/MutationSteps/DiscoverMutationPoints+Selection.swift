@@ -141,9 +141,10 @@ extension DiscoverMutationPoints {
     }
 
     /// Of a file's mutants of code no test ran, `uncovered`, those a run without coverage would make, pruned as that
-    /// run would prune them, beside the file's other mutants, `covered`, before their pruning (`DroppedMutant.Reason
-    /// .nestedInAnOpaqueBody`), and keyed as it would key them, among all of them. Of a place and operator that both
-    /// hold, the covered come first, as a run of the covered keys them: the uncovered are the last of their repeats.
+    /// run would prune them, beside the file's other mutants, `covered`, before their pruning
+    /// (`SchemataMutationMapping.dropSchemataThatBreakAnOpaqueType`), and keyed as it would key them, among all of
+    /// them. Of a place and operator that both hold, the covered come first, as a run of the covered keys them: the
+    /// uncovered are the last of their repeats.
     static func uncovered(
         _ uncovered: [SchemataMutationMapping],
         besides covered: [SchemataMutationMapping],
@@ -157,7 +158,7 @@ extension DiscoverMutationPoints {
         }
         var all = (covered.mergeByFilePath() + uncovered.mergeByFilePath()).mergeByFilePath()
         for index in all.indices {
-            all[index].dropNestedSchemataInOpaqueBodies(of: source)
+            all[index].dropSchemataThatBreakAnOpaqueType(of: source)
         }
         let schemata = all.flatMap(\.mutationSchemata)
         var total: [String: Int] = [:]

@@ -67,6 +67,17 @@ Some code still has nowhere to put a switch, and its mutants are dropped:
   - A value's type is left open when none is named, or it is a `some` type, a generic parameter, or a type named by the
     initializer's name alone, as in `let row: VStack = VStack { … }`. The code doesn't show whether that is generic, so
     with one that isn't the mutants are dropped as well.
+- a body of a `some` type whose value can have a type declared in it: a local `struct`, or a local function or variable
+  of a `some` type, as in `func title() -> some View { … }; return title().disabled(count > 1)`. Each branch of the
+  body's switch would declare a type of its own, and they have to give one. SwiftMutator follows the names from the
+  declaration to the value, but not through a string, a comparison, a condition, an `AnyView`, or a member whose type is
+  plain, such as `isEmpty` or a property the local type declares as a `String`, nor through `Text(…)` or `String(…)`.
+  It can't work out types, so it drops some mutants that would have compiled: writing a variable's type, as in
+  `let total: Int = …`, keeps those.
+  - The mutants nested in such a body, in the local function or a closure, stay, unless the value they help to give may
+    have to share its type with another: the body has more than one `return`, or they are in a part of a ternary, an
+    array, an `if` or a `switch`, or in a statement before the `return`, as in `let row = HStack { … }`. All of them stay
+    in a builder's own body.
 
 Discovery ends with how many it dropped, `--verbose` lists each one, and the results file's header records the count as
 [`mutantsDropped`](results-file.md#header). With `--changed-lines`, only those on changed lines count. A `--mutant`
