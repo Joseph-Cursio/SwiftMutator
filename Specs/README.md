@@ -58,6 +58,7 @@ The parser and runner are [SwiftGherkin](https://github.com/Joseph-Cursio/SwiftG
 ## What each feature covers
 
 [OUTCOMES.md](OUTCOMES.md) groups the features by what they let a user do, and says what is missing.
+`OutcomesPageTests` fails when the page leaves out a feature and its folder, or links to one that isn't there.
 
 So far:
 
