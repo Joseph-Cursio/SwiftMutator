@@ -667,7 +667,7 @@
     "ChangeLogicalConnector" : "Swaps a logical AND for OR, and OR for AND.",
     "NegateConditional" : "Negates a condition of an if, guard or while, which sends the code down the other branch.",
     "RelationalBoundary" : "Moves a comparison's boundary: less than and at most swap, as do greater than and at least.",
-    "RelationalOperatorReplacement" : "Replaces a comparison with true or false, and turns less than and greater than into not equal, and at most and at least into equal.",
+    "RelationalOperatorReplacement" : "Replaces a comparison with true or false, and turns less than and greater than into not equal, and at most and at least into equal. Where neither fits, equal and not equal swap.",
     "RemoveSideEffects" : "Removes a call whose result isn't used, to check that a test notices its side effect is gone.",
     "ReplaceNilCoalescing" : "Replaces a nil-coalescing expression with its fallback, so the code always takes the value on the right.",
     "ReplaceReturnValue" : "Replaces a returned value with an empty one of its type: nil, an empty array, dictionary or string, or zero.",

@@ -111,10 +111,10 @@
                 "level" : "warning"
               },
               "fullDescription" : {
-                "text" : "Replaces a comparison with true or false, and turns less than and greater than into not equal, and at most and at least into equal."
+                "text" : "Replaces a comparison with true or false, and turns less than and greater than into not equal, and at most and at least into equal. Where neither fits, equal and not equal swap."
               },
               "help" : {
-                "text" : "Replaces a comparison with true or false, and turns less than and greater than into not equal, and at most and at least into equal."
+                "text" : "Replaces a comparison with true or false, and turns less than and greater than into not equal, and at most and at least into equal. Where neither fits, equal and not equal swap."
               },
               "id" : "RelationalOperatorReplacement",
               "name" : "RelationalOperatorReplacement",

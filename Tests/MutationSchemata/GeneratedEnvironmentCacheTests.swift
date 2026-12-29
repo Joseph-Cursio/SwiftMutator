@@ -172,7 +172,7 @@ final class GeneratedEnvironmentCacheTests: GeneratedCodeTestCase {
             "Shapes.swift": """
             func shapes(_ items: [Int]) -> String {
                 \"""
-                Middle: \\(items.filter { $0 > 1 && $0 < 9 // three mutants, so a chain of branches
+                Middle: \\(items.filter { $0 > 1 && $0 < 9 // several mutants, so a chain of branches
                 }.count)
                 Nested: \\(items.map { item in \"""
                         \\(item > 1 ? "big" : "small"): \\(items.filter { $0 > item // in the inner string

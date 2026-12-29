@@ -4,7 +4,7 @@ import XCTest
 
 /// RelationalBoundary moves an ordering comparison's boundary: `<` to `<=` and back, `>` to `>=` and back. It finds its
 /// operators as RelationalOperatorReplacement does, so only in a binary expression, never in a declaration or a
-/// `where` clause.
+/// generic constraint.
 final class RelationalBoundaryOperatorTests: MuterTestCase {
     private lazy var sourceWithConditionalLogic = fixtureSource(
         at: "\(mutationExamplesDirectory)/RelationalOperatorReplacement/sampleWithConditionalOperators.swift"

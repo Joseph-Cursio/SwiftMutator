@@ -21,7 +21,7 @@ extension MutationOperator.Id {
         |        \(" > ".onCodeEscape)        |    \(" != ".onCodeEscape)    |    \(" false ".onCodeEscape)     |
         |       \(" >= ".onCodeEscape)        |    \(" == ".onCodeEscape)    |     \(" true ".onCodeEscape)     |
         |       \(" == ".onCodeEscape)        |            | \(" true, false ".onCodeEscape)  |
-        |       \(" != ".onCodeEscape)        |            | \(" false, true ".onCodeEscape)  |
+        |       \(" != ".onCodeEscape)        |            | \(" true, false ".onCodeEscape)  |
         +-------------------+------------+----------------+
 
         A constant replaces the whole comparison, so \("a + 1 < b".onCodeEscape) becomes \("false".onCodeEscape).
@@ -30,8 +30,8 @@ extension MutationOperator.Id {
         An equality check gets both constants in place of the paper's \("<=".onCodeEscape) and \
         \(">=".onCodeEscape), which need \("Comparable".onCodeEscape).
         A comparison that is a statement of its own, holds an operator of the project's own precedence, or holds a \
-        closure's only \(
-            "$0".onCodeEscape), gets no constant, and its operator is swapped, \("==".onCodeEscape) to \
+        closure's only use of its highest \("$".onCodeEscape) argument, as \("{ $0 > 1 }".onCodeEscape) does, \
+        gets no constant, and its operator is swapped, \("==".onCodeEscape) to \
         \("!=".onCodeEscape) too.
         A comparison that decides a \("while".onCodeEscape) or \("repeat".onCodeEscape)-\("while".onCodeEscape) \
         condition gets no constant that would keep the loop going until the time limit, which counts as a survivor.

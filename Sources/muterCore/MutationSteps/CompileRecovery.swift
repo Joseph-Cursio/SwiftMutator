@@ -46,7 +46,7 @@ struct MutantsLeftOut: Equatable {
         let change: String
         let mutant: LeftOutMutant
 
-        /// `Sources/U/Version.swift:9:19 RelationalOperatorReplacement (< to >): binary operator '>' cannot be applied`
+        /// `Sources/U/Version.swift:9:19 RelationalBoundary (changed < to <=): binary operator '<=' cannot be applied`
         var line: String {
             let changeNote = change.isEmpty ? "" : " (\(change))"
             let others = switch mutant.blame {
