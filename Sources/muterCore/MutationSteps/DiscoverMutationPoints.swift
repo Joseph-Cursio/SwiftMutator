@@ -25,6 +25,10 @@ struct DiscoverMutationPoints: MutationStep {
             // A run of one mutant compares no survivors, so it needs none of those coverage leaves out.
             uncoveredFiles: state.runOptions.mutant == nil ? state.uncoveredSourceFiles : []
         )
+        let misspelled = found.flatMap(\.misspelledOperators).sorted { ($0.path, $0.line) < ($1.path, $1.line) }
+        if !misspelled.isEmpty {
+            events.send(.operatorsMisspelled(misspelled))
+        }
         let all = found.flatMap(\.mappings)
         let dropped = Self.droppedMutants(of: found, selection: state.changeSelection, mutant: state.runOptions.mutant)
         let discovered = state.changeSelection.map {

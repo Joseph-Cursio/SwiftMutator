@@ -59,8 +59,7 @@ enum NegateConditionalOperator {
             // RelationalOperatorReplacement leaves out all of a comparison's mutants when a directive leaves out one,
             // and then nothing stands for the negation.
             if leavesComparisonsAlone, let comparison = ROROperator.comparisonGivenAConstant(in: core) {
-                let places = placesOfTheMutants(ofTheComparisonWith: comparison)
-                guard places.contains(where: { isLeftOutByADirective($0, in: core.root) }) else { return false }
+                guard isLeftOutByADirective(theComparisonWith: comparison) else { return false }
             }
             // The `)` would follow `#endif` on its line, and nothing can.
             return condition.lastToken(viewMode: .sourceAccurate)?.tokenKind != .poundEndif

@@ -8,6 +8,8 @@ extension DiscoverMutationPoints {
         let mappings: [SchemataMutationMapping]
         let dropped: [DroppedMutant]
         var uncovered: [UncoveredSchema] = []
+        /// The words of its `muter:` comments that look like misspelled operators' names.
+        var misspelledOperators: [MisspelledOperator] = []
     }
 
     /// A mutant of code no test ran, by the key a whole run gives it, and its schema, which changes nothing, for its

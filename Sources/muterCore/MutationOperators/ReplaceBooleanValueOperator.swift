@@ -87,8 +87,7 @@ enum ReplaceBooleanValueOperator {
             guard leavesComparisonsAlone,
                   let comparison = ROROperator.comparisonGivenAConstant(in: value, throughNegations: true)
             else { return false }
-            let places = placesOfTheMutants(ofTheComparisonWith: comparison)
-            return !places.contains { isLeftOutByADirective($0, in: value.root) }
+            return !isLeftOutByADirective(theComparisonWith: comparison)
         }
 
         /// The Bool that the fallback of the whole `??` term `value` is always gives, as `false`, `!true` or `Bool()`

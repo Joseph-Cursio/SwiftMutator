@@ -20,6 +20,7 @@ extension DiscoverMutationPoints {
         var mappings: [SchemataMutationMapping] = []
         var dropped: [DroppedMutant] = []
         var uncovered: [SchemataMutationMapping] = []
+        var misspelledOperators: [MisspelledOperator] = []
     }
 
     /// How many files are parsed and walked at once, which bounds the syntax trees held in memory.
@@ -100,7 +101,11 @@ extension DiscoverMutationPoints {
                 dropped += merged[index].dropSchemataThatBreakAnOpaqueType(of: source)
                     .map { DroppedMutant($0, path: path, reason: $1) }
             }
-            return DiscoveredFile(mappings: merged.filter { !$0.isEmpty }, dropped: dropped)
+            return DiscoveredFile(
+                mappings: merged.filter { !$0.isEmpty },
+                dropped: dropped,
+                misspelledOperators: found.misspelledOperators
+            )
         }
         guard !isUncovered else {
             // The run doesn't mutate the file: none of its mutants is made, nor said to be dropped.
@@ -164,6 +169,8 @@ extension DiscoverMutationPoints {
 
             visitor.walk(source)
             found.dropped += visitor.droppedMutants
+            // The file's, whichever operator's visitor read them.
+            found.misspelledOperators = visitor.misspelledOperators
             if !visitor.uncoveredMappings.isEmpty {
                 found.uncovered.append(visitor.uncoveredMappings)
             }

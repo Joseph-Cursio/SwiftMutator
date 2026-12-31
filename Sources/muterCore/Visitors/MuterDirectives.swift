@@ -1,118 +1,118 @@
 import SwiftSyntax
 
-/// A comment that tells SwiftMutator what to leave out: `muter:` and a word, first in a comment of any kind, as
-/// `// muter:disable` or `/* muter:enable */`. A comment that only mentions one, as `// see muter:disable`, isn't one.
-enum MuterDirective: String, CaseIterable {
-    /// Leaves out what follows, until a `muter:enable` or the end of the file.
-    case disable = "muter:disable"
-    case enable = "muter:enable"
-    /// Leaves out the line after the comment's.
-    case disableNextLine = "muter:disable-next-line"
-    /// Leaves out the declaration the comment is above or beside: a function, type, extension, property and the like.
-    case disableDeclaration = "muter:disable-declaration"
-
-    /// The directive `piece` is, if it's a comment that starts with one's word alone.
-    init?(_ piece: TriviaPiece) {
-        let text: Substring
-        switch piece {
-        case let .lineComment(comment):
-            text = comment.dropFirst(2)
-
-        case let .docLineComment(comment):
-            text = comment.dropFirst(3)
-
-        case let .blockComment(comment):
-            text = comment.dropFirst(2).dropLast(2)
-
-        case let .docBlockComment(comment):
-            text = comment.dropFirst(3).dropLast(2)
-
-        default:
-            return nil
-        }
-        let word = text.drop(while: \.isWhitespace).prefix { !$0.isWhitespace }
-        self.init(rawValue: String(word))
-    }
-}
-
-/// What a file's directives leave out, worked out once from the whole file.
+/// What a file's directives leave out, for each operator, worked out once from the whole file.
 struct MuterDirectives {
     private struct Effect {
         let position: AbsolutePosition
         let disables: Bool
+        let operators: Set<MutationOperator.Id>
+    }
+
+    /// Code left out for `operators` alone.
+    private struct LeftOutCode {
+        let range: Range<AbsolutePosition>
+        let operators: Set<MutationOperator.Id>
     }
 
     /// Each `disable` and `enable`'s effect on what follows, in order. One beside code starts after that code.
     private let effects: [Effect]
     /// The code a `disable` beside it leaves out.
-    private let disabledCode: [Range<AbsolutePosition>]
+    private let disabledCode: [LeftOutCode]
     /// The code `disable-next-line` and `disable-declaration` leave out.
-    private let ranges: [Range<AbsolutePosition>]
+    private let ranges: [LeftOutCode]
+    /// The words that look like misspelled operators' names, and where each one's comment starts.
+    let misspellings: [(position: AbsolutePosition, word: MuterDirective.Misspelling)]
 
     init(in root: Syntax, converter: SourceLocationConverter) {
         var foundEffects: [Effect] = []
-        var foundCode: [Range<AbsolutePosition>] = []
-        var foundRanges: [Range<AbsolutePosition>] = []
+        var foundCode: [LeftOutCode] = []
+        var foundRanges: [LeftOutCode] = []
+        var foundMisspellings: [(position: AbsolutePosition, word: MuterDirective.Misspelling)] = []
         for token in root.tokens(viewMode: .sourceAccurate) {
             for (isLeading, trivia, start) in [
                 (true, token.leadingTrivia, token.position),
                 (false, token.trailingTrivia, token.endPositionBeforeTrailingTrivia),
             ] {
-                if let lastSwitch = Self.lastSwitch(in: trivia) {
-                    let disables = lastSwitch == .disable
-                    foundEffects.append(Effect(position: start, disables: disables))
-                    if disables, !isLeading {
+                let (disabled, enabled) = Self.switches(in: trivia)
+                if !enabled.isEmpty {
+                    foundEffects.append(Effect(position: start, disables: false, operators: enabled))
+                }
+                if !disabled.isEmpty {
+                    foundEffects.append(Effect(position: start, disables: true, operators: disabled))
+                    if !isLeading {
                         let node = Self.outermostNode(endingWith: token)
-                        foundCode.append(node.positionAfterSkippingLeadingTrivia ..< start)
+                        let code = node.positionAfterSkippingLeadingTrivia ..< start
+                        foundCode.append(LeftOutCode(range: code, operators: disabled))
                     }
                 }
                 var position = start
                 for piece in trivia {
                     let end = position.advanced(by: piece.sourceLength.utf8Length)
-                    switch MuterDirective(piece) {
-                    case .disableNextLine:
-                        foundRanges.append(Self.line(after: end, converter: converter))
-
-                    case .disableDeclaration:
+                    defer { position = end }
+                    guard let directive = MuterDirective(piece) else { continue }
+                    if let misspelling = directive.misspelling {
+                        foundMisspellings.append((position, misspelling))
+                    }
+                    if directive.word == .disableNextLine {
+                        let line = Self.line(after: end, converter: converter)
+                        foundRanges.append(LeftOutCode(range: line, operators: directive.operators))
+                    } else if directive.word == .disableDeclaration {
                         let first = isLeading ? token : Self.firstToken(onTheLineOf: token, converter: converter)
                         let node = Self.declaration(startingWith: first)
-                        foundRanges.append(
-                            node.positionAfterSkippingLeadingTrivia ..< node.endPositionBeforeTrailingTrivia
-                        )
-
-                    default:
-                        break
+                        let code = node.positionAfterSkippingLeadingTrivia ..< node.endPositionBeforeTrailingTrivia
+                        foundRanges.append(LeftOutCode(range: code, operators: directive.operators))
                     }
-                    position = end
                 }
             }
         }
         self.effects = foundEffects
         self.disabledCode = foundCode
         self.ranges = foundRanges
+        self.misspellings = foundMisspellings
     }
 
-    /// Whether what starts at `position` is left out by a `disable`: one that is still on there, or one beside the code
-    /// that holds it, whatever that code turns back on inside.
-    func isSwitchedOff(at position: AbsolutePosition) -> Bool {
-        effects.last { $0.position <= position }?.disables == true || disabledCode.contains { $0.contains(position) }
+    /// Whether `id`'s mutant of what starts at `position` is left out by a `disable`: one that is still on there, or
+    /// one beside the code that holds it, whatever that code turns back on inside.
+    func isSwitchedOff(at position: AbsolutePosition, for id: MutationOperator.Id) -> Bool {
+        effects.last { $0.position <= position && $0.operators.contains(id) }?.disables == true
+            || Self.leavesOut(position, for: id, in: disabledCode)
     }
 
-    /// Whether `position` is in a line or declaration a directive leaves out.
-    func isLeftOut(_ position: AbsolutePosition) -> Bool {
-        ranges.contains { $0.contains(position) }
+    /// Whether `position` is in a line or declaration a directive leaves out for `id`.
+    func isLeftOut(_ position: AbsolutePosition, for id: MutationOperator.Id) -> Bool {
+        Self.leavesOut(position, for: id, in: ranges)
     }
 
-    /// The last `disable` or `enable` in `trivia`; nil if it holds neither.
-    private static func lastSwitch(in trivia: Trivia) -> MuterDirective? {
-        for piece in trivia.reversed() {
-            switch MuterDirective(piece) {
-            case .disable: return .disable
-            case .enable: return .enable
-            default: continue
+    private static func leavesOut(
+        _ position: AbsolutePosition,
+        for id: MutationOperator.Id,
+        in code: [LeftOutCode]
+    ) -> Bool {
+        code.contains { $0.range.contains(position) && $0.operators.contains(id) }
+    }
+
+    /// The operators the `disable`s and `enable`s in `trivia` turn off, and those they turn on: for each operator, the
+    /// last one about it decides.
+    private static func switches(
+        in trivia: Trivia
+    ) -> (disabled: Set<MutationOperator.Id>, enabled: Set<MutationOperator.Id>) {
+        var disabled: Set<MutationOperator.Id> = []
+        var enabled: Set<MutationOperator.Id> = []
+        for directive in trivia.compactMap(MuterDirective.init) {
+            switch directive.word {
+            case .disable:
+                disabled.formUnion(directive.operators)
+                enabled.subtract(directive.operators)
+
+            case .enable:
+                enabled.formUnion(directive.operators)
+                disabled.subtract(directive.operators)
+
+            case .disableNextLine, .disableDeclaration:
+                continue
             }
         }
-        return nil
+        return (disabled, enabled)
     }
 
     /// The statement, member, case, element or argument that ends with `token`.

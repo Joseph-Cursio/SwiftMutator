@@ -256,6 +256,17 @@ extension Logger {
         printMessage("🔎 Analyzing source files to find mutants which can be inserted into your project...")
     }
 
+    /// Each word of a `muter:` comment that looks like a misspelled operator's name, one line each, with what it counts
+    /// as and the operator it is closest to.
+    func operatorsMisspelled(_ misspelled: [MisspelledOperator]) {
+        for word in misspelled {
+            print(
+                "⚠️ \(word.path):\(word.line): \(word.written.bold) isn't an operator, so it starts the comment's "
+                    + "reason. Did you mean \(word.closest.rawValue.bold)?"
+            )
+        }
+    }
+
     /// How many mutants there are, in how many files, and with `verbose`, how many each file has. With `--sample` or
     /// `--shard`, `mutations` are the sample's or the shard's, and how many were discovered in all is said first; with
     /// both, they are the shard's part of the sample. A seed SwiftMutator chose is said on a line of its own, which

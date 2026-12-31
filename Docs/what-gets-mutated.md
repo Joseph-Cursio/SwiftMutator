@@ -280,6 +280,9 @@ func update() {
 // muter:disable
 func a() { … }           // left out, as is everything up to the muter:enable
 // muter:enable
+
+// muter:disable-next-line SwapTernary, RemoveSideEffects: only a log message
+log(isOn ? "on" : "off") // only these two operators' mutants are left out
 ```
 
 - `muter:disable-declaration` leaves out the declaration it is above, past any doc comment, attribute
@@ -298,6 +301,21 @@ func a() { … }           // left out, as is everything up to the muter:enable
   as `if ready { // muter:disable`, it ends none, so that line stays in. Each value of
   `let a = 1, b = 2` is an element of its own, and so is each statement of a `switch` case. Of several
   together, the last one decides.
+
+To leave out only some [operators](mutation_operators.md)' mutants, name them right after any of these
+words, as reports and `--operators` do, with commas or spaces between them:
+
+- The names end at a colon, or at the first word that isn't an operator's name, and the rest is a
+  reason. With no name there, the comment is about every operator.
+- `muter:enable` can name operators too, and turns only those back on. Without names it turns every
+  operator back on, those a `muter:disable` named included. For each operator, the last comment about
+  it decides.
+- A misspelled name counts as the start of the reason, so `// muter:disable SwapTernery` leaves out
+  every operator's mutants. A run warns of a word that close to an operator's name, with its file and
+  line.
+- Some operators leave a mutant to another that does the same job: `NegateConditional` and
+  `ReplaceBooleanValue` leave comparisons to `RelationalOperatorReplacement`, for one. Naming only the
+  other brings those mutants back, so name both to leave out both.
 
 A directive is the comment's first word, so `// muter:disable because it's generated` counts, and
 `// see muter:disable` or `// muter:disabled` doesn't. Any kind of comment works: `//`, `///`,
