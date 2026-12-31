@@ -195,8 +195,20 @@ struct BuildForTesting: MutationStep {
         )
     }
 
+    /// The `.xctestrun` that mutants are tested from, of those the build wrote in the folder at `url`. It writes one
+    /// for each of the scheme's test plans, within a millisecond, unless the test command's `-testPlan` names one.
+    /// Mutants then run the default plan's tests, as the baseline's `xcodebuild test` does. xcodebuild marks the first
+    /// plan as the default when the scheme marks none; with no file marked, the newest is taken.
     private func parseXCTestRunAt(_ url: URL) throws -> XCTestRun {
-        let xcTestRunPath = try findMostRecentXCTestRunAtURL(url)
+        let paths = try xcTestRunPaths(in: url)
+        guard paths.count > 1 else {
+            return try parseXCTestRun(atPath: paths[0])
+        }
+        let testRuns = try paths.map(parseXCTestRun(atPath:))
+        return testRuns.first(where: \.isDefaultTestPlan) ?? testRuns[0]
+    }
+
+    private func parseXCTestRun(atPath xcTestRunPath: String) throws -> XCTestRun {
         guard let contents = fileManager.contents(atPath: xcTestRunPath),
               let stringContents = String(data: contents, encoding: .utf8)
         else {
@@ -222,16 +234,18 @@ struct BuildForTesting: MutationStep {
         return XCTestRun(plist)
     }
 
-    private func findMostRecentXCTestRunAtURL(_ url: URL) throws -> String {
+    /// The paths of the `.xctestrun` files in the folder at `url`, at least one, the newest first.
+    private func xcTestRunPaths(in url: URL) throws -> [String] {
         let contents = try fileManager.contents(
             atPath: url.path,
             sortedByDate: .orderedDescending
         )
-        guard let xctestrun = contents.first(where: { $0.hasSuffix(".xctestrun") }) else {
+        let paths = contents.filter { $0.hasSuffix(".xctestrun") }
+        guard !paths.isEmpty else {
             throw MuterError.literal(reason: "Could not find xctestrun file at path: \(url.path)")
         }
 
-        return xctestrun
+        return paths
     }
 
     private func createTestContetsUrl(_ tempURL: URL) -> URL {
