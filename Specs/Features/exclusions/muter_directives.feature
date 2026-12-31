@@ -4,8 +4,9 @@
 Feature: A muter: comment leaves code out of a run
 
   muter:disable-declaration leaves out one declaration, muter:disable-next-line one line, and muter:disable all that
-  follows, until a muter:enable or the end of the file. Code that is left out gets no mutant from any operator. Most
-  scenarios here look for true and false, which FlipBooleanLiteral changes, as they are easy to see.
+  follows, until a muter:enable or the end of the file. Code that is left out gets no mutant from any operator, or from
+  those the comment names. Most scenarios here look for true and false, which FlipBooleanLiteral changes, as they are
+  easy to see.
 
   Rule: A comment counts when it starts with one of the four words
 
@@ -66,7 +67,7 @@ Feature: A muter: comment leaves code out of a run
         func f() {
             // muter:disable
             g(true)
-            // muter:enable SwapTernary
+            // muter:enable the rest matters
             g(false)
         }
         """
@@ -74,18 +75,6 @@ Feature: A muter: comment leaves code out of a run
       Then the changes are:
         | line | before |
         | 5    | false  |
-
-    # The name is read as a reason. See Docs/why-a-fork.md.
-    Scenario: Muter's own form, with an operator's name, leaves out every operator's mutants
-      Given the Swift file:
-        """swift
-        func f() -> Bool {
-            // muter:disable SwapTernary
-            return a && b
-        }
-        """
-      When every operator looks for mutants
-      Then there are no mutants
 
   Rule: muter:disable leaves out what follows, until a muter:enable
 
@@ -748,14 +737,121 @@ Feature: A muter: comment leaves code out of a run
         | SwapRangeOperator             |
         | SwapTernary                   |
 
-    # To leave out an operator, choose the operators of a run: see Docs/configuration.md.
-    Scenario: One operator's mutant can't be left out without another's on the same line
+  Rule: A comment that names operators leaves out their mutants alone
+
+    # To leave out an operator everywhere, choose the operators of a run: see Docs/configuration.md.
+    Scenario Outline: One operator's mutant is left out without another's on the same line by <word>
       Given the Swift file:
         """swift
-        func f() -> Bool {
-            // muter:disable-next-line
-            return a && b
+        func f() -> Int {
+            // <word> SwapTernary
+            return ready ? a + 1 : 2
+        }
+        """
+      When every operator looks for mutants
+      Then the mutants come from these operators, in any order:
+        | ChangeArithmeticOperator |
+        | ReplaceReturnValue       |
+
+      Examples:
+        | word                      |
+        | muter:disable             |
+        | muter:disable-next-line   |
+        | muter:disable-declaration |
+
+    Scenario Outline: "<names>" leaves out both operators
+      Given the Swift file:
+        """swift
+        func f() {
+            // muter:disable <names>
+            g(ready ? true : b)
+        }
+        """
+      When every operator looks for mutants
+      Then the mutants come from these operators, in any order:
+        | FlipBooleanLiteral |
+
+      Examples:
+        | names                                     |
+        | SwapTernary, RemoveSideEffects            |
+        | SwapTernary RemoveSideEffects             |
+        | RemoveSideEffects, SwapTernary: it's slow |
+
+    # The names end there. What follows is a reason, even if it is an operator's name.
+    Scenario Outline: "<text>" names SwapTernary alone
+      Given the Swift file:
+        """swift
+        func f() {
+            // muter:disable <text>
+            g(ready ? true : b)
+        }
+        """
+      When every operator looks for mutants
+      Then the mutants come from these operators, in any order:
+        | FlipBooleanLiteral |
+        | RemoveSideEffects  |
+
+      Examples:
+        | text                                |
+        | SwapTernary: RemoveSideEffects does |
+        | SwapTernary as RemoveSideEffects    |
+
+    # A run warns when the word is close to an operator's name.
+    Scenario Outline: "<text>" names no operator, so every one is left out
+      Given the Swift file:
+        """swift
+        func f() {
+            // muter:disable <text>
+            g(ready ? true : b)
         }
         """
       When every operator looks for mutants
       Then there are no mutants
+
+      Examples:
+        | text                         |
+        | SwapTernery                  |
+        | swapTernary                  |
+        | as SwapTernary finds nothing |
+
+    Scenario: A muter:enable that names an operator turns that one alone back on
+      Given the Swift file:
+        """swift
+        func f() {
+            // muter:disable
+            // muter:enable SwapTernary
+            g(ready ? true : b)
+        }
+        """
+      When every operator looks for mutants
+      Then the mutants come from these operators, in any order:
+        | SwapTernary |
+
+    Scenario: A muter:enable that names none turns every operator back on
+      Given the Swift file:
+        """swift
+        func f() {
+            // muter:disable FlipBooleanLiteral
+            g(true)
+            // muter:enable
+            g(false)
+        }
+        """
+      When FlipBooleanLiteral looks for mutants
+      Then the changes are:
+        | line | before |
+        | 5    | false  |
+
+    # RelationalOperatorReplacement's constants otherwise stand for the negation. See Docs/mutation_operators.md.
+    Scenario: Leaving out RelationalOperatorReplacement brings back the negation of a comparison
+      Given the Swift file:
+        """swift
+        func f() {
+            // muter:disable-next-line RelationalOperatorReplacement
+            if a == b { save() }
+        }
+        """
+      When every operator looks for mutants
+      Then the mutants come from these operators, in any order:
+        | NegateConditional |
+        | RemoveSideEffects |

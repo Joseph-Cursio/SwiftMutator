@@ -117,7 +117,7 @@ struct UnknownConfigurationKey: Equatable, Sendable {
 
     /// The fewest insertions, deletions and substitutions of a character, and swaps of two side by side, that turn
     /// `first` into `second`, each character edited once at most: `excldue` is one swap from `exclude`.
-    private static func editDistance(_ first: String, _ second: String) -> Int {
+    static func editDistance(_ first: String, _ second: String) -> Int {
         let firstCharacters = Array(first), secondCharacters = Array(second)
         guard !firstCharacters.isEmpty, !secondCharacters.isEmpty else {
             return max(firstCharacters.count, secondCharacters.count)

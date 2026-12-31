@@ -30,6 +30,7 @@ extension RunEvent {
         case filesToMutateUnmatched
         case sourceFileDiscoveryFinished
         case mutationsDiscoveryStarted
+        case operatorsMisspelled
         case mutationsDiscoveryFinished
         case mutantsSelected
         case mutantsDropped
@@ -119,6 +120,7 @@ extension RunEvent {
         case .filesToMutateUnmatched: .filesToMutateUnmatched
         case .sourceFileDiscoveryFinished: .sourceFileDiscoveryFinished
         case .mutationsDiscoveryStarted: .mutationsDiscoveryStarted
+        case .operatorsMisspelled: .operatorsMisspelled
         case .mutationsDiscoveryFinished: .mutationsDiscoveryFinished
         case .mutantsSelected: .mutantsSelected
         case .mutantsDropped: .mutantsDropped
@@ -215,6 +217,7 @@ extension RunEvent {
         case let .buildConditionsUnavailable(reason): reason
         case let .filesToMutateUnmatched(entries): entries
         case let .sourceFileDiscoveryFinished(sourceFileCandidates): sourceFileCandidates
+        case let .operatorsMisspelled(misspelled): misspelled
         case let .mutationsDiscoveryFinished(mappings): mappings
         case let .mutantsSelected(sample, shard, mappings): (sample, shard, mappings)
         case let .mutantsDropped(dropped): dropped

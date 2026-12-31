@@ -97,8 +97,8 @@ So far:
 
 That is every operator. Of the ways code is left out:
 
-- [`muter:` comments](Features/exclusions/muter_directives.feature): which comments count, and
-  the code each leaves out or brings back.
+- [`muter:` comments](Features/exclusions/muter_directives.feature): which comments count, the
+  code each leaves out or brings back, and the operators it can name.
 - [`#if`](Features/exclusions/compiler_directives.feature): which branches a build leaves out,
   whose mutants are dropped, and which it can't tell about, whose mutants stay.
 - [No place for a switch](Features/exclusions/no_place_for_a_switch.feature): where a mutant goes

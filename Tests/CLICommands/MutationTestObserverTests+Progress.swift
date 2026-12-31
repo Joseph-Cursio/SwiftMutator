@@ -19,6 +19,22 @@ extension MutationTestObserverTests {
         )
     }
 
+    func test_operatorsMisspelled_arePrinted_oneLineEach() throws {
+        try sut.start()
+
+        runEvents.send(.operatorsMisspelled([
+            MisspelledOperator(path: "Sources/A.swift", line: 3, written: "SwapTernery", closest: .swapTernary),
+            MisspelledOperator(path: "Sources/B.swift", line: 9, written: "swapTernary", closest: .swapTernary),
+        ]))
+
+        XCTAssertEqual(printer.linesPassed.suffix(2), [
+            "⚠️ Sources/A.swift:3: \("SwapTernery".bold) isn't an operator, so it starts the comment's reason. "
+                + "Did you mean \("SwapTernary".bold)?",
+            "⚠️ Sources/B.swift:9: \("swapTernary".bold) isn't an operator, so it starts the comment's reason. "
+                + "Did you mean \("SwapTernary".bold)?",
+        ])
+    }
+
     // The command, as a shell reads it, then what init says of the scheme and the trust checks.
     func test_configurationWorkedOut_isPrinted_withTheCommand_theSchemeGuessed_andTheTrustChecksSkipped() throws {
         try sut.start()

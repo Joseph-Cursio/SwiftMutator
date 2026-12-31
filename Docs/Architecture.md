@@ -94,7 +94,7 @@ are in `MutationTestHandler.swift`.
 `ReplaceNilCoalescing` finds a `??`'s term by folding its sequence in `NilCoalescing.swift`, as
 `RelationalOperatorReplacement`'s constants find a comparison in `Comparison.swift`. Each is a SwiftSyntax visitor, built on
 [`Visitors/MuterVisitor.swift`](../Sources/muterCore/Visitors/MuterVisitor.swift), which also
-skips the code the `muter:` directives leave out
+skips the code the `muter:` directives leave out for its operator
 ([`Visitors/MuterDirectives.swift`](../Sources/muterCore/Visitors/MuterDirectives.swift)). Each mutant becomes a
 `MutationSchema`: its operator, its position, its ID and the code it puts in place, grouped by file
 and code block in a `SchemataMutationMapping`

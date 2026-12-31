@@ -69,6 +69,8 @@ enum RunEvent {
     case sourceFileDiscoveryFinished([FilePath])
 
     case mutationsDiscoveryStarted
+    /// The words of `muter:` comments that look like misspelled operators' names, by file and line, if there are any.
+    case operatorsMisspelled([MisspelledOperator])
     case mutationsDiscoveryFinished([SchemataMutationMapping])
     /// With `--sample` or `--shard`, in place of `mutationsDiscoveryFinished`: the sample and the shard tested, and
     /// their mutants.

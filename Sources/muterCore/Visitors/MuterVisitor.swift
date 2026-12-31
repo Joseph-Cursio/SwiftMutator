@@ -109,12 +109,27 @@ class MuterVisitor: SyntaxAnyVisitor {
 
     /// Asks where `node` is, not which nodes came before it, as nodes that share a comment would each act on it.
     func checkNodeForDisableTag(_ node: SyntaxProtocol) {
-        isDisabled = directives(in: node.root).isSwitchedOff(at: node.positionAfterSkippingLeadingTrivia)
+        isDisabled = directives(in: node.root)
+            .isSwitchedOff(at: node.positionAfterSkippingLeadingTrivia, for: mutationOperatorId)
     }
 
-    /// Whether a `disable-next-line` or `disable-declaration` leaves out `position`, as `add` checks for each mutant.
+    /// Whether a `disable-next-line` or `disable-declaration` leaves out `position` for this operator, as `add` checks
+    /// for each mutant.
     func isLeftOutByADirective(_ position: MutationPosition, in root: Syntax) -> Bool {
-        directives(in: root).isLeftOut(AbsolutePosition(utf8Offset: position.utf8Offset))
+        directives(in: root).isLeftOut(AbsolutePosition(utf8Offset: position.utf8Offset), for: mutationOperatorId)
+    }
+
+    /// Whether a directive leaves out RelationalOperatorReplacement's mutants of the comparison whose operator is
+    /// `node`, all of them, as that operator checks: by its operator, or by where any of them is placed. One can name
+    /// that operator alone, and then nothing stands for the mutants another operator leaves to it.
+    func isLeftOutByADirective(theComparisonWith node: BinaryOperatorExprSyntax) -> Bool {
+        let fileDirectives = directives(in: node.root)
+        let change = node.positionAfterSkippingLeadingTrivia
+        return fileDirectives.isSwitchedOff(at: change, for: .ror)
+            || fileDirectives.isLeftOut(change, for: .ror)
+            || mutants(ofTheComparisonWith: node).places.contains { place in
+                fileDirectives.isLeftOut(AbsolutePosition(utf8Offset: place.utf8Offset), for: .ror)
+            }
     }
 
     /// Whether a directive leaves out ReplaceNilCoalescing's mutant of `coalescing`, as `add` checks for it: by where
@@ -122,8 +137,22 @@ class MuterVisitor: SyntaxAnyVisitor {
     func isLeftOutByADirective(_ coalescing: NilCoalescing, in root: Syntax) -> Bool {
         let fileDirectives = directives(in: root)
         let change = coalescing.operatorNode.positionAfterSkippingLeadingTrivia
-        return fileDirectives.isSwitchedOff(at: change) || fileDirectives.isLeftOut(change)
-            || fileDirectives.isLeftOut(coalescing.first.positionAfterSkippingLeadingTrivia)
+        let start = coalescing.first.positionAfterSkippingLeadingTrivia
+        return fileDirectives.isSwitchedOff(at: change, for: .replaceNilCoalescing)
+            || fileDirectives.isLeftOut(change, for: .replaceNilCoalescing)
+            || fileDirectives.isLeftOut(start, for: .replaceNilCoalescing)
+    }
+
+    /// The words of the file's `muter:` comments that look like misspelled operators' names, once it has been walked.
+    var misspelledOperators: [MisspelledOperator] {
+        (directives?.misspellings ?? []).map { position, word in
+            MisspelledOperator(
+                path: mutantPath,
+                line: locationConverter.location(for: position).line - sourceCodePreparationChange.newLines,
+                written: word.written,
+                closest: word.closest
+            )
+        }
     }
 
     private func directives(in root: Syntax) -> MuterDirectives {
@@ -218,8 +247,12 @@ class MuterVisitor: SyntaxAnyVisitor {
         // mutant is reported, which for a ternary's first link is where its list ends.
         let fileDirectives = directives(in: syntax.root)
         guard !isDisabled,
-              !fileDirectives.isLeftOut((changed ?? syntax).positionAfterSkippingLeadingTrivia),
-              !fileDirectives.isLeftOut(AbsolutePosition(utf8Offset: position.utf8Offset))
+              !fileDirectives.isLeftOut(
+                  (changed ?? syntax).positionAfterSkippingLeadingTrivia, for: mutationOperatorId
+              ),
+              !fileDirectives.isLeftOut(
+                  AbsolutePosition(utf8Offset: position.utf8Offset), for: mutationOperatorId
+              )
         else {
             return
         }

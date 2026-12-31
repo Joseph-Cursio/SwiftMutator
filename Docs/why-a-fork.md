@@ -29,14 +29,14 @@ which covers the usual case.
 These notes compare Muter 17 at `9e46bd62` and Muter's `master` at `0ee97490`, on 27 November 2026,
 with the items SwiftMutator adds, which are listed after the notes:
 
-- **Disable comments don't carry over, in either direction.** SwiftMutator reads only a comment's
-  first word. So Muter's `master` forms `// muter:disable next-line` and
-  `// muter:disable SwapTernary` count here as a plain `// muter:disable`: they leave out every
-  operator's mutants after them, up to a `muter:enable` or the end of the file. And
-  `// muter:enable SwapTernary` turns every operator back on. Muter, 17 and `master` alike, reads
-  SwiftMutator's `// muter:disable-next-line` and `// muter:disable-declaration` as a plain disable
-  too, which lasts to the next `muter:enable`. In code that both tools run on, use only
-  `// muter:disable` … `// muter:enable` pairs.
+- **Only some disable comments carry over.** `// muter:disable` … `// muter:enable` pairs do, and
+  with Muter's `master`, so do pairs that name operators both tools have, as
+  `// muter:disable SwapTernary` … `// muter:enable SwapTernary`. Muter 17 reads those as if they
+  named none. A name only Muter has starts a reason here, so a comment with no other name before it
+  leaves out every operator's mutants. So does Muter's `master` form `// muter:disable next-line`, up
+  to a `muter:enable` or the end of the file. Muter, 17 and `master` alike, reads SwiftMutator's
+  `// muter:disable-next-line` and `// muter:disable-declaration` as a disable that lasts to the next
+  `muter:enable` too. In code that both tools run on, use only the pairs.
 - **Muter 17 has four of the items, one in full.** It has **Logging through the injected printer**,
   nearly all of **Mutants that actually apply**, as above, and part of **Parallel workers** and **A
   default timeout**. Its workers are for SwiftPM only, off unless `mutationTestWorkers` is set, with
@@ -59,9 +59,7 @@ with the items SwiftMutator adds, which are listed after the notes:
   out](what-gets-mutated.md#code-an-if-leaves-out)).
 - **Muter has things SwiftMutator doesn't.** Muter 17 has a prebuilt universal binary with the
   release and a Homebrew formula; SwiftMutator has neither yet (see [Install](../README.md#install)). Muter's
-  `master` adds disable comments that name operators
-  ([muter#341](https://github.com/muter-mutation-testing/muter/pull/341)), mutants under
-  `muter:disable` listed as ignored in the reports
+  `master` adds mutants under `muter:disable` listed as ignored in the reports
   ([muter#342](https://github.com/muter-mutation-testing/muter/pull/342)), failed tests counted per
   operator ([muter#338](https://github.com/muter-mutation-testing/muter/pull/338)), `init` for a
   Swift package that builds only for iOS
@@ -361,7 +359,8 @@ SwiftMutator started from Muter's `master` at that fork and adds:
   or `/* */` did nothing. A `disable` beside the last element of a list, or its last argument or
   case, no longer reaches the earlier ones. `// muter:disable-next-line` and
   `// muter:disable-declaration` leave out one line or one declaration, with no `muter:enable` to forget
-  ([#115](https://github.com/Joseph-Cursio/SwiftMutator/issues/115)). See
+  ([#115](https://github.com/Joseph-Cursio/SwiftMutator/issues/115)). Any of them can name the
+  operators it is about, and a run warns of a name that looks misspelled. See
   [Leaving code out](what-gets-mutated.md#leaving-code-out).
 - **Logging through the injected printer**, so log output can be captured and tested.
 

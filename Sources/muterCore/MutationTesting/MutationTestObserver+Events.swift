@@ -14,7 +14,7 @@ extension MutationTestObserver {
         case .sourceFileDiscoveryStarted, .sourceFileDiscoveryFinished, .mutationsDiscoveryStarted,
              .mutationsDiscoveryFinished, .mutantsSelected, .packageSourceFilesUnavailable,
              .xcodeTargetSourcesUnavailable, .coveredFilesNotWalked, .filesToMutateUnmatched,
-             .buildConditionsUnavailable:
+             .buildConditionsUnavailable, .operatorsMisspelled:
             handleDiscoveryEvent(event)
 
         case .mutantsDropped, .resumePlanned, .mutationTestingStarted, .mutantRunsStarted, .stillTesting,

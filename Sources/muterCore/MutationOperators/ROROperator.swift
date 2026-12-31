@@ -168,12 +168,8 @@ enum ROROperator {
 }
 
 extension MuterVisitor {
-    /// Where RelationalOperatorReplacement places its mutants of the comparison whose operator is `node`, which a
-    /// directive leaves out together.
-    func placesOfTheMutants(ofTheComparisonWith node: BinaryOperatorExprSyntax) -> [MutationPosition] {
-        mutants(ofTheComparisonWith: node).places
-    }
-
+    /// RelationalOperatorReplacement's mutants of the comparison whose operator is `node`, which a directive leaves out
+    /// together.
     func mutants(ofTheComparisonWith node: BinaryOperatorExprSyntax) -> ComparisonMutants {
         let name = node.operator.text
         let comparison = Comparison(withOperator: node)

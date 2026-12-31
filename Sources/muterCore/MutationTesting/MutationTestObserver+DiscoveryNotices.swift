@@ -13,6 +13,8 @@ extension MutationTestObserver {
 
         case let .buildConditionsUnavailable(reason): logger.buildConditionsUnavailable(reason: reason)
 
+        case let .operatorsMisspelled(misspelled): logger.operatorsMisspelled(misspelled)
+
         default:
             break
         }
