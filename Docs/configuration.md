@@ -158,7 +158,9 @@ muter.xctestrun`, or its worker's simulator and `.xctestrun`, with your other ar
 and how, such as `-only-testing`, `-skip-testing`, `-only-test-configuration`, `-test-iterations`,
 `-retry-tests-on-failure` and `-test-timeouts-enabled`, holds for every mutant as it does for the
 baseline. A wrapper script with `buildSystem: xcodebuild` gets them the same way, its own flags
-among them. A mutant's run leaves out, each with its value:
+among them. For a scheme with several test plans, mutants run the default plan's tests, as the
+baseline does; to test with another, put `-testPlan` and its name in `arguments`. A mutant's run
+leaves out, each with its value:
 
 - **What `-xctestrun` replaces:** `-project`, `-workspace` and `-scheme`, which xcodebuild refuses
   with it, and `-testPlan`, as the `.xctestrun` holds the plan the build was given.

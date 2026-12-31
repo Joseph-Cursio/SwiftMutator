@@ -7,6 +7,12 @@ struct XCTestRun: Equatable, @unchecked Sendable { // `plist` is a `let` of prop
         self.plist = plist
     }
 
+    /// Whether it is of the test plan `xcodebuild test` runs without a `-testPlan`, as its `TestPlan`'s `IsDefault`
+    /// says. False for a scheme with no test plan, whose `.xctestrun` has no `TestPlan`.
+    var isDefaultTestPlan: Bool {
+        (plist["TestPlan"] as? [String: AnyHashable])?["IsDefault"] as? Bool == true
+    }
+
     /// Whether xcodebuild's parallel testing is on for any of its test targets (`ParallelizationEnabled`), as the
     /// scheme or the test plan sets it. A run from it, as a mutant's is, then clones the destination's simulator, and
     /// boots the clone, for its tests, unless the test command's `-parallel-testing-enabled` says otherwise: about
